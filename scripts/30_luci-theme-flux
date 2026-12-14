@@ -1,0 +1,81 @@
+#!/bin/sh
+# luci-theme-flux installer (runs once via uci-defaults).
+# Installs a MaoFan-styled LuCI login into the ACTIVE theme and gates the
+# flux telemetry API behind the same LuCI session.  It deliberately does NOT
+# switch mediaurlbase, so every other LuCI page keeps working unchanged.
+TS=$(date +%Y%m%d%H%M%S)
+BAK=/etc/flux-theme-backup-$TS
+mkdir -p "$BAK"
+
+MEDIA=$(uci -q get luci.main.mediaurlbase)
+[ -n "$MEDIA" ] || MEDIA=/luci-static/carbon
+THEME=${MEDIA##*/}
+TPL=/usr/share/ucode/luci/template/themes/$THEME
+STATIC=/www$MEDIA
+SHARE=/usr/share/flux
+
+log() { echo "luci-theme-flux: $*"; }
+
+# --- 1. MaoFan-style login page into the active theme -----------------------
+mkdir -p "$TPL" "$STATIC"
+[ -f "$TPL/sysauth.ut" ] && cp -a "$TPL/sysauth.ut" "$BAK/sysauth.ut"
+[ -f "$STATIC/login.css" ] && cp -a "$STATIC/login.css" "$BAK/login.css"
+cp -f "$SHARE/sysauth.ut" "$TPL/sysauth.ut"
+cp -f "$SHARE/login.css" "$STATIC/login.css"
+cp -f "$SHARE/cat-logo.svg" "$STATIC/cat-logo.svg"
+log "login page installed into theme '$THEME'"
+
+# --- 2. Let /cgi-bin/flux-api see the LuCI session cookie -------------------
+DSP=/usr/share/ucode/luci/dispatcher.uc
+if grep -qF 'path=${build_url()}' "$DSP" 2>/dev/null; then
+  cp -a "$DSP" "$BAK/dispatcher.uc"
+  sed -i 's#path=${build_url()}#path=/#g' "$DSP"
+  log "session cookie path widened to /"
+fi
+
+# FLUX_COOKIE_MIGRATE_V1: upgrading the path above only affects NEW logins.
+# Legacy users still hold a cookie scoped to /cgi-bin/luci which flux-api
+# cannot read -> 401 -> redirect loop on the dashboard.  Re-issue the cookie
+# with path=/ on every authenticated page view to migrate them transparently.
+if [ -f "$DSP" ] && ! grep -q FLUX_COOKIE_MIGRATE_V1 "$DSP"; then
+  cp -a "$DSP" "$BAK/dispatcher.uc.premigrate"
+  if [ -f "$SHARE/dispatcher.uc.patched" ]; then
+    cp -f "$SHARE/dispatcher.uc.patched" "$DSP"
+    log "dispatcher replaced with cookie-migrating build"
+  else
+    log "WARN: patched dispatcher not found; legacy cookie loop may persist"
+  fi
+fi
+
+# --- 3. Gate the telemetry API behind a valid LuCI session ------------------
+CGI=/www/cgi-bin/flux-api
+if [ -f "$CGI" ]; then
+  if grep -q FLUX_AUTH_GATE_V1 "$CGI"; then
+    log "API auth gate already present"
+  else
+    cp -a "$CGI" "$BAK/flux-api"
+    head -n 1 "$CGI" > "$CGI.fluxnew"
+    cat "$SHARE/auth-gate.snippet" >> "$CGI.fluxnew"
+    tail -n +2 "$CGI" >> "$CGI.fluxnew"
+    mv -f "$CGI.fluxnew" "$CGI"
+    chmod +x "$CGI"
+    log "API auth gate installed"
+  fi
+else
+  log "WARNING: /www/cgi-bin/flux-api not found; API auth skipped"
+fi
+
+# --- 4. Carbon menu integration (mount flux on the 仪表盘 entry) -------------
+if [ -f "$SHARE/menu-carbon-maofan2.js" ] && [ -d /www/luci-static/resources ]; then
+  cp -a /www/luci-static/resources/menu-carbon-maofan2.js "$BAK/menu-carbon-maofan2.js" 2>/dev/null
+  cp -f "$SHARE/menu-carbon-maofan2.js" /www/luci-static/resources/menu-carbon-maofan2.js
+  log "carbon flux-dashboard integration installed"
+fi
+
+# --- 5. Refresh LuCI caches -------------------------------------------------
+rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null
+/etc/init.d/uhttpd restart >/dev/null 2>&1
+
+echo "$BAK" > /etc/flux-theme-backup-path
+log "done; backup: $BAK"
+exit 0

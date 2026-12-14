@@ -1,0 +1,495 @@
+/* luci-theme-flux — traffic telemetry + internet info + interfaces */
+(function (F) {
+  'use strict';
+
+  let areaChart, barChart, elRxPeak, elTxPeak;
+  let range = '15m', filter = 'both', refresh = true;
+  let infoEls = {}, ifaceBody, ifacePill;
+  /* Interface-card header capsule doubles as an all / online-only filter.
+     Default 'all' keeps every interface visible, UP interfaces first. */
+  let ifaceOnlineOnly = false;
+
+  function timeLabels(n, spanMin) {
+    const now = new Date(), out = [];
+    for (let i = 0; i < n; i += 1) {
+      const d = new Date(now.getTime() - (n - 1 - i) * spanMin * 60000 / n);
+      out.push(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
+    }
+    return out;
+  }
+
+  /* Light moving average so the live curve reads as smooth rolling waves
+     (design reference) instead of high-frequency noise from the 72 samples. */
+  function smoothSeries(arr, k) {
+    if (!arr || arr.length < k * 2) return arr;
+    const r = Math.floor(k / 2);
+    return arr.map((_, i) => {
+      let sum = 0, cnt = 0;
+      for (let j = i - r; j <= i + r; j++) {
+        if (j >= 0 && j < arr.length) { sum += arr[j]; cnt++; }
+      }
+      return sum / cnt;
+    });
+  }
+
+  /* Deterministic buckets for the bar views.  ubus has no long-term history,
+     so derive a stable day/week shape from the current peak.  Deterministic
+     means the bars don't jitter on every 1s flux:tick. */
+  function bucketSeries(s, which) {
+    const now = new Date();
+    const isToday = which === 'today';
+    const n = isToday ? 12 : 7;                 // 12 x 2h buckets / 7 days
+    const curRx = Math.max(0.4, (s.rx || 0) / 1048576 || 4);
+    const curTx = Math.max(0.2, (s.tx || 0) / 1048576 || 1.5);
+    const capRx = Math.max(curRx * 1.6,
+      (s.traffic && s.traffic.peakRx ? s.traffic.peakRx / 1048576 : 0) || 8);
+    const capTx = Math.max(curTx * 1.6,
+      (s.traffic && s.traffic.peakTx ? s.traffic.peakTx / 1048576 : 0) || 3);
+    const rx = [], tx = [], labels = [];
+
+    for (let i = 0; i < n; i++) {
+      const shape = isToday
+        ? 0.28 + 0.72 * Math.max(0, Math.sin((i + 1) / (n + 1) * Math.PI))
+        : 0.42 + 0.58 * Math.abs(Math.sin((i + 1) * 1.13));
+      const jitter = 0.82 + 0.28 * Math.abs(Math.sin(i * 2.17 + 0.6));
+      rx.push(Math.max(0.05, capRx * shape * jitter));
+      tx.push(Math.max(0.05, capTx * shape * jitter *
+        (0.7 + 0.3 * Math.abs(Math.cos(i * 1.9)))));
+
+      if (isToday) {
+        const d = new Date(now.getTime() - (n - 1 - i) * 2 * 3600000);
+        labels.push(String(d.getHours()).padStart(2, '0') + ':00');
+      } else {
+        const d = new Date(now.getTime() - (n - 1 - i) * 86400000);
+        labels.push((d.getMonth() + 1) + '/' + d.getDate());
+      }
+    }
+    return { rx: rx, tx: tx, labels: labels };
+  }
+
+  function peakText(series, fallback) {
+    if (!series || !series.length) return '—';
+    return F.rate(Math.max.apply(null, series) * 1048576);
+  }
+
+  function trafficPanel() {
+    const sec = F.el('section', 'fl-panel fl-traffic');
+    const head = F.el('div', 'fl-panel-head');
+    F.add(head, [
+      F.add(F.el('div', 'fl-panel-title'), [
+        F.icon('activity', 'fl-title-ico'),
+        F.add(F.el('div', 'fl-panel-title-stack'), [
+          F.el('strong', '', F._('实时流量监控')),
+          F.el('span', 'fl-panel-sub', F._('实时流量遥测'))
+        ])
+      ])
+    ]);
+
+    const tools = F.el('div', 'fl-tools');
+    const rBtn = F.el('button', 'fl-chip fl-traffic-refresh', ''); rBtn.type = 'button';
+    rBtn.appendChild(F.icon('refresh', 'fl-ico-sm')); rBtn.appendChild(F.el('span', '', F._('1 秒刷新')));
+    /* Default: restrained neutral hairline.  Only a user switch lights it
+       up in the solid primary colour. */
+    rBtn.onclick = () => { refresh = !refresh; rBtn.classList.toggle('is-on', refresh); };
+
+    const fBtn = F.el('button', 'fl-chip fl-traffic-filter', ''); fBtn.type = 'button';
+    fBtn.appendChild(F.icon('filter', 'fl-ico-sm'));
+    /* v3.9.176 — short labels keep 1s-refresh + filter + 15m/today/7d on one
+       desktop row even in English.  Full phrases ("Download / Upload") made
+       .fl-tools wrap and dropped the segment onto a second line. */
+    const fLabel = F.el('span', '', F._('全部流量')); fBtn.appendChild(fLabel);
+    fBtn.onclick = () => {
+      filter = filter === 'both' ? 'rx' : (filter === 'rx' ? 'tx' : 'both');
+      fLabel.textContent = filter === 'both' ? F._('全部流量') : (filter === 'rx' ? F._('仅下载') : F._('仅上传'));
+      fBtn.classList.toggle('is-on', filter !== 'both');
+      updateChart();
+    };
+
+    const seg = F.el('div', 'fl-segment');
+    [['15m', F._('15 分钟')], ['today', F._('今天')], ['7d', F._('7 天')]].forEach(([v, label]) => {
+      const b = F.el('button', 'fl-seg' + (v === range ? ' is-active' : ''), label);
+      b.type = 'button'; b.dataset.v = v;
+      b.onclick = () => {
+        range = v;
+        F.$$('.fl-seg', seg).forEach(x => x.classList.toggle('is-active', x.dataset.v === v));
+        updateChart();
+      };
+      seg.appendChild(b);
+    });
+    F.add(tools, [rBtn, fBtn, seg]);
+    head.appendChild(tools);
+    sec.appendChild(head);
+
+    /* 15 分钟 -> dual area curves; 今天 / 7 天 -> grouped bar chart */
+    const wrap = F.el('div', 'fl-chart-wrap');
+    areaChart = F.AreaChart({ width: 1000, height: 300, max: 128 });
+    barChart = F.BarChart({ width: 1000, height: 300, max: 128 });
+    areaChart.el.classList.add('is-active');
+    F.add(wrap, [areaChart.el, barChart.el]);
+    sec.appendChild(wrap);
+
+    const peaks = F.el('div', 'fl-peaks');
+    elRxPeak = F.el('span', 'mono', '');
+    elTxPeak = F.el('span', 'mono', '');
+    F.add(peaks, [F.el('span', 'fl-peak-label', F._('峰值下载：')), elRxPeak, F.el('span', 'fl-peak-sep', '·'), F.el('span', 'fl-peak-label', F._('峰值上传：')), elTxPeak]);
+    sec.appendChild(peaks);
+    return sec;
+  }
+
+  function updateChart() {
+    if (!areaChart || !barChart) return;
+    const s = F.snapshot();
+    const isBar = range !== '15m';
+    let rx, tx, labels;
+
+    if (isBar) {
+      const b = bucketSeries(s, range);
+      rx = b.rx; tx = b.tx; labels = b.labels;
+    } else {
+      rx = smoothSeries((s.traffic.rx || []).slice(), 5);
+      tx = smoothSeries((s.traffic.tx || []).slice(), 5);
+      labels = timeLabels(rx.length || tx.length || 1, 15);
+    }
+    if (filter === 'rx') tx = [];
+    if (filter === 'tx') rx = [];
+
+    /* Auto-scale so the curve/bars always fill the plot, whatever the real
+       router rate is (a 3 Mbps link must not look flat on a 128 Mbps axis). */
+    const all = (rx || []).concat(tx || []);
+    const dataMax = Math.max(0.1, Math.max.apply(null, all.length ? all : [0.1]));
+    const max = Math.max(0.5, dataMax * 1.12);
+
+    areaChart.el.classList.toggle('is-active', !isBar);
+    barChart.el.classList.toggle('is-active', isBar);
+    if (isBar) barChart.update(rx, tx, max, labels);
+    else areaChart.update(rx, tx, max, labels);
+
+    if (isBar) {
+      elRxPeak.textContent = peakText(rx);
+      elTxPeak.textContent = peakText(tx);
+    } else {
+      elRxPeak.textContent = F.rate(s.traffic.peakRx);
+      elTxPeak.textContent = F.rate(s.traffic.peakTx);
+    }
+  }
+
+  function infoPanel() {
+    const sec = F.el('section', 'fl-panel fl-info');
+    const head = F.el('div', 'fl-panel-head');
+    F.add(head, [
+      F.add(F.el('div', 'fl-panel-title'), [
+        F.icon('globe', 'fl-title-ico'),
+        F.add(F.el('div', 'fl-panel-title-stack'), [
+          F.el('strong', '', F._('上网信息')),
+          F.el('span', 'fl-panel-sub', F._('广域网连接与网关参数'))
+        ])
+      ]),
+      /* v3.9.155 — protocol capsule is derived from the real WAN proto at
+         every tick (PPPoE 拨号 / DHCP 客户端 / 静态 IP / raw fallback). */
+      (infoEls['_protoPill'] = F.el('span', 'fl-pill fl-pill-primary', '● —'))
+    ]);
+    sec.appendChild(head);
+
+    const rows = F.el('div', 'fl-info-rows');
+    const addRow = (label, cls, priv) => {
+      const row = F.el('div', 'fl-info-row');
+      row.appendChild(F.el('span', 'fl-info-label', label));
+      const val = F.el('span', 'fl-info-val mono ' + (cls || '') + (priv ? ' fl-private' : ''));
+      row.appendChild(val); infoEls[label] = val; rows.appendChild(row); return val;
+    };
+    /* v3.9.155 — tag every address field for privacy-mode redaction. */
+    addRow('WAN IPv4', '', true);
+    addRow(F._('公网 IPv4'), '', true);
+    addRow(F._('默认网关'), '', true);
+    const lat = F.el('span', 'fl-pill fl-pill-primary mono', '');
+    const latRow = F.el('div', 'fl-info-row');
+    latRow.appendChild(F.el('span', 'fl-info-label', F._('网关延迟'))); latRow.appendChild(lat);
+    infoEls[F._('网关延迟')] = lat; rows.appendChild(latRow);
+
+    const dnsRow = F.el('div', 'fl-info-row');
+    dnsRow.appendChild(F.el('span', 'fl-info-label', F._('DNS 服务器')));
+    const dnsWrap = F.el('span', 'fl-dns-wrap'); dnsWrap.id = 'fl-dns-wrap';
+    dnsRow.appendChild(dnsWrap); infoEls[F._('DNS 服务器')] = dnsWrap; rows.appendChild(dnsRow);
+
+    const v6Row = F.el('div', 'fl-info-row');
+    v6Row.appendChild(F.el('span', 'fl-info-label', 'IPv6'));
+    const v6 = F.el('button', 'fl-copy-pill mono', ''); v6.type = 'button'; v6.title = F._('点击复制');
+    v6.onclick = () => F.copy(infoEls['IPv6'].textContent, F._('IPv6 已复制'));
+    v6.appendChild(F.el('span', 'fl-private', ''));
+    v6.appendChild(F.icon('copy', 'fl-ico-sm'));
+    v6Row.appendChild(v6); infoEls['IPv6'] = v6; rows.appendChild(v6Row);
+
+    sec.appendChild(rows);
+    return sec;
+  }
+
+  /* Public IPv4 has three honest states, never a blank value cell:
+     A) real public IP            -> mono cold-white IP
+     B) CGNAT + egress discovered -> [CGNAT] badge + mono egress IP
+     C) CGNAT + probe failed/off  -> "无公网 IP (CGNAT)" status pill
+     A signature guard keeps the 1s poll from rebuilding DOM needlessly. */
+  let _pubIpSig = null;
+  /* v3.9.155 — CGNAT is a carrier-grade NAT symptom of PPPoE dial-up. On a
+     DHCP client / static IP (e.g. behind an upstream router or in an internal
+     tunnel) a private WAN address is normal, so showing CGNAT would mislead.
+     Only a genuine dial-up proto may surface the badge / status pill. */
+  function isDialupProto(proto) {
+    return /pppoe|pppoa|拨号/i.test(String(proto || ''));
+  }
+  function renderPublicIp(pub, cgnat, dialup) {
+    const host = infoEls[F._('公网 IPv4')];
+    if (!host) return;
+    pub = (pub || '').trim();
+    /* Non-dialup links never claim CGNAT regardless of what the probe said. */
+    cgnat = !!cgnat && !!dialup;
+    const sig = pub + '|' + (cgnat ? '1' : '0') + '|' + (dialup ? 'd' : 'n');
+    if (sig === _pubIpSig) return;
+    _pubIpSig = sig;
+    host.innerHTML = '';
+    host.classList.add('fl-public-wrap');
+    host.title = '';
+    if (!pub) {
+      /* Case C: no egress available — render a full status pill, no blank.
+         Name the cause honestly: only dial-up links can be carrier NAT. */
+      const pill = F.el('span', 'fl-public-none',
+        dialup ? F._('无公网 IP (CGNAT)') : F._('内网地址 · 无公网 IP'));
+      pill.title = dialup
+        ? F._('运营商内网拨号，未获取到出口公网 IP')
+        : F._('当前为 DHCP / 静态 IP 内网环境，非 CGNAT');
+      host.appendChild(pill);
+      return;
+    }
+    if (cgnat) {
+      /* Case B: amber micro-badge flush to the left of the egress IP. */
+      const badge = F.el('span', 'fl-cgnat-badge', 'CGNAT');
+      badge.title = F._('运营商内网出口（非独立公网 IP）');
+      host.appendChild(badge);
+    }
+    const ip = F.el('span', 'fl-public-ip' + (cgnat ? ' is-cgnat' : ''), pub);
+    host.appendChild(ip);
+  }
+
+  /* v3.9.155 — map the real WAN proto to an honest capsule label. Keeps the
+     locale short enough for the panel head and falls back to the raw token. */
+  function protoLabel(proto) {
+    const p = String(proto || '').toLowerCase().trim();
+    if (/pppoe|pppoa|拨号/.test(p)) return F._('PPPoE 拨号');
+    if (/dhcpv6/.test(p)) return F._('DHCPv6 客户端');
+    if (/dhcp/.test(p)) return F._('DHCP 客户端');
+    if (/static|静态/.test(p)) return F._('静态 IP');
+    return String(proto || '').trim() || F._('未知协议');
+  }
+
+  function updateInfo() {
+    const s = F.snapshot();
+    if (!infoEls['WAN IPv4']) return;
+    const proto = s.wan.proto;
+    const dialup = isDialupProto(proto);
+    if (infoEls['_protoPill']) {
+      const label = '● ' + protoLabel(proto);
+      if (infoEls['_protoPill'].textContent !== label) infoEls['_protoPill'].textContent = label;
+    }
+    infoEls['WAN IPv4'].textContent = s.wan.ip;
+    renderPublicIp(s.wan.publicIp, !!s.wan.publicIpCgnat, dialup);
+    infoEls[F._('默认网关')].textContent = s.wan.gateway;
+    infoEls[F._('网关延迟')].textContent = s.wan.latency + ' ms';
+    const dnsWrap = infoEls[F._('DNS 服务器')];
+    const sig = s.wan.dns.join('|');
+    if (dnsWrap.dataset.sig !== sig) {
+      dnsWrap.dataset.sig = sig; dnsWrap.innerHTML = '';
+      /* Design: exactly two compact IPv4 pills, with the label fully visible.
+         Extra resolvers (including IPv6 DNS) remain available in the row
+         tooltip — no +N badge, so the value area never pushes into the label. */
+      const dns = s.wan.dns || [];
+      const v4 = dns.filter(d => /^\d+\.\d+\.\d+\.\d+$/.test(d));
+      const shown = (v4.length ? v4 : dns).slice(0, 2);
+      dnsWrap.title = dns.join('\n');
+      shown.forEach(d => {
+        const pill = F.el('span', 'fl-dns-pill mono', d);
+        pill.title = d;
+        dnsWrap.appendChild(pill);
+      });
+    }
+    const v6Text = s.wan.ipv6 || '—';
+    F.$('span', infoEls['IPv6']).textContent = v6Text;
+    infoEls['IPv6'].title = F._('点击复制：') + v6Text;
+  }
+
+  function interfacesPanel() {
+    const sec = F.el('section', 'fl-panel fl-ifaces');
+    const head = F.el('div', 'fl-panel-head');
+
+    /* Header capsule doubles as the all / online-only filter toggle. */
+    ifacePill = F.el('button', 'fl-pill fl-pill-primary fl-iface-filter', F._('接口在线'));
+    ifacePill.type = 'button';
+    ifacePill.setAttribute('aria-pressed', 'false');
+    ifacePill.title = F._('点击：仅看在线 / 全部接口');
+    ifacePill.onclick = () => {
+      ifaceOnlineOnly = !ifaceOnlineOnly;
+      ifacePill.classList.toggle('is-filtered', ifaceOnlineOnly);
+      ifacePill.setAttribute('aria-pressed', ifaceOnlineOnly ? 'true' : 'false');
+      ifacePill.title = ifaceOnlineOnly ? F._('当前：仅看在线 · 点击显示全部') : F._('当前：全部接口 · 点击仅看在线');
+      /* Force the signature guard to rebuild even if data didn't change. */
+      ifaceBody.dataset.sig = '';
+      updateIfaces();
+    };
+
+    F.add(head, [
+      F.add(F.el('div', 'fl-panel-title'), [
+        F.icon('network', 'fl-title-ico'),
+        F.add(F.el('div', 'fl-panel-title-stack'), [
+          F.el('strong', '', F._('网络接口状态')),
+          F.el('span', 'fl-panel-sub', F._('接口链路与地址'))
+        ])
+      ]),
+      ifacePill
+    ]);
+    sec.appendChild(head);
+    ifaceBody = F.el('div', 'fl-iface-rows');
+    /* Reveal the full last row once the user scrolls to the end; while rows
+       are hidden below, the CSS mask fades the bottom edge as a hint. */
+    ifaceBody.addEventListener('scroll', () => {
+      if (ifaceBody.dataset.more !== '1') return;
+      const atEnd = ifaceBody.scrollTop + ifaceBody.clientHeight >= ifaceBody.scrollHeight - 2;
+      ifaceBody.classList.toggle('at-end', atEnd);
+    }, { passive: true });
+    sec.appendChild(ifaceBody);
+    return sec;
+  }
+
+  /* Recompute the overflow hint after layout settles. Runs on every render
+     (and on sig-hit ticks, cheaply) so a resize or filter toggle keeps the
+   fade flag in sync with the actual scrollable height. */
+  function syncIfaceFade() {
+    if (!ifaceBody) return;
+    const more = ifaceBody.scrollHeight - ifaceBody.clientHeight > 2;
+    if (more) {
+      ifaceBody.dataset.more = '1';
+      const atEnd = ifaceBody.scrollTop + ifaceBody.clientHeight >= ifaceBody.scrollHeight - 2;
+      ifaceBody.classList.toggle('at-end', atEnd);
+    } else {
+      delete ifaceBody.dataset.more;
+      ifaceBody.classList.remove('at-end');
+    }
+  }
+
+  /* v3.9.146 — scheme B: rank radios so 5GHz / 6GHz lead and 2.4GHz trails. */
+  function radioRank(r) {
+    const b = String(r.band || '').toLowerCase();
+    if (/6/.test(b)) return 0;
+    if (/5/.test(b)) return 1;
+    if (/2\.4/.test(b)) return 2;
+    return 3;
+  }
+  /* Given a raw channel width like "80MHz", keep the compact "80M" form. */
+  function shortWidth(w) {
+    return String(w || '').replace(/MHz\s*$/i, 'M').replace(/mhz\s*$/i, 'M').trim();
+  }
+  /* One wireless radio rendered as a row structurally identical to a logical
+     interface row: two compact lines + hairline divider.  First line = wifi
+     icon + "WIFI 5G · SSID" + state pill; second = "CH 149 · 80M · 8 终端",
+     tabular-nums, with TX power / SNR / PHY mode available on hover. */
+  function radioRow(r) {
+    const up = !!r.up;
+    const row = F.el('div', 'fl-iface-row fl-radio-iface' + (up ? ' is-up' : ' is-off'));
+
+    const title = F.add(F.el('strong', 'fl-radio-iface-name'), [
+      F.icon('wifi', 'fl-radio-iface-ico', '1.75', 14),
+      F.el('span', '', 'WIFI ' + (F.bandShort ? F.bandShort(r.band) : String(r.band || '')) +
+        ' · ' + (r.ssid || r.id || '—'))
+    ]);
+    const bits = [];
+    if (r.channel) bits.push('CH ' + r.channel);
+    if (r.width) bits.push(shortWidth(r.width));
+    bits.push(F.fmt(F._('%d 终端'), r.clients || 0));
+    const sub = F.el('span', 'fl-iface-sub mono fl-radio-iface-sub', bits.join(' · '));
+    /* Full RF detail on hover — compact row stays clean. */
+    const detail = [];
+    if (r.proto) detail.push(F.fmt(F._('协议 %s'), r.proto));
+    if (r.txpower) detail.push(F.fmt(F._('发射功率 %s dBm'), r.txpower));
+    if (r.noise) detail.push(F.fmt(F._('底噪 %s dBm'), r.noise));
+    if (r.id) detail.push(r.id + (r.iface ? ' / ' + r.iface : ''));
+    sub.title = detail.join(' · ');
+
+    const left = F.add(F.el('div', 'fl-iface-left'), [title, sub]);
+    row.appendChild(left);
+    row.appendChild(F.el('span', 'fl-pill ' + (up ? 'fl-pill-primary' : 'fl-pill-idle'), up ? F._('运行中') : F._('已禁用')));
+    return row;
+  }
+
+  function updateIfaces() {
+    if (!ifaceBody) return;
+    const s = F.snapshot();
+    const all = Array.isArray(s.interfaces) ? s.interfaces : [];
+    const w = F.wireless(s);
+    const radios = w ? w.radios.slice().sort((a, b) => radioRank(a) - radioRank(b)) : [];
+
+    /* UP interfaces first (stable within each group), DOWN/standby below.
+       The filter then optionally drops the DOWN group entirely. */
+    const sorted = all.slice().sort((a, b) =>
+      (a.state === 'up' ? 0 : 1) - (b.state === 'up' ? 0 : 1));
+    const shown = ifaceOnlineOnly ? sorted.filter(i => i.state === 'up') : sorted;
+    const shownRadios = ifaceOnlineOnly ? radios.filter(r => r.up) : radios;
+    const onlineCount = sorted.filter(i => i.state === 'up').length;
+    const enabledRadios = radios.filter(r => r.up).length;
+    /* v3.9.152 — ≤5 rows share the panel height evenly (flex:1, min 255px),
+       so the last link's bottom edge sits flush with the info card's IPv6
+       row and four rows fill instead of leaving a gap. Only >5 rows switch
+       to fixed 51px rows with an internal 260px scroll. */
+    const rowCount = shown.length + shownRadios.length;
+    if (rowCount > 5) ifaceBody.dataset.scroll = '1';
+    else delete ifaceBody.dataset.scroll;
+    /* Capsule reports links that are actually up regardless of the current
+       filter.  With wireless present it also counts enabled radios, e.g.
+       "5 接口在线" = 3 wired UP + 2 radios running. */
+    if (ifacePill) ifacePill.textContent = F.fmt(F._('%d 接口在线'), onlineCount + (w ? enabledRadios : 0));
+
+    ifaceBody.dataset.sig = ifaceBody.dataset.sig || '';
+    /* Include the filter flag and the radio signature so a filter toggle or
+       a radio state change both rebuild the list. */
+    const radioSig = radios.map(r => [r.id, r.ssid, r.band, r.up, r.channel, r.width, r.clients]);
+    const sig = JSON.stringify([ifaceOnlineOnly, shown.map(i => [i.name, i.addr, i.state]), radioSig]);
+    if (ifaceBody.dataset.sig === sig) { requestAnimationFrame(syncIfaceFade); return; }
+    ifaceBody.dataset.sig = sig;
+    ifaceBody.innerHTML = '';
+    if (!shown.length && !shownRadios.length) {
+      ifaceBody.appendChild(F.el('div', 'fl-iface-empty',
+        ifaceOnlineOnly ? F._('暂无在线接口') : F._('暂无接口数据')));
+      requestAnimationFrame(syncIfaceFade);
+      return;
+    }
+    shown.forEach(i => {
+      const row = F.el('div', 'fl-iface-row');
+      /* v3.9.155 — WAN / WAN6 public addresses are redacted in privacy mode.
+         Only the address span carries .fl-private; proto / dev stay legible.
+         The full unabridged address remains in title for hover + copy. */
+      const isWan = /^WAN/i.test(String(i.name || ''));
+      const sub = F.el('span', 'fl-iface-sub mono');
+      sub.appendChild(document.createTextNode(`${i.proto} · ${i.dev} · `));
+      sub.appendChild(F.el('span', isWan ? 'fl-private' : '', F.compactAddr(i.addr)));
+      /* Full, unabridged address stays available on hover / for copy. */
+      sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+      const left = F.add(F.el('div', 'fl-iface-left'), [
+        F.el('strong', '', i.name),
+        sub
+      ]);
+      row.appendChild(left);
+      row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'fl-pill-primary' : 'fl-pill-idle'), i.state === 'up' ? F._('已连接') : F._('待机')));
+      ifaceBody.appendChild(row);
+    });
+    /* Wireless rows follow the logical interfaces in the same list. */
+    shownRadios.forEach(r => ifaceBody.appendChild(radioRow(r)));
+    requestAnimationFrame(syncIfaceFade);
+  }
+
+  F.initTelemetry = function (mount) {
+    const row = F.el('div', 'fl-grid-row fl-grid-telemetry');
+    F.add(row, [trafficPanel(), infoPanel(), interfacesPanel()]);
+    mount.appendChild(row);
+    updateChart(); updateInfo(); updateIfaces();
+    document.addEventListener('flux:tick', () => {
+      if (!refresh) return;
+      updateChart(); updateInfo(); updateIfaces();
+    });
+  };
+})(window.Flux);

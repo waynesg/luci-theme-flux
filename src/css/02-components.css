@@ -1,0 +1,1103 @@
+/* ============================================================
+   luci-theme-flux — Components: status cards, chips, table, info
+   ============================================================ */
+
+/* ---------- buttons & chips ---------- */
+.fl-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: var(--radius-sm); padding: 7px 12px;
+  font-size: 12px; font-weight: 600; border: 1px solid transparent;
+  transition: filter .14s, background .14s;
+}
+.fl-btn svg { width: 14px; height: 14px; }
+.fl-btn:hover { filter: brightness(1.06); }
+.fl-btn-primary { background: var(--theme-primary); color: var(--on-primary); border-color: var(--theme-primary); }
+.fl-btn-outline { background: var(--surface); color: var(--theme-primary); border-color: color-mix(in srgb, var(--theme-primary) 45%, transparent); }
+.fl-btn-ghost { background: var(--surface-2); color: var(--muted); border-color: var(--grid-line); }
+.fl-btn-add { background: transparent; color: var(--theme-primary); border: 1px dashed color-mix(in srgb, var(--theme-primary) 45%, transparent); width: 100%; margin-top: 10px; }
+
+/* Restrained hairline controls — day/night dual-mode, one line only.
+   LuCI/Carbon's global `button` rule injects `box-shadow: inset 0 0 0 1px`
+   PLUS a min-height:34px; both are reset here so a single explicit 1px
+   border is the only edge (no "frame inside a frame"). */
+.fl-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; min-height: 28px; padding: 0 10px;
+  font-size: 12px; font-weight: 550;
+  background: #ffffff; color: var(--muted);
+  border: 1px solid #e2e8f0; border-radius: 7px;
+  box-shadow: none !important;
+}
+.fl-chip svg { width: 13px; height: 13px; }
+.fl-chip:hover { background: #ffffff; border-color: #cbd5e1; color: var(--ink); }
+html[data-mode="dark"] .fl-chip {
+  background: var(--bg-elevated); border-color: var(--kpi-line);
+  color: #94a3b8;
+}
+html[data-mode="dark"] .fl-chip:hover {
+  border-color: var(--border-strong);
+}
+/* Only an explicitly toggled control gets the solid primary highlight —
+   the default state stays a restrained neutral hairline. */
+.fl-chip.is-on {
+  background: var(--theme-primary); border-color: var(--theme-primary);
+  color: var(--on-primary);
+}
+
+/* Segmented controls: ONE hairline on the group, none on the items. */
+.fl-segment {
+  display: inline-flex; align-items: center; gap: 2px;
+  background: #f8fafc; border: 1px solid #e2e8f0;
+  padding: 2px; border-radius: 8px;
+}
+.fl-seg {
+  border: none !important; box-shadow: none !important; background: transparent;
+  color: #64748b; height: 26px; min-height: 26px; padding: 0 10px;
+  border-radius: 6px; font-size: 12px; font-weight: 550;
+  white-space: nowrap; transition: background .14s, color .14s;
+}
+.fl-seg:hover { color: var(--ink); }
+.fl-seg.is-active {
+  background: var(--theme-primary) !important; color: var(--on-primary) !important;
+  border: none !important; box-shadow: none !important; font-weight: 600;
+}
+html[data-mode="dark"] .fl-segment {
+  background: var(--bg-elevated); border-color: var(--kpi-line);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+}
+html[data-mode="dark"] .fl-seg { color: #94a3b8; }
+
+.fl-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+  white-space: nowrap; font-family: var(--font-mono);
+}
+/* Status capsules — 10% primary wash + deep-teal text + hairline primary
+   edge (night mode rebinds these tokens to theme-tinted values). */
+.fl-pill-primary { color: var(--badge-fg); background: var(--badge-bg); border: 1px solid var(--badge-line); }
+.fl-pill-soft { color: var(--muted); background: var(--surface-2); border: 1px solid var(--grid-line); }
+.fl-pill-idle { color: var(--faint); background: var(--surface-2); border: 1px solid var(--grid-line); }
+.fl-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
+
+/* ---------- KPI strip / status cards ----------------------------------
+   One shared skin for both densities: a cool-grey band with a single fine
+   bottom divider, pure-white cards with a #CBD5E1 hairline, 12px radius and
+   a soft cast shadow.  [data-card-style] alone owns the height so the
+   traffic chart below simply takes whatever vertical space is left. */
+.kpi-strip {
+  display: flex; flex-direction: column; gap: 12px;
+  margin: 0; padding: 14px 24px;
+  border-bottom: 1px solid var(--grid-line);
+  background: var(--bg-strip);
+  transition: padding .28s ease, background-color .28s ease, border-color .28s ease;
+}
+/* Two balanced rows inside the strip.  Each row is its own grid whose --cols
+   equals the number of cards it holds, so a 4+3 split gives two full-width,
+   left/right edge-aligned rows with no trailing gap.  A single row simply
+   hides the bottom container. */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.kpi-row-bottom { display: none; }
+.kpi-row > * { min-width: 0; }
+.kpi-strip[data-card-style="compact"]  { padding: 10px 24px; }
+.kpi-strip[data-card-style="detailed"] { padding: 14px 24px; }
+
+/* Responsive downgrade: fixed column counts regardless of --cols. */
+@media (max-width: 1199px) and (min-width: 768px) {
+  .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .kpi-strip { gap: 10px; padding-left: 14px; padding-right: 14px; }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+
+.fl-status-card {
+  position: relative;
+  display: flex; flex-direction: column;
+  min-width: 0; overflow: hidden;
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+  border-radius: 10px;
+  box-shadow: var(--kpi-card-shadow);
+  transition: min-height .28s ease, height .28s ease, padding .28s ease,
+              background-color .28s ease, border-color .18s ease,
+              box-shadow .18s ease, transform .18s ease;
+}
+.fl-status-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--theme-primary);
+  box-shadow: var(--kpi-card-shadow-hover);
+}
+/* Night: top status cards sit one tier ABOVE the slate-navy panels — lifted
+   cool grey-blue #1C2636 with a cold-white 0.12 hairline, so the KPI band
+   reads brighter than the module faces below it. */
+html[data-mode="dark"] .fl-status-card {
+  background: var(--bg-elevated);
+  border-color: var(--kpi-line);
+}
+
+/* --- A · COMPACT: merged first row + one compact info/wave row (60px) ---
+   Compact is ~60% of the detailed card height (102px × .6 ≈ 61px) and matches
+   the 60px card measured in the compact reference screenshot. */
+.kpi-strip[data-card-style="compact"] .fl-status-card {
+  height: 60px; min-height: 60px; max-height: 60px;
+  padding: 8px 12px;
+  gap: 2px; justify-content: center;
+}
+.kpi-c-row { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+/* Status dots (online health / device online) stay green in every palette —
+   they signal live state, not the chosen theme accent. */
+.kpi-c-primary .fl-dot { color: var(--ok); }
+.kpi-c-primary.mono { font-family: var(--font-mono); }
+.kpi-c-primary.is-rx .kpi-c-strong { color: var(--theme-primary); }
+.kpi-c-primary.is-tx .kpi-c-strong { color: var(--theme-secondary); }
+.kpi-c-strong {
+  min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kpi-c-primary.mono .kpi-c-strong { font-size: 13.5px; letter-spacing: -.01em; }
+.kpi-c-secondary {
+  min-width: 0; font-size: 11px; line-height: 1.25; color: var(--faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kpi-c-spark .fl-spark { display: block; width: 100%; height: 14px; }
+.kpi-c-bar .fl-bar { height: 4px; }
+/* Connection count: keep the full current/limit value readable at standard
+   font scale.  The label and bar share the compact info row instead of
+   stealing width from the value. */
+/* Connections/memory info row: label stays on one line, bar flexes to fill
+   the remaining width so its right edge lands flush with the Rx/Tx sparkline
+   right edge in the row above. */
+.kpi-c-conns-row { display: flex; align-items: center; gap: 8px; }
+.kpi-c-conns-label { flex: none; white-space: nowrap; }
+.kpi-c-conns-row .fl-bar { flex: 1; min-width: 0; height: 4px; }
+
+/* --- B · DETAILED: category / hero metric + wave / detail (102px) ------ */
+.kpi-strip[data-card-style="detailed"] .fl-status-card {
+  min-height: 102px;
+  padding: 12px 14px;
+  gap: 5px; justify-content: space-between;
+}
+.kpi-d-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+/* Inline prefix icons: 14px hairline glyphs placed at the very front of a
+   card's first text row (detailed: category, compact: primary value).  The
+   fixed 14px box + flex-shrink:0 + a line-height that matches the surrounding
+   text means the glyph never grows the line box — card width/height/padding
+   stay byte-for-byte identical in both densities. */
+.kpi-ico {
+  flex: 0 0 14px; width: 14px; height: 14px;
+  display: inline-block; vertical-align: middle;
+  color: var(--kpi-title-ink); pointer-events: none;
+}
+/* Detailed title ink = muted slate (day #64748B / night #94A3B8). The icon
+   inherits currentColor so glyph and label read as one crisp secondary unit. */
+:root { --kpi-title-ink: #64748B; }
+html[data-mode="dark"] { --kpi-title-ink: #94A3B8; }
+.kpi-d-cat {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-width: 0; font-size: 11.5px; font-weight: 600; color: var(--kpi-title-ink);
+  line-height: 14px;
+}
+.kpi-d-cat-text {
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kpi-d-badge {
+  flex: none; font-size: 10px; font-weight: 600; line-height: 1.2;
+  padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  background: var(--badge-bg); color: var(--badge-fg); border: 1px solid var(--badge-line);
+}
+/* v3.9.141 — micro band activity chips on the 'clients' KPI card. */
+.kpi-band-badges { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.kpi-band-chip {
+  font-size: 9px; font-weight: 700; line-height: 1; letter-spacing: .02em;
+  padding: 2px 5px; border-radius: 4px; white-space: nowrap;
+  background: var(--bg-elevated); color: var(--faint); opacity: .55;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-band-chip.is-on {
+  opacity: 1; color: #0891b2; background: rgba(6, 182, 212, .12);
+}
+html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(34, 211, 238, .16); }
+/* Compact card pins the chips to its top-right corner. */
+.kpi-band-badges.is-compact {
+  position: absolute; top: 10px; right: 10px;
+}
+.kpi-strip[data-card-style="compact"] .kpi-card-clients { position: relative; }
+
+.kpi-d-mid { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.kpi-d-main {
+  min-width: 0; flex: 0 1 auto;
+  font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kpi-d-main.sm { font-size: 16px; }
+/* Detailed connection count gets the whole value row; the progress bar sits
+   below the load text so it can never truncate "1,474 / 65,535". */
+.kpi-d-main.conns-value { font-size: 14px; letter-spacing: -.03em; }
+.kpi-d-conns-bar { flex: 0 0 4px; width: 100%; height: 4px; }
+.kpi-d-main.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.kpi-d-main.ok { color: var(--ok); }
+.kpi-d-main.rx { color: var(--theme-primary); }
+.kpi-d-main.tx { color: var(--theme-secondary); }
+.kpi-d-main .fl-dot { color: var(--ok); margin-right: 5px; vertical-align: middle; }
+.kpi-d-wave { margin-left: 2px; font-size: 14px; font-weight: 400; color: var(--faint); }
+.kpi-d-mid .fl-spark { flex: 1 1 44px; width: auto; min-width: 0; max-width: 46%; height: 18px; }
+.kpi-d-mid .fl-bar { flex: 1 1 40px; min-width: 24px; height: 4px; }
+.kpi-d-bottom {
+  min-width: 0; font-size: 11px; line-height: 1.25; color: var(--faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* --- Telemetry uptime (first status card, both densities) ------------- */
+/* Tabular numerals lock every digit to one fixed advance width so the
+   readout never jitters sideways when the seconds tick.  A hair of extra
+   tracking keeps the compact "9d 19h 42m" groups legible.  Unit letters are
+   de-emphasised (lighter weight + lighter ink) so the numbers stay dominant. */
+.fl-uptime { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+/* v3.9.139 — pin the numeric groups to fixed-width digits explicitly so a
+   seconds/minutes tick never shifts the whole line sideways, even if the
+   card's font-family or weight changes. */
+.fl-uptime .fl-up-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fl-uptime .fl-up-unit { font-weight: 400; color: var(--faint); opacity: .72; }
+
+/* --- Status colours for the extended ten-card set --------------------- */
+/* Healthy/online/green metrics use the semantic ok token (teal in night,
+   green in day). Degraded proxy falls back to the amber warn token. */
+/* v3.9.110 — the first card's headline stays cold white; only the live dot
+   and the "100% 健康" keyword carry the emerald ok ink. */
+.kpi-d-main.ok, .kpi-c-primary.is-ok .kpi-c-strong { color: var(--ink); }
+.kpi-d-main.ok .kpi-ok-word,
+.kpi-c-primary.is-ok .kpi-ok-word { color: var(--ok); }
+
+/* --- Reconnecting state (v3.9.167) -------------------------------------
+   A dropped upstream turns the first card's live dot amber with a soft
+   breathing halo and mutes the headline.  The animation is GPU-friendly
+   (opacity/box-shadow only) and pauses with `prefers-reduced-motion`. */
+@keyframes flux-health-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(245, 158, 11, .55); }
+  50%      { opacity: .45; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0); }
+}
+.fl-dot.fl-dot-warn {
+  color: #F59E0B;
+  background: #F59E0B;
+  animation: flux-health-pulse 1.4s ease-in-out infinite;
+}
+.kpi-d-main.reconnecting,
+.kpi-c-primary.is-reconnecting .kpi-c-strong { color: var(--warn, #F59E0B); }
+@media (prefers-reduced-motion: reduce) {
+  .fl-dot.fl-dot-warn { animation: none; opacity: 1; box-shadow: 0 0 0 3px rgba(245, 158, 11, .25); }
+}
+/* NAT status grading — precision-instrument hierarchy:
+   Full Cone (NAT1) is the only healthy state (emerald); restricted cone
+   (NAT2/3) and unknown fall back to the regular primary ink so they read
+   exactly like WAN/CPU/connections; Symmetric (NAT4) warns in muted red. */
+.kpi-c-primary.nat-full .kpi-c-strong, .kpi-d-main.nat-full { color: #10B981; }
+.kpi-c-primary.nat-sym  .kpi-c-strong, .kpi-d-main.nat-sym  { color: #EF4444; }
+.kpi-c-primary.nat-plain .kpi-c-strong, .kpi-d-main.nat-plain { color: var(--text-primary); }
+.kpi-d-main.nat-full, .kpi-d-main.nat-plain, .kpi-d-main.nat-sym { font-size: 15px; font-weight: 700; }
+.proxy-good { color: var(--ok) !important; }
+.proxy-warn { color: var(--warn) !important; }
+.proxy-off { color: var(--faint) !important; }
+/* Long hero values (memory pair, NAT cone) must clip rather than wrap when
+   five or six cards share one row. */
+.mem-value, .conns-value, .nat-full, .nat-plain, .nat-sym { letter-spacing: -.02em; }
+.kpi-d-main.mem-value, .kpi-d-main.nat-full, .kpi-d-main.nat-plain, .kpi-d-main.nat-sym { font-size: 14px; }
+.kpi-c-primary .kpi-c-strong.mem-value { font-size: 12.5px; }
+/* The badge never shrinks, but a very long one still gets an ellipsis cap. */
+.kpi-d-badge { max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+
+/* KPI label micro-icons never outgrow the 13px text they sit beside. */
+.fl-status-card .fl-ico-sm, .kpi-c-primary .fl-ico-sm, .kpi-d-cat .fl-ico-sm { width: 13px; height: 13px; }
+
+/* progress bar — shared by both densities (and the hardware load rows) */
+.fl-bar { height: 4px; background: var(--surface-3); border-radius: 999px; overflow: hidden; width: 100%; }
+.fl-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--theme-primary); transition: width .45s ease; }
+
+/* ---------- info rows ----------
+   Compact top-stacked list: rows must never be stretched to fill the grid
+   row height (no justify-content: space-between / no flex:1 on children). */
+.fl-info-rows {
+  display: flex; flex-direction: column;
+  justify-content: flex-start !important; align-content: flex-start;
+  /* v3.9.152 — share the same 255px content band as the interface list so
+     both columns' last rows land on one baseline (严丝合缝). Rows distribute
+     evenly inside that band; no dead space under IPv6. */
+  flex: 1 1 auto; min-height: 255px;
+}
+/* v3.9.115 — all five cells now share one uniform 18px 20px inset inside
+   the continuous panel; the narrower compact columns rely on ellipsis for
+   any unusually long WAN/DNS/IPv6 value. */
+.fl-panel.fl-info { padding-left: 20px; padding-right: 20px; }
+.fl-info-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 0 !important; min-height: 36px;
+  border-bottom: 1px solid var(--border-hairline);
+  flex: 1 1 auto !important;
+}
+.fl-info-row .fl-info-val { letter-spacing: -.02em; }
+.fl-info-row:last-child { border-bottom: 0; }
+.fl-info-label { color: var(--muted); font-size: 12.5px; flex: 0 0 auto; white-space: nowrap; }
+.fl-info-val { font-weight: 650; font-size: 12.5px; text-align: right; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* v3.9.119 — public IPv4 cell: badge + mono IP, or a full status pill.
+   Override the generic ellipsis so the badge and pill render complete. */
+.fl-info-val.fl-public-wrap {
+  display: inline-flex; align-items: center; justify-content: flex-end;
+  gap: 6px; overflow: visible; text-overflow: clip;
+}
+.fl-public-ip { font-weight: 650; white-space: nowrap; letter-spacing: -.02em; color: var(--text-primary); }
+/* CGNAT egress badge — compact amber micro-tag flush left of the IP. */
+.fl-cgnat-badge {
+  flex: none; display: inline-flex; align-items: center;
+  font-family: var(--font-sans); font-size: 9px; font-weight: 750;
+  line-height: 1; letter-spacing: .04em; text-transform: uppercase;
+  padding: 3px 5px; border-radius: 4px; white-space: nowrap;
+  color: #FBBF24; background: rgba(245, 158, 11, .14);
+  border: 1px solid rgba(245, 158, 11, .28);
+}
+/* No-egress state pill — secondary grey-blue, aligned to row height. */
+.fl-public-none {
+  flex: none; display: inline-flex; align-items: center;
+  font-family: var(--font-sans); font-size: 11.5px; font-weight: 600;
+  line-height: 1.4; white-space: nowrap;
+  padding: 3px 9px; border-radius: 6px;
+  color: var(--text-secondary); background: var(--surface-2);
+  border: 1px solid var(--border-hairline);
+}
+/* Design: two compact DNS pills and a full IPv6 address on single lines.
+   Font sizes scale down on narrower columns so the value area never pushes
+   into (or covers) the left-hand label. */
+/* Restrained 1px low-contrast hairline, day/night. The wrap must never clip
+   the second DNS pill, so no overflow:hidden here — pills shrink together. */
+.fl-dns-wrap { display: flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-end; min-width: 0; }
+.fl-dns-pill, .fl-copy-pill {
+  font-size: 11.5px; padding: 2px 8px; border-radius: 6px; line-height: 1.45;
+  border: 1px solid #e2e8f0; background: #ffffff;
+}
+.fl-dns-pill {
+  flex: 0 0 auto; white-space: nowrap; padding: 2px 7px;
+}
+.fl-copy-pill {
+  display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  flex: 0 1 auto; max-width: 100%; min-width: 0; white-space: nowrap;
+  /* Long IPv6 values must ellipsise inside the pill, never push past the
+     card border.  The ellipsis lives on the inner span (the text node) so the
+     trailing copy icon stays visible. */
+  overflow: hidden; text-overflow: ellipsis; padding: 3px 8px;
+}
+.fl-copy-pill > span {
+  min-width: 0; max-width: 100%; white-space: nowrap; font-size: 11.5px;
+  overflow: hidden; text-overflow: ellipsis;
+}
+/* night: translucent hairline + faint surface, hover lifts contrast only */
+html[data-mode="dark"] .fl-dns-pill, html[data-mode="dark"] .fl-copy-pill {
+  border-color: var(--border-subtle); background: var(--bg-inset);
+}
+.fl-dns-pill:hover, .fl-copy-pill:hover { border-color: #cbd5e1; }
+html[data-mode="dark"] .fl-dns-pill:hover, html[data-mode="dark"] .fl-copy-pill:hover {
+  border-color: var(--border-strong);
+}
+.fl-copy-pill svg { flex: none; width: 12px; height: 12px; }
+
+/* ---------- interfaces ----------
+   The card is a flex column pinned to the grid row height (set by the info
+   card). Its row list flexes to consume the leftover space so the 4th row
+   sits flush with the card's bottom padding — visually level with the
+   traffic card's peak labels and the info card's IPv6 row. flex:1 + min-height:0
+   still keeps a long list from stretching the grid row; only the list scrolls.
+   data-more (set by JS when rows overflow) fades the bottom edge as a hint. */
+.fl-ifaces {
+  display: flex; flex-direction: column; height: 100%;
+}
+.fl-iface-rows {
+  display: flex; flex-direction: column;
+  justify-content: flex-start !important; align-content: flex-start;
+  flex: 1 1 auto; min-height: 255px; max-height: 260px;
+  /* v3.9.156 — ≤5 rows: no scroll context at all, so the wheel chains to the
+     page. Both axes must stay visible: overflow-x:hidden + overflow-y:visible
+     would compute visible→auto (CSS spec) and resurrect an invisible scroller.
+     Only the >5 state (data-scroll="1") below switches to an inner scroller. */
+  overflow: visible;
+  overscroll-behavior: auto;
+  /* Firefox: invisible until the list is hovered. */
+  scrollbar-width: thin; scrollbar-color: transparent transparent;
+}
+/* Fade the lower edge only while rows are hidden below; JS removes the flag
+   at scroll end so the last row is fully legible once reached. The mask is
+   intentionally faint (18px) to keep the instrument-panel look. */
+.fl-iface-rows[data-more="1"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+}
+.fl-iface-rows[data-more="1"].at-end {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.fl-iface-rows:hover { scrollbar-color: var(--grid-line-strong) transparent; }
+/* WebKit: 4px hairline scrollbar, idle = transparent, hover = visible. */
+.fl-iface-rows::-webkit-scrollbar { width: 4px; height: 4px; }
+.fl-iface-rows::-webkit-scrollbar-track { background: transparent; }
+.fl-iface-rows::-webkit-scrollbar-thumb {
+  background: transparent; border-radius: 4px;
+  transition: background .16s ease;
+}
+.fl-iface-rows:hover::-webkit-scrollbar-thumb { background: var(--grid-line-strong); }
+.fl-iface-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 0 !important;
+  border-bottom: 1px solid var(--border-hairline);
+  flex: 1 1 auto;
+}
+.fl-iface-row:last-child { border-bottom: 0; }
+/* v3.9.152 — keep the status capsule from inflating the row box. */
+.fl-iface-row > .fl-pill { flex: none; padding: 2px 8px; }
+/* v3.9.152 — ≤5 rows:每行等分容器高度（min 255px），底边贴合面板底，与左侧
+   「上网信息」IPv6 行严丝合缝；4 行时均分填充不显空旷。>5 行：固定 51px
+   节奏 + 260px 上限 + 4px 细滚动条，锁高内部滚动。 */
+.fl-iface-rows:not([data-scroll="1"]) .fl-iface-row { min-height: 51px; }
+/* v3.9.156 — only strictly >5 rows (JS sets data-scroll="1") may scroll.
+   overscroll-behavior:auto keeps native scroll chaining at top/bottom. */
+.fl-iface-rows[data-scroll="1"] { max-height: 260px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
+.fl-iface-rows[data-scroll="1"] .fl-iface-row { flex: 0 0 auto; min-height: 51px; }
+.fl-iface-empty {
+  padding: 18px 0; font-size: 12px; color: var(--faint); text-align: center;
+}
+/* Header capsule doubles as the all/online-only filter toggle. Reset the
+   LuCI global button chrome (34px min-height + inset shadow) so it renders
+   as the same 11px pill as its neighbours. */
+.fl-iface-filter {
+  cursor: pointer; box-shadow: none !important;
+  min-height: 0 !important; line-height: 1.4;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.fl-iface-filter:hover { filter: brightness(1.08); }
+.fl-iface-filter:focus-visible { outline: 2px solid var(--theme-primary); outline-offset: 2px; }
+/* Active filter state: solid primary so "仅看在线" reads at a glance. */
+.fl-iface-filter.is-filtered {
+  color: var(--on-primary) !important;
+  background: var(--theme-primary) !important;
+  border-color: var(--theme-primary) !important;
+}
+/* 3px inner gap keeps each row at 53px so the 4 core interfaces fill the
+   visible list area at 7px vertical padding (4×53=212px), with the 5th+
+   scrolling below. */
+.fl-iface-left { display: flex; flex-direction: column; gap: 0; min-width: 0; flex: 1 1 auto; }
+.fl-iface-left strong { font-size: 13px; font-weight: 650; line-height: 1.3; }
+/* No narrow fixed max-width: the subtitle takes the full width the 29%
+   column allows, so IPv4 addresses like 192.0.2.1/24 and 198.51.100.24
+   stay whole. Long IPv6 is compacted in JS (F.compactAddr); the full value
+   remains in the title tooltip. */
+.fl-iface-sub {
+  display: block; max-width: 100%;
+  font-size: 11.5px; color: var(--faint); line-height: 1.3; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* v3.9.146 — scheme B: wireless radios as rows inside the interface list.
+   Visually a twin of .fl-iface-row (same two-line rhythm + hairline divider)
+   so radios read as a natural continuation of LAN / WAN / WAN_6. */
+.fl-radio-iface-name {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 13px; font-weight: 650; color: var(--text-primary);
+}
+.fl-radio-iface-name > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fl-radio-iface-ico {
+  width: 14px; height: 14px; flex: none; color: var(--theme-primary);
+}
+.fl-radio-iface.is-off .fl-radio-iface-ico { color: var(--faint); }
+.fl-radio-iface-sub {
+  font-variant-numeric: tabular-nums;
+}
+.fl-radio-iface > .fl-pill { flex: none; }
+
+/* ---------- client table ---------- */
+/* The hardware card sets the bottom row's height. The client cell is a flex
+   column whose scroll SHELL takes the leftover height, but the device list
+   inside that shell is ABSOLUTE — its rows never contribute intrinsic height
+   to the grid, so even 28 devices can't stretch the row or push the hardware
+   quick buttons out of view. Both card bottoms stay pixel-aligned. */
+/* No rounded shell / outer gap — this panel is a cell of the 1px grid. */
+.fl-clients { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: 0; border: 0; border-radius: 0; }
+/* Title at left, online/offline 16px to its right, time switch at far right. */
+.fl-clients-head { flex: none; align-items: center; gap: 16px; }
+/* Quick-search capsule + time switch form one right-aligned group, 8px apart.
+   The auto margin moves from the range switch onto the search capsule so both
+   hug the right edge; -8px cancels the head's 16px gap down to the spec'd 8px. */
+.fl-clients-head .fl-client-search { margin-left: auto; }
+.fl-clients-head .fl-clients-range { margin-left: -8px; }
+
+/* ---- Collapsible quick-search capsule (方案二) ------------------------
+   Folded: a 30x30 square micro-rounded button with a 14px magnifier. Open: a
+   210px input with a 13px glass, compact field and a one-tap clear ×. Width
+   alone animates so the head never reflows vertically. */
+.fl-client-search {
+  position: relative; flex: none;
+  width: 30px; height: 30px; box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  transition: width .22s cubic-bezier(0.16, 1, 0.3, 1), border-color .18s, box-shadow .18s;
+  overflow: hidden;
+}
+/* Hover ring lives on the CAPSULE (a div), never on the inner button — LuCI's
+   global button rules paint a 1px inset shadow that overflow:hidden would
+   clip to a half ring. A real capsule border draws all four sides. */
+.fl-client-search:hover { border-color: var(--theme-primary); }
+.fl-client-search.is-open {
+  width: 210px;
+  border-color: var(--theme-primary);
+}
+.fl-client-search.is-focused {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary) 16%, transparent);
+}
+.fl-client-search-btn {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  min-width: 0 !important; min-height: 0 !important;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; padding: 0; cursor: pointer;
+  box-shadow: none !important;
+  color: var(--text-secondary);
+}
+.fl-client-search-btn:hover { color: var(--theme-primary); }
+.fl-client-search-btn .fl-client-search-ico { width: 14px; height: 14px; }
+.fl-client-search.is-open .fl-client-search-btn { opacity: 0; pointer-events: none; }
+
+.fl-client-search-inputwrap {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 7px 0 9px; box-sizing: border-box;
+  opacity: 0; pointer-events: none;
+  transition: opacity .16s;
+}
+.fl-client-search.is-open .fl-client-search-inputwrap { opacity: 1; pointer-events: auto; }
+.fl-client-search-inputwrap .fl-client-search-ico-in { width: 13px; height: 13px; flex: none; color: var(--text-muted); }
+.fl-client-search-input {
+  flex: 1; min-width: 0; height: 100%;
+  min-height: 0 !important; line-height: normal !important;
+  background: none !important; border: 0 !important; border-radius: 0 !important;
+  outline: 0 !important; padding: 0 !important; box-shadow: none !important;
+  color: var(--text-primary); font-size: 12.5px !important; font-family: var(--font-sans);
+}
+.fl-client-search-input::placeholder { color: var(--text-muted); opacity: 1; }
+.fl-client-search-clear {
+  flex: none; width: 16px; height: 16px; line-height: 14px;
+  border: 0; padding: 0; cursor: pointer;
+  background: var(--bg-inset); color: var(--text-secondary);
+  border-radius: 50%; font-size: 14px; text-align: center;
+  opacity: 0; pointer-events: none; transition: opacity .14s;
+}
+.fl-client-search-clear.is-visible { opacity: 1; pointer-events: auto; }
+.fl-client-search-clear:hover { color: var(--theme-primary); }
+
+/* Device-name line + neutral offline badge shown only during cross-state search. */
+.fl-dev-name-line { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.fl-dev-name-line strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-dev-offline-badge {
+  flex: none; font-size: 9px; font-weight: 600; line-height: 14px;
+  padding: 0 5px; border-radius: 4px;
+  background: var(--bg-inset); color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+.fl-search-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.fl-search-empty-btn {
+  border: 1px solid var(--theme-primary); background: color-mix(in srgb, var(--theme-primary) 10%, transparent);
+  color: var(--theme-primary); border-radius: 7px; padding: 5px 14px;
+  font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.fl-search-empty-btn:hover { background: color-mix(in srgb, var(--theme-primary) 18%, transparent); }
+.fl-clients .fl-table {
+  display: flex; flex-direction: column;
+  flex: 1; min-height: 0; width: 100%;
+}
+/* Relative shell: flexes to the leftover height but has zero intrinsic size. */
+.fl-client-scroll-shell { position: relative; flex: 1; min-height: 0; }
+/* Absolute list: fills the shell, scrolls internally, never sizes the grid. */
+.fl-clients .fl-tbody {
+  position: absolute; inset: 0;
+  overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: auto; scrollbar-width: thin;
+}
+.fl-clients .fl-tbody::-webkit-scrollbar { width: 6px; }
+.fl-clients .fl-tbody::-webkit-scrollbar-thumb { background: var(--grid-line-strong); border-radius: 999px; }
+.fl-table { width: 100%; }
+.fl-tr {
+  display: grid;
+  grid-template-columns: 2.2fr 1fr 1.3fr 1.3fr 1fr;
+  align-items: center; gap: 10px;
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--grid-line);
+}
+.fl-clients .fl-tr { padding: 7px 8px; }
+.fl-clients .fl-th { flex: none; }
+.fl-clients .fl-dev-icon { width: 28px; height: 28px; }
+/* Header sits on the same obsidian canvas as the rows — no dark chip, no
+   rounded block — separated only by the same hairline used between rows. */
+.fl-th {
+  font-size: 11px; color: var(--text-secondary); font-weight: 600;
+  background: transparent; border-radius: 0; margin-bottom: 0;
+  border-bottom: 1px solid var(--grid-line);
+}
+.fl-client-row { cursor: pointer; transition: background .12s; }
+.fl-client-row:hover { background: var(--hover); }
+.fl-client-row.is-selected { background: var(--primary-soft); }
+.fl-td { min-width: 0; font-size: 12.5px; }
+.fl-dev-cell { display: flex; align-items: center; gap: 10px; }
+.fl-dev-icon {
+  width: 30px; height: 30px; flex: none; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--grid-line);
+  display: inline-flex; align-items: center; justify-content: center; color: var(--muted);
+}
+.fl-dev-icon svg { width: 18px; height: 18px; display: block; }
+.fl-dev-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fl-dev-meta strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-dev-sub { font-size: 10px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-access-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fl-access-ico { width: 13px; height: 13px; flex: none; color: var(--theme-primary); }
+.fl-access-tag { color: var(--muted); font-size: 12px; white-space: nowrap; }
+/* v3.9.141 — wireless assoc badge: band + live RSSI, tabular-nums. */
+.fl-access-wifi {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap;
+}
+.fl-access-wifi .fl-access-ico { width: 12px; height: 12px; }
+.fl-access-wifi .fl-access-band { letter-spacing: .01em; }
+.fl-access-wifi .fl-access-rssi { font-size: 10.5px; font-variant-numeric: tabular-nums; opacity: .9; }
+.fl-access-wifi.is-5g,
+.fl-access-wifi.is-6g { background: rgba(6, 182, 212, .12); color: #0891b2; }
+.fl-access-wifi.is-5g .fl-access-ico,
+.fl-access-wifi.is-6g .fl-access-ico { color: #0891b2; }
+.fl-access-wifi.is-2g4 { background: rgba(245, 158, 11, .13); color: #b45309; }
+.fl-access-wifi.is-2g4 .fl-access-ico { color: #b45309; }
+html[data-mode="dark"] .fl-access-wifi.is-5g,
+html[data-mode="dark"] .fl-access-wifi.is-6g { background: rgba(34, 211, 238, .16); color: #22d3ee; }
+html[data-mode="dark"] .fl-access-wifi.is-2g4 { background: rgba(245, 158, 11, .18); color: #fbbf24; }
+.fl-spark.is-flat { opacity: .7; }
+.fl-rate-cell { display: flex; align-items: center; gap: 7px; }
+/* Download = bright cyan, upload = bright indigo — a fixed direction code in
+   night mode (--rate-*), theme-linked in day mode. nowrap keeps `129 bps` on
+   one line so a tiny rate never grows the table row height. */
+.fl-rate-cell .rx { color: var(--rate-rx); white-space: nowrap; flex-shrink: 0; }
+.fl-rate-cell .tx { color: var(--rate-tx); white-space: nowrap; flex-shrink: 0; }
+.fl-rate-cell > svg { flex-shrink: 0; }
+.fl-today { text-align: right; font-weight: 650; }
+
+/* ---- v3.9.154 offline rows: selective de-noise, NOT a blanket grayscale --
+   A disconnected device still has a Wi-Fi access capsule and a 0 bps rate;
+   left in theme red/cyan they read as errors. De-noise ONLY those "live"
+   signals to neutral slate, keep the identity + historical traffic legible. */
+/* 1) access column — icon + text + assoc badge -> neutral, no theme accent. */
+.fl-client-row.is-offline .fl-access-ico { color: var(--offline-ink); }
+.fl-client-row.is-offline .fl-access-tag { color: var(--offline-ink); }
+.fl-client-row.is-offline .fl-access-wifi,
+.fl-client-row.is-offline .fl-access-wifi.is-5g,
+.fl-client-row.is-offline .fl-access-wifi.is-6g,
+.fl-client-row.is-offline .fl-access-wifi.is-2g4 {
+  background: color-mix(in srgb, var(--offline-ink) 12%, transparent);
+  color: var(--offline-ink);
+}
+.fl-client-row.is-offline .fl-access-wifi .fl-access-ico { color: var(--offline-ink); }
+/* 2) live rate column — 0 bps ink muted, flat sparkline track low-contrast. */
+.fl-client-row.is-offline .fl-rate-cell .rx,
+.fl-client-row.is-offline .fl-rate-cell .tx { color: var(--offline-ink); }
+/* mobile-only ↓/↑ prefixes (defined in 07-mobile.css) must de-noise too */
+.fl-client-row.is-offline > .fl-rate-cell:nth-child(3)::before,
+.fl-client-row.is-offline > .fl-rate-cell:nth-child(4)::before {
+  color: var(--offline-ink) !important;
+}
+.fl-client-row.is-offline .fl-spark.is-flat { opacity: 1; }
+.fl-client-row.is-offline .fl-spark path {
+  stroke: var(--offline-track) !important;
+  stroke-opacity: 1 !important;
+}
+/* 3) identity + history stay readable — only the icon tile softens. */
+.fl-client-row.is-offline .fl-dev-icon { opacity: .65; }
+.fl-client-row.is-offline .fl-dev-meta strong { color: var(--offline-name); }
+.fl-client-row.is-offline .fl-today { color: var(--offline-name); }
+/* Top tab capsule: 在线 keeps the theme accent; 离线 gets neutral slate. */
+.fl-clients-tabs .fl-seg[data-f="offline"].is-active {
+  background: var(--offline-seg-bg) !important;
+  color: var(--offline-seg-fg) !important;
+}
+
+/* ---- v3.9.160 few-device smart-fill helpers ----------------------------
+   When only a handful of devices are online, the client card would otherwise
+   leave a large blank next to the hardware card.  These inline helpers fill
+   that space: a compact 近期离线 divider + a bottom hint bar.  No fixed
+   min-height is forced on the list — the fill is real content, so the card
+   keeps its natural height.  The scroll cap on .fl-tbody is untouched. */
+.fl-client-divider {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 10px 8px 6px;
+  border-top: 1px dashed var(--grid-line-strong);
+  margin-top: 3px;
+}
+.fl-client-divider-label {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 11px; font-weight: 600; color: var(--text-secondary);
+}
+.fl-client-divider-ico { width: 13px; height: 13px; flex: none; color: var(--text-muted); }
+.fl-client-divider-more {
+  display: inline-flex; align-items: center; gap: 2px; flex: none;
+  border: 0; background: none; padding: 2px 0; cursor: pointer;
+  min-height: 0 !important; box-shadow: none !important; line-height: 1.4;
+  font-size: 11px; font-weight: 600; color: var(--theme-primary);
+}
+.fl-client-divider-more:hover { opacity: .78; }
+.fl-client-divider-arrow { width: 12px; height: 12px; }
+
+.fl-client-tip {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin: 10px 8px 4px; padding: 9px 11px;
+  border: 1px dashed var(--grid-line-strong); border-radius: 8px;
+  background: #F8FAFC;
+  font-size: 11px; color: var(--text-secondary);
+}
+html[data-mode="dark"] .fl-client-tip { background: rgba(255, 255, 255, 0.02); }
+.fl-client-tip-msg { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.fl-client-tip-ico { width: 13px; height: 13px; flex: none; color: var(--theme-primary); }
+.fl-client-tip-link {
+  flex: none; display: inline-flex; align-items: center; gap: 2px;
+  font-size: 11px; font-weight: 600; color: var(--theme-primary);
+  text-decoration: none; white-space: nowrap;
+}
+.fl-client-tip-link:hover { text-decoration: underline; }
+.fl-client-tip-arrow { width: 12px; height: 12px; }
+
+.fl-empty { padding: 32px; text-align: center; color: var(--faint); }
+
+/* ---------- hardware ----------
+   The physical-port grid resolves its columns from the REAL detected port
+   count, bound by JS as data-port-count. Every case ends on a full symmetric
+   rectangle — no orphaned 3+1 or half-empty last row:
+     N=1/2 → 2 cols (one airy row)      N=3/6 → 3 cols (single / 2×3)
+     N=4   → 4 across, 2×2 when cramped N=5 → 5 across, else 3 + WAN span-2
+     N>=7  → 4 across (tidy rows of four)
+   The panel is an inline-size container so the 4/5-port breakpoints measure
+   the CARD's own width (it only occupies 60% of the bottom row), not vw. */
+/* Flex column so the quick-action group is pushed to the card's inner bottom
+   (via the trailing separator's margin-top:auto), keeping its lower edge on
+   the same baseline as the clients table regardless of which card is taller. */
+.fl-hardware {
+  container-type: inline-size; container-name: hwpanel;
+  display: flex; flex-direction: column; height: 100%;
+}
+.fl-hardware > .fl-quick-actions { margin-top: auto; }
+
+/* v3.9.161 — full-range adaptive port grid (1 → 10+).
+   Three tiers, published by JS as data-port-tier:
+     few  (0-2 ports): auto-fit stretches 1-2 cards to fill the row, no dead
+                       whitespace; min 150px keeps text legible.
+     mid  (3-6 ports): refined 3-column equal grid with 42px RJ45 icon slots;
+                       6 ports fill exactly two rows.
+     many (7+ ports):  same 3-column grid, capped at two rows via max-height
+                       so the bottom card never grows unbounded; extras are
+                       browsed with a slim internal scrollbar. */
+.fl-ports-grid {
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); /* default = mid */
+}
+.fl-ports-grid[data-port-tier="few"] {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.fl-ports-grid[data-port-tier="mid"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fl-ports-grid[data-port-tier="many"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: 176px;            /* ~2 rows of 80px cards + gap */
+  overflow-y: auto;
+  overscroll-behavior: auto;    /* no scroll chaining → no page bounce */
+  scrollbar-width: thin;
+}
+/* Slim internal scrollbar for the many-port tier (WebKit/Blink). */
+.fl-ports-grid[data-port-tier="many"]::-webkit-scrollbar { width: 6px; }
+.fl-ports-grid[data-port-tier="many"]::-webkit-scrollbar-thumb {
+  background: var(--grid-line-strong, rgba(148, 163, 184, .5));
+  border-radius: 999px;
+}
+.fl-ports-grid[data-port-tier="many"]::-webkit-scrollbar-track { background: transparent; }
+/* Wide mid-tier rows: keep name/role/rate on one unbroken line. */
+@container hwpanel (min-width: 420px) {
+  .fl-ports-grid[data-port-tier="mid"] .fl-port { padding: 10px 8px; gap: 13px; }
+  .fl-ports-grid[data-port-tier="mid"] .fl-port-meta > * { white-space: nowrap; }
+}
+
+.fl-port {
+  display: flex; align-items: center; gap: 13px;
+  padding: 10px; border-radius: 9px;
+  border: 1px solid var(--grid-line); background: var(--surface);
+  min-width: 0;
+}
+.fl-port.is-up {
+  border-color: color-mix(in srgb, var(--theme-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--theme-primary) 7%, var(--surface));
+}
+/* v3.9.108 — night instrument ports: connected ports glow with a precise
+   cyan wash + cyan-400 hairline (real indicator contrast); idle ports recede
+   to a deep ink slot with grey text. Values are fixed to the design ref so
+   the "connected" state reads as a lit instrument lamp, not a grey card. */
+html[data-mode="dark"] .fl-port {
+  background: var(--bg-recessed);
+  border: 1px solid var(--card-line);
+}
+html[data-mode="dark"] .fl-port.is-up {
+  background: rgba(14, 116, 144, 0.25);
+  border: 1px solid rgba(34, 211, 238, 0.48);
+}
+/* Connected port: name reads as pure cold white, rate as bright cyan. */
+html[data-mode="dark"] .fl-port.is-up .fl-port-meta strong { color: #F8FAFC; }
+html[data-mode="dark"] .fl-port.is-up .fl-port-speed { color: #22D3EE; }
+html[data-mode="dark"] .fl-port:not(.is-up) .fl-port-role,
+html[data-mode="dark"] .fl-port:not(.is-up) .fl-port-speed {
+  color: #64748b;
+}
+.fl-port-ico {
+  width: 42px; height: 42px; min-width: 42px; flex: none; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #64748B; background: var(--surface-2);
+}
+.fl-port.is-up .fl-port-ico { color: var(--theme-primary); background: var(--primary-soft); }
+.fl-port-ico svg { width: 22px; height: 22px; }
+.fl-port-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fl-port-meta strong { font-size: 12px; font-weight: 650; }
+.fl-port-role { font-size: 10.5px; color: var(--muted); }
+.fl-port-speed { font-size: 10px; display: inline-flex; align-items: center; gap: 4px; color: var(--faint); white-space: nowrap; }
+.fl-port.is-up .fl-port-speed { color: var(--theme-primary); }
+/* v3.9.175 — English "Disconnected" is ~3x wider than 中文 "未连接".
+   The status pill must stay inside the port card at every port tier: the
+   dot never shrinks, the text truncates with an ellipsis only as a last
+   resort, and the narrow tiers get a slightly tighter face so the full
+   word normally still fits. */
+.fl-port-speed { max-width: 100%; min-width: 0; overflow: hidden; }
+.fl-port-speed > span:last-child {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fl-port-speed .fl-dot { width: 5px; height: 5px; flex: none; }
+/* Compress the card chrome (icon/gap/padding) so the status line keeps a
+   real text column: "Disconnected" needs ~65px at 9px, vs ~28px for 未连接. */
+.fl-ports-grid[data-port-tier="mid"] .fl-port,
+.fl-ports-grid[data-port-tier="many"] .fl-port { gap: 7px; padding: 8px 6px; }
+.fl-ports-grid[data-port-tier="mid"] .fl-port-ico,
+.fl-ports-grid[data-port-tier="many"] .fl-port-ico { width: 28px; height: 28px; min-width: 28px; }
+.fl-ports-grid[data-port-tier="mid"] .fl-port-ico svg,
+.fl-ports-grid[data-port-tier="many"] .fl-port-ico svg { width: 18px; height: 18px; }
+.fl-ports-grid[data-port-tier="mid"] .fl-port-speed,
+.fl-ports-grid[data-port-tier="many"] .fl-port-speed {
+  font-size: 9px !important; letter-spacing: -.2px;
+}
+/* A down port's dot is redundant next to the word "Disconnected" — drop it
+   so the whole label fits inside a 3-column card. */
+.fl-port:not(.is-up) .fl-port-speed .fl-dot { display: none; }
+
+.fl-port-client {
+  font-size: 9.5px; color: var(--faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fl-port-client-icons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.fl-port-client-ico {
+  width: 20px; height: 20px; flex: none;
+  border-radius: 5px; border: 1px solid var(--grid-line);
+  background: var(--primary-soft); color: var(--theme-primary);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.fl-port-client-ico svg { width: 14px; height: 14px; display: block; }
+
+.fl-hw-sep { height: 1px; background: var(--grid-line); margin: 14px 0; }
+.fl-loads { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---- v3.9.141 — wireless radio Tab pane --------------------------------
+   Only mounted when hasWireless === true. The physical content + loads live
+   in .fl-hw-physical; the radio cards in .fl-radio-pane. The outer card keeps
+   its exact footprint — only the inner content swaps. */
+.fl-hw-tabs { flex: none; }
+.fl-hw-tabs .fl-seg { height: 24px; min-height: 24px; padding: 0 11px; font-size: 11.5px; }
+.fl-radio-pane { display: none; flex-direction: column; gap: 10px; }
+.fl-hardware[data-hw-tab="radio"] .fl-hw-physical { display: none; }
+.fl-hardware[data-hw-tab="radio"] .fl-radio-pane { display: flex; }
+.fl-radio-card {
+  border: 1px solid var(--card-line, var(--grid-line));
+  border-radius: 10px; padding: 11px 12px;
+  background: var(--card-bg, var(--panel-bg));
+}
+.fl-radio-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fl-radio-ico { width: 16px; height: 16px; flex: none; color: var(--theme-primary); }
+.fl-radio-id { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.fl-radio-id strong {
+  font-size: 12.5px; font-weight: 600; color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fl-radio-spec { font-size: 10.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-radio-state {
+  flex: none; font-size: 10.5px; font-weight: 600; line-height: 1;
+  padding: 4px 8px; border-radius: 999px;
+  background: rgba(16, 185, 129, .12); color: #059669;
+}
+.fl-radio-card.is-off .fl-radio-state { background: var(--bg-elevated); color: var(--faint); }
+.fl-radio-metrics {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px; margin-top: 10px;
+}
+.fl-radio-metric { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fl-radio-mk { font-size: 10px; color: var(--faint); white-space: nowrap; }
+.fl-radio-mv {
+  font-size: 12px; font-weight: 600; color: var(--text-primary);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); color: #34d399; }
+@container hwpanel (max-width: 460px) {
+  .fl-radio-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.fl-load-row { display: flex; align-items: center; gap: 12px; }
+.fl-load-left { flex: 0 0 44%; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fl-load-title { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.fl-load-title strong { font-weight: 600; }
+.fl-load-title svg { color: var(--muted); }
+.fl-load-sub { font-size: 10px; color: var(--faint); font-family: var(--font-mono); }
+.fl-load-right { flex: 1; display: flex; align-items: center; gap: 9px; min-width: 0; }
+.fl-load-right .fl-bar { flex: 1; }
+.fl-load-val { font-size: 11px; font-weight: 650; flex: none; min-width: 46px; text-align: right; }
+/* Hardware resource bars stay on --theme-primary so the whole lower half of
+   the card matches the icons, the port cards and the theme buttons.  Only a
+   genuine overload tints the numeric value and adds a discreet marker. */
+.fl-load-row .fl-bar-fill { background: var(--theme-primary); }
+.fl-load-row .fl-load-val[data-alert="true"] { color: var(--hw-alert, #ef4444); }
+.fl-load-row .fl-load-val[data-alert="true"]::after {
+  content: '\25B2'; font-size: 8px; margin-left: 3px; vertical-align: 1px;
+}
+
+/* Quick actions — single-hairline compact pills (icon-left, label-right).
+   4-up on desktop, 2×2 below 768px.  LuCI/Carbon's global `button` rule
+   injects `box-shadow: inset 0 0 0 1px` plus min-height:34px; both are
+   neutralised here so the explicit 1px border is the ONLY edge — no
+   frame-inside-a-frame, no soft glow, no heavy lift. */
+.fl-quick-actions {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px; align-items: center; justify-content: center;
+}
+.fl-quick-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 34px; min-height: 34px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid #E2E8F0; background: #F8FAFC;
+  color: #334155; font-size: 12.5px; font-weight: 500;
+  white-space: nowrap; text-align: center; min-width: 0;
+  box-shadow: none !important; outline: none;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+.fl-quick-btn svg {
+  width: 14px; height: 14px; flex: none; color: #64748B;
+  transition: color .16s ease;
+}
+/* v3.9.175 — the four capsules share one equal-width grid track.  English
+   labels are translated to short words (Terminal / Network / Syslog /
+   Reboot); this guard keeps any locale from spilling past its track.  The
+   full label stays on the button's title attribute for hover. */
+.fl-quick-label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; line-height: 1;
+}
+.fl-quick-btn { padding: 0 8px; gap: 5px; }
+.fl-quick-btn:hover, .fl-quick-btn:focus-visible {
+  border-color: var(--theme-primary, #0891B2);
+  color: #0F172A;
+}
+.fl-quick-btn:hover svg, .fl-quick-btn:focus-visible svg {
+  color: var(--theme-primary, #0891B2);
+}
+html[data-mode="dark"] .fl-quick-btn {
+  background: #0F131A; border-color: #232936; color: #CBD5E1;
+}
+html[data-mode="dark"] .fl-quick-btn svg { color: #94A3B8; }
+html[data-mode="dark"] .fl-quick-btn:hover,
+html[data-mode="dark"] .fl-quick-btn:focus-visible {
+  border-color: var(--theme-primary, #0891B2);
+  background: #0F131A; color: #F1F5F9;
+}
+html[data-mode="dark"] .fl-quick-btn:hover svg,
+html[data-mode="dark"] .fl-quick-btn:focus-visible svg {
+  color: var(--theme-primary, #0891B2);
+}
+/* Reboot stays identical to its siblings until hover: red hairline, red
+   icon/text and a 8% red wash — no persistent alarm, no extra chrome. */
+.fl-quick-btn.fl-quick-btn--danger:hover,
+.fl-quick-btn.fl-quick-btn--danger:focus-visible {
+  border-color: #EF4444;
+  background: rgba(239, 68, 68, 0.08);
+  color: #EF4444;
+}
+.fl-quick-btn.fl-quick-btn--danger:hover svg,
+.fl-quick-btn.fl-quick-btn--danger:focus-visible svg { color: #EF4444; }
+html[data-mode="dark"] .fl-quick-btn.fl-quick-btn--danger:hover,
+html[data-mode="dark"] .fl-quick-btn.fl-quick-btn--danger:focus-visible {
+  border-color: #EF4444;
+  background: rgba(239, 68, 68, 0.08);
+  color: #EF4444;
+}
+html[data-mode="dark"] .fl-quick-btn.fl-quick-btn--danger:hover svg,
+html[data-mode="dark"] .fl-quick-btn.fl-quick-btn--danger:focus-visible svg { color: #EF4444; }
+@media (max-width: 767px) {
+  .fl-quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Reboot confirmation — fixed, theme-aware, dismissable by backdrop/Esc. */
+.fl-reboot-confirm {
+  position: fixed; inset: 0; z-index: 950;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; pointer-events: auto;
+}
+.fl-reboot-confirm-back {
+  position: absolute; inset: 0; background: rgba(8, 12, 22, .46);
+  opacity: 0; transition: opacity .18s ease;
+}
+.fl-reboot-confirm-card {
+  position: relative; width: min(340px, 100%); padding: 22px;
+  background: var(--surface); border: 1px solid var(--grid-line-strong);
+  border-radius: 12px; box-shadow: var(--shadow-pop);
+  transform: translateY(6px); opacity: 0;
+  transition: transform .18s ease, opacity .18s ease;
+}
+.fl-reboot-confirm.is-open .fl-reboot-confirm-back { opacity: 1; }
+.fl-reboot-confirm.is-open .fl-reboot-confirm-card { transform: translateY(0); opacity: 1; }
+.fl-reboot-confirm-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; margin-bottom: 12px; border-radius: 9px;
+  color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+.fl-reboot-confirm-card strong {
+  display: block; font-size: 14px !important; font-weight: 650;
+  color: var(--ink); margin-bottom: 8px;
+}
+.fl-reboot-confirm-card p {
+  margin: 0 0 18px; font-size: 12px !important;
+  line-height: 1.65; color: var(--muted);
+}
+.fl-reboot-confirm-acts { display: flex; gap: 8px; }
+.fl-reboot-confirm-btn {
+  flex: 1; height: 32px; padding: 0 !important;
+  border: 1px solid var(--grid-line) !important; border-radius: 8px;
+  background: transparent; color: var(--muted);
+  font-size: 12px !important; cursor: pointer;
+  transition: background .14s, color .14s, border-color .14s;
+}
+.fl-reboot-confirm-btn:hover { background: var(--hover); color: var(--ink); }
+.fl-reboot-confirm-btn.is-warn {
+  color: var(--warn) !important; border-color: var(--warn) !important;
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+}
+.fl-reboot-confirm-btn.is-warn:hover { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+
+/* ---------- toast ---------- */
+.fl-toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 16px);
+  background: var(--ink); color: var(--canvas);
+  padding: 10px 18px; border-radius: 9px; font-size: 12.5px; font-weight: 550;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 9999;
+  box-shadow: var(--shadow-pop);
+}
+.fl-toast.is-show { opacity: 1; transform: translate(-50%, 0); }

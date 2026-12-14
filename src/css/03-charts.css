@@ -1,0 +1,62 @@
+/* ============================================================
+   luci-theme-flux — Charts: area telemetry + sparklines
+   ============================================================ */
+
+/* Tightened canvas (200px, inside the 195-210px band) so the telemetry row
+   is no longer stretched by an over-tall chart and the three columns keep
+   their natural proportions with no dead space at the bottom. */
+.fl-area-svg { width: 100%; height: 200px; display: block; overflow: visible; }
+.fl-bar-svg  { width: 100%; height: 200px; display: block; overflow: visible; }
+
+/* Only the chart matching the active range (15m = lines, today/7d = bars)
+   is displayed; both share the same geometry so switching doesn't jump. */
+.fl-chart-wrap { position: relative; min-height: 200px; }
+.fl-chart-wrap > svg { display: none; }
+.fl-chart-wrap > svg.is-active { display: block; }
+/* NOTE: do not reuse .fl-bar — that class is the 4px progress strip.
+   SVG geometry attributes are CSS-overridable in Chrome, so a same-name
+   class would squash the bars into horizontal lines. */
+.fl-bar-col { transition: opacity .14s; }
+/* Axis ticks: authored at 13px in the squashed SVG viewBox so they paint as
+   a true ~11px on screen.  JS (styleTick) re-asserts this inline + fill from
+   --chart-tick (#64748B day / #94A3B8 night) at draw time; these rules keep
+   the very first paint consistent before the chart script runs. */
+.fl-chart-xaxis text { fill: var(--chart-tick); font-size: 13px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+/* Four equidistant guides — dashed 5px on / 3px off to match the design ref.
+   non-scaling-stroke keeps the dash pattern at true screen pixels instead of
+   being squashed by the chart's 1000-wide viewBox scaled into a narrow card. */
+.fl-grid-line { stroke: var(--chart-grid-line); stroke-width: 1; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.fl-grid-label { fill: var(--chart-tick); font-size: 13px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.fl-line { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+/* v3.9.111 — night mode: each telemetry curve carries a soft same-hue halo,
+   turning the two traces into lit instrument filaments on the slate panel.
+   Day mode stays crisp (no glow). Colours are fixed to the design ref so the
+   halo matches the dark-fixed --rate-rx/--rate-tx strokes exactly. */
+html[data-mode="dark"] .fl-area-svg .fl-line.rx {
+  filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.35));
+}
+html[data-mode="dark"] .fl-area-svg .fl-line.tx {
+  filter: drop-shadow(0 0 6px rgba(129, 140, 248, 0.35));
+}
+/* v3.9.139 — clip the round stroke cap at the right edge so the curve never
+   pokes past the gradient fade mask. The 2px viewBox inset lives in JS. */
+.fl-spark { width: 70px; height: 20px; flex: none; overflow: hidden; }
+
+/* In KPI rate cards the sparkline is flexible: on a wide card it sits next
+   to the value, on a narrow card it wraps to a full-width row below it.
+   min-width:0 lets it shrink instead of overflowing the card boundary. */
+.fl-sc-rate .fl-spark {
+  flex: 1 1 70px;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 20px;
+}
+
+.fl-peaks {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  margin-top: 10px; font-size: 11px; color: var(--text-muted);
+}
+.fl-peaks .mono { color: var(--ink); font-weight: 650; }
+.fl-peak-label { color: var(--text-muted); }
+.fl-peak-sep { color: var(--grid-line-strong); }

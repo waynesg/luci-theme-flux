@@ -1,0 +1,332 @@
+/* ============================================================
+   luci-theme-flux — Design tokens / theme engine
+   全站主题色只通过 --theme-primary / --theme-secondary 联动，
+   由 JS 写入 documentElement 并持久化到 localStorage。
+   ============================================================ */
+
+/* Offline brand fonts — bundled as tiny local woff2 (ASCII subset, <10KB).
+   Oxanium is the primary geometric face, Chakra Petch the fallback. Both are
+   served from the theme's own static dir so the hostname renders identically
+   offline with zero CDN dependency. swap avoids invisible-text FOIT. */
+@font-face {
+  font-family: 'Oxanium';
+  src: url('/luci-static/flux/fonts/Oxanium-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  src: url('/luci-static/flux/fonts/ChakraPetch-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+/* Two more optional hostname faces, also local ASCII subsets:
+   Orbitron = wide aerospace-telemetry geometry, Silkscreen = retro OLED
+   dot-matrix. No CDN, so choosing either renders identically offline. */
+@font-face {
+  font-family: 'Orbitron';
+  src: url('/luci-static/flux/fonts/Orbitron-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('/luci-static/flux/fonts/Silkscreen-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* typography */
+  --font-sans: "Inter", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  /* geometry */
+  --sidebar-w: 212px;
+  --header-h: 60px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --gap: 14px;
+
+  /* Master type scale.  The Theme Settings drawer writes this on <html>;
+     every font-size rule in 05-settings.css derives from it in three tiers
+     (1:1 / damped / fixed).  Default 1 keeps the original design intact. */
+  --font-scale: 1;
+
+  /* 6 preset pairs — values are the LIGHT defaults; dark overrides below.
+     JS applies user overrides inline on <html>. */
+  --preset-cyan-light: #0891b2;
+  --preset-cyan-light2: #4f46e5;   /* Indigo-600 — high-contrast day default */
+  --preset-cyan-dark: #06b6d4;
+  --preset-cyan-dark2: #818cf8;
+
+  --preset-emerald-light: #059669;
+  --preset-emerald-light2: #34d399;
+  --preset-emerald-dark: #10b981;
+  --preset-emerald-dark2: #6ee7b7;
+
+  --preset-cobalt-light: #2563eb;
+  --preset-cobalt-light2: #38bdf8;
+  --preset-cobalt-dark: #3b82f6;
+  --preset-cobalt-dark2: #7dd3fc;
+
+  --preset-violet-light: #7c3aed;
+  --preset-violet-light2: #a78bfa;
+  --preset-violet-dark: #8b5cf6;
+  --preset-violet-dark2: #c4b5fd;
+
+  --preset-amber-light: #d97706;
+  --preset-amber-light2: #fbbf24;
+  --preset-amber-dark: #f59e0b;
+  --preset-amber-dark2: #fcd34d;
+
+  --preset-slate-light: #334155;
+  --preset-slate-light2: #94a3b8;
+  --preset-slate-dark: #64748b;
+  --preset-slate-dark2: #cbd5e1;
+
+  /* mode-dependent surfaces — v3.9.2 high-contrast instrument palette.
+     Day surfaces keep a strict slate hierarchy: Slate-100 sidebar vs pure
+     white canvas/header, with Slate-300 hairlines so every edge reads crisp
+     and never washes out against the white surface. */
+  --canvas: #ffffff;          /* pure white main canvas / main content (day) */
+  --surface: #ffffff;
+  /* main content + panels share one flat surface (day #fff / night #090a0f) */
+  --panel-bg: #ffffff;
+  /* v3.9.90 — original design ref: the whole light UI is a soft neutral
+     "paper white" precision instrument. Header + sidebar are #FFFFFF; the
+     ONLY tinted band is the KPI strip (#F8F9FA — neutral micro-grey, never
+     cool cyan). All structural dividers stay on the fine #E2E8F0 hairline. */
+  --bg-chrome: #ffffff;          /* header + sidebar (day) — pure white */
+  --bg-strip: #f8f9fa;           /* KPI strip canvas (day) — neutral paper grey */
+  --card-bg: #ffffff;            /* raised KPI cards on the strip */
+  --card-line: #e5e7eb;          /* KPI card hairline — fine, not heavy */
+  /* Shared KPI card lift — restrained paper-on-paper depth only. */
+  --kpi-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --kpi-card-shadow-hover: 0 2px 6px -2px rgba(15, 23, 42, 0.08);
+  --surface-2: #f1f5f9;
+  --surface-3: #e9eef4;
+  --bg-elevated: #F8FAFC;         /* 2nd-tier slot surface (light): cool white */
+  --bg-subtle: var(--bg-elevated);/* icon tiles / inset controls alias */
+  --sidebar-bg: var(--bg-chrome); /* sidebar = white chrome */
+  /* Design-spec text ladder (one full step darker than the old washed-out
+     values): primary #0F172A / secondary #334155 / muted #475569. */
+  --text-primary: var(--ink);     /* aliases --ink so dark mode stays legible */
+  --ink: #0f172a;                 /* primary text — solid deep black-blue */
+  --muted: #334155;               /* Slate-700 — secondary labels + button text */
+  --faint: #475569;               /* Slate-600 — micro labels / subtitles / ticks */
+  /* Semantic aliases matching the design spec names. */
+  --text-secondary: var(--muted);
+  --text-muted: var(--faint);
+  /* v3.9.154 — offline selective de-noise ladder. NOT a blanket grayscale:
+     disconnected access/rate columns go neutral, sparkline track goes faint,
+     while device name + historical traffic keep a darker readable ink. */
+  --offline-ink: #94A3B8;         /* access icon+text, 0 bps rate — muted slate */
+  --offline-track: #E2E8F0;       /* flat sparkline baseline — low-contrast */
+  --offline-name: #475569;        /* device name + today/7d total — readable */
+  --offline-seg-bg: #475569;      /* 离线 tab active capsule — neutral slate */
+  --offline-seg-fg: #FFFFFF;      /* white ink on the slate capsule */
+  /* Chart axis ticks: fixed 11px-equivalent ink, independent of the master
+     font scale.  Drawn directly by the SVG chart renderer. */
+  --chart-tick: #64748b;
+  --bg-sidebar: var(--sidebar-bg);
+  --bg-card-subtle: #fafbfd;
+  /* v3.9.4 — fine #E2E8F0 hairlines per the original design ref: top-bar
+     bottom edge, sidebar right edge, module grid and the strip divider are
+     all the same crisp Slate-200 line. No heavier Slate-300 edges. */
+  --border-color: #e2e8f0;
+  /* Semantic aliases used by the settings card pickers: keep one source of
+     truth so the requested token names track the live theme accent. */
+  --accent-primary: var(--theme-primary);
+  --border-subtle: #e2e8f0;
+  --grid-line: #e2e8f0;
+  /* Extra-fine guide lines: info rows + chart guides share #E2E8F0. */
+  --row-line: #e2e8f0;
+  /* Public alias used by the compact info / interface rows. */
+  --border-hairline: #e2e8f0;
+  /* Theme Settings drawer — same fine hairline + input surface (day). */
+  --set-line: #e2e8f0;
+  --set-input-bg: #f8fafc;
+  /* Chart grid guides — #E2E8F0, identical to structural edges. */
+  --chart-grid-line: #e2e8f0;
+  --control-line: #cbd5e1;
+  --grid-line-strong: #cbd5e1;
+  --hover: rgba(15, 23, 42, 0.05);
+  --ok: #059669;
+  --warn: #d97706;
+  --danger: #dc2626;
+
+  /* Badge / status capsule — fixed deep-teal on a 10% primary wash.
+     Kept as literal values so the light default stays #0E7490 regardless of
+     the active preset; dark mode overrides below restore theme-tinted hues. */
+  --badge-bg: rgba(8, 145, 178, 0.10);
+  --badge-fg: #0e7490;
+  --badge-line: rgba(8, 145, 178, 0.25);
+  /* Firmware/board version capsule — FIXED teal in both modes (ink, wash and
+     hairline) so it never inherits the active preset's primary colour.  Kept
+     separate from --badge-* (which follows the theme in dark mode). */
+  --fwver-fg: #0e7490;
+  --fwver-bg: rgba(8, 145, 178, 0.10);
+  --fwver-line: rgba(8, 145, 178, 0.25);
+
+  /* live theme colors (may be overridden inline by JS) */
+  --theme-primary: var(--preset-cyan-light);
+  --theme-secondary: var(--preset-cyan-light2);
+  /* Rx/Tx direction ink — day stays theme-linked. */
+  --rate-rx: var(--theme-primary);
+  --rate-tx: var(--theme-secondary);
+  --primary-soft: color-mix(in srgb, var(--theme-primary) 12%, transparent);
+  --primary-soft-2: color-mix(in srgb, var(--theme-primary) 22%, transparent);
+  --secondary-soft: color-mix(in srgb, var(--theme-secondary) 12%, transparent);
+  --on-primary: #ffffff;
+  /* Hardware resource bars stay on the theme accent for a unified card.
+     Only a genuine overload (value >=85 % / temp >=80 °C) tints the numeric
+     value and shows a discreet marker, using this single alert red. */
+  --hw-alert: #ef4444;
+  --bar-gradient: linear-gradient(90deg, var(--theme-primary), var(--theme-secondary));
+  --area-primary: linear-gradient(180deg, color-mix(in srgb, var(--theme-primary) 26%, transparent), transparent 92%);
+  --area-secondary: linear-gradient(180deg, color-mix(in srgb, var(--theme-secondary) 20%, transparent), transparent 92%);
+  --shadow-pop: 0 18px 48px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+html[data-mode="dark"] {
+  /* ---- Deep Ink Slate — colour-matched to the supplied design plate -----
+     v3.9.112: sampled directly from the design reference. The reference
+     face is a deep ink-blue #101420 with hairline #141C28 dividers and a
+     slightly lifted #161E2B control/chip tier. Values below keep the
+     four-tier depth logic while using the design plate's exact hues:
+       1. canvas    #0A0E16  base plate (darker than the panel so it floats)
+       2. card      #101420  design-plate panel face
+       3. elevated  #161E2B  design-plate chip / table-head / KPI tier
+       4. recessed  #0B0F17  sunken inputs / unconnected ports
+     --bg-elevated = raised controls; --bg-recessed = sunken slots. They never
+     alias: a floating button is always brighter than its parent panel. */
+  --bg-canvas: #0A0E16;          /* 1. base canvas — deep ink-black plate */
+  --bg-sidebar: #070B12;         /* 1a. sidebar — one step below canvas */
+  --bg-topbar: #080C15;          /* 1b. topbar/header — just below canvas */
+  --bg-card: #101420;            /* 2. design-plate panel face */
+  --bg-elevated: #161E2B;        /* 3. design-plate chip / head / KPI tier */
+  --bg-recessed: #0B0F17;        /* 4. sunken input / unconnected port */
+  --bg-groove: var(--bg-recessed);/* legacy alias → recessed tier */
+  --bg-inset: var(--bg-recessed);/* inset consumers → recessed tier */
+  --bg-subtle: var(--bg-recessed);/* icon tiles / inset controls → recessed */
+  /* Design-plate dividers are a fine cool-slate hairline, not a bright white
+     edge — layered just enough to separate faces on the near-black field. */
+  --card-line: rgba(148, 163, 184, 0.13); /* panel hairline */
+  --kpi-line: rgba(148, 163, 184, 0.20);  /* control / KPI hairline */
+  --border-subtle: rgba(148, 163, 184, 0.14); /* fine structural line */
+  --border-strong: rgba(148, 163, 184, 0.24); /* control / card edge */
+
+  /* Legacy tokens redirected onto the ladder so every component follows
+     the same depth model without individual re-tuning. */
+  --canvas: var(--bg-canvas);
+  --surface: var(--bg-card);     /* generic raised surface = card step */
+  --panel-bg: var(--bg-canvas);  /* grid panels share the canvas field */
+  --bg-strip: var(--bg-canvas);  /* KPI band == canvas, cards lift from it */
+  --bg-chrome: var(--bg-topbar); /* header/topbar step */
+  --card-bg: var(--bg-card);
+  --card-line: rgba(148, 163, 184, 0.13); /* design-plate panel hairline */
+  --surface-2: var(--bg-recessed);  /* icon tiles, dev icon, table head → recessed */
+  --surface-3: var(--bg-recessed);  /* progress / switch tracks → recessed */
+  --sidebar-bg: var(--bg-sidebar);
+
+  --kpi-card-shadow: 0 4px 10px -3px rgba(2, 6, 23, 0.55);
+  --kpi-card-shadow-hover: 0 8px 18px -5px rgba(2, 6, 23, 0.7);
+
+  --ink: #f8fafc;                  /* primary text / core numbers — cold white */
+  --text-primary: #f8fafc;
+  --muted: #94a3b8;                /* secondary text / table heads / labels */
+  --text-secondary: #94a3b8;
+  --faint: #64748b;                /* muted only — disabled / offline */
+  --text-muted: #64748b;
+  /* v3.9.154 — offline selective de-noise ladder (night values). */
+  --offline-ink: #64748B;
+  --offline-track: #1E293B;
+  --offline-name: #CBD5E1;
+  --offline-seg-bg: #334155;
+  --offline-seg-fg: #CBD5E1;      /* light grey ink on the slate capsule */
+  --grid-line: var(--border-subtle);
+  --row-line: var(--border-subtle);
+  --border-hairline: var(--border-subtle);
+  /* Same structure as day — only the hairline alpha source flips. */
+  --set-line: var(--border-subtle);
+  --set-input-bg: rgba(148, 163, 184, 0.06);
+  --chart-grid-line: rgba(148, 163, 184, 0.15);
+  --control-line: var(--border-strong);
+  --grid-line-strong: var(--border-strong);
+  --hover: rgba(148, 163, 184, 0.09);
+  /* Night badges stay theme-tinted instead of the fixed light-mode teal. */
+  --badge-bg: color-mix(in srgb, var(--theme-primary) 12%, transparent);
+  --badge-fg: var(--theme-primary);
+  --badge-line: color-mix(in srgb, var(--theme-primary) 30%, transparent);
+  /* Firmware version capsule stays a fixed bright teal in night mode — ink,
+     wash and hairline — so it never switches to the configured primary colour
+     (e.g. red presets).  Bright teal reads clearly on the dark surface. */
+  --fwver-fg: #22d3ee;
+  --fwver-bg: rgba(34, 211, 238, 0.10);
+  --fwver-line: rgba(34, 211, 238, 0.28);
+  --ok: #34d399;
+  --chart-tick: #94a3b8;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --theme-primary: var(--preset-cyan-dark);
+  --theme-secondary: var(--preset-cyan-dark2);
+  /* Rx/Tx direction ink — night pins bright cyan / bright indigo so the two
+     columns read as a strict colour pair regardless of the chosen preset. */
+  --rate-rx: #22D3EE;
+  --rate-tx: #818CF8;
+  /* Solid high-saturation accent fills must carry DARK ink in night mode —
+     white text on bright cyan/amber washes out. Applies to active nav tile,
+     active time/segment toggles, online stat capsule, solid primary buttons.
+     font-weight:600 is set on those components. */
+  --on-primary: #061018;
+  --shadow-pop: 0 18px 48px rgba(2, 6, 23, 0.6), 0 2px 8px rgba(2, 6, 23, 0.45);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+button { font-family: inherit; cursor: pointer; color: inherit; }
+input, select { font-family: inherit; color: inherit; }
+/* --- Global autofill neutralisation -------------------------------------
+   UA stylesheets paint autofilled controls with a light background and dark
+   text.  Repaint with the Flux surface token so dark mode never flashes
+   white, including after browser password autofill. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  background-color: transparent !important;
+  background-image: none !important;
+  -webkit-text-fill-color: var(--ink) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  transition: background-color 99999s ease-in-out 0s;
+}
+html[data-mode="dark"] input:-webkit-autofill,
+html[data-mode="dark"] input:-webkit-autofill:hover,
+html[data-mode="dark"] input:-webkit-autofill:focus,
+html[data-mode="dark"] input:-webkit-autofill:active {
+  -webkit-text-fill-color: #F8FAFC !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-elevated) inset !important;
+  box-shadow: 0 0 0 1000px var(--bg-inset) inset !important;
+}
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.fl-ico-sm { width: 13px; height: 13px; flex: none; }
+::selection { background: var(--primary-soft-2); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--grid-line-strong); border-radius: 8px; }

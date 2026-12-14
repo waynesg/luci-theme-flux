@@ -1,0 +1,41 @@
+# luci-theme-flux — pre-release v1.0.0
+# Generated / build artifacts (regenerate with: node build.js)
+dist/
+*.lmo
+*.ipk
+*.apk
+*.tar.gz
+*.tgz
+
+# macOS / editor / OS cruft
+.DS_Store
+.AppleDouble
+.LSOverride
+_Thumbnails
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.sublime-*
+*.code-workspace
+
+# Node / local tooling
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Local deployment secrets & transient state (never commit credentials)
+*.exp
+flux-pass*
+.env
+.env.*
+backup-router/
+
+# Runtime caches
+luci-indexcache*
+luci-modulecache/
+*.pyc
+__pycache__/

@@ -1,0 +1,1259 @@
+# English translation for luci-theme-flux.
+# This file is distributed under the same license as the luci-theme-flux package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-theme-flux 3.9.175
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-13 18:00+0800\n"
+"PO-Revision-Date: 2026-12-13 18:00+0800\n"
+"Last-Translator: Flux Theme\n"
+"Language-Team: English\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+
+msgid "%d 台有线 · %d 台无线"
+msgstr "%d wired · %d wireless"
+
+msgid "%d 台设备在线"
+msgstr "%d devices online"
+
+msgid "%d 天 %d 小时 %d 分"
+msgstr "%dd %dh %dm"
+
+msgid "%d 接口在线"
+msgstr "%d interfaces online"
+
+msgid "%d 终端"
+msgstr "%d clients"
+
+msgid "%s · 网关 %s"
+msgstr "%s · gateway %s"
+
+msgid "%s 上传"
+msgstr "%s Upload"
+
+msgid "%s 下载"
+msgstr "%s Download"
+
+msgid "%s 总计"
+msgstr "%s Total"
+
+msgid "%s 流量"
+msgstr "%s Traffic"
+
+msgid "%s 频段"
+msgstr "%s band"
+
+msgid "%s，%d 核"
+msgstr "%s, %d cores"
+
+msgid "/7 天，满 7 天后显示完整周期"
+msgstr "/7 days, full cycle shown after 7 days"
+
+msgid "1 秒刷新"
+msgstr "1s refresh"
+
+#. v3.9.179 — shorter English wording: the network-status KPI headline is
+#. ellipsised on 5-per-row cards; "100% healthy" clipped in both densities.
+msgid "100% 健康"
+msgstr "100% OK"
+
+msgid "12 小时"
+msgstr "12 hours"
+
+msgid "15 分钟"
+msgstr "15 min"
+
+msgid "24 小时"
+msgstr "24 hours"
+
+msgid "7 天"
+msgstr "7 days"
+
+msgid "Brands"
+msgstr "Brands"
+
+msgid "CPU 温度"
+msgstr "CPU Temp"
+
+msgid "CPU 负载"
+msgstr "CPU Load"
+
+msgid "CPU 负载: %s"
+msgstr "CPU load: %s"
+
+msgid "CPU 负载: %s · %d 核"
+msgstr "CPU load: %s · %d cores"
+
+msgid "Chakra Petch · 机甲"
+msgstr "Chakra Petch · Mecha"
+
+msgid "DHCP 客户端"
+msgstr "DHCP Client"
+
+msgid "DHCP 配置已生效"
+msgstr "DHCP configuration applied"
+
+msgid "DHCP 静态租约 / 固定 IP"
+msgstr "DHCP static lease / fixed IP"
+
+msgid "DHCPv6 客户端"
+msgstr "DHCPv6 Client"
+
+msgid "DNS 服务器"
+msgstr "DNS Server"
+
+msgid "HEX 色值"
+msgstr "HEX value"
+
+msgid "IP 地址格式无效"
+msgstr "Invalid IP address format"
+
+msgid "IPv6 已复制"
+msgstr "IPv6 copied"
+
+msgid "Intel x86_64, 4 核"
+msgstr "Intel x86_64, 4 cores"
+
+msgid "JetBrains Mono · 等宽代码"
+msgstr "JetBrains Mono · Monospace"
+
+msgid "LuCI 登录"
+msgstr "LuCI Login"
+
+msgid "NAS 存储"
+msgstr "NAS Storage"
+
+msgid "NAT 类型"
+msgstr "NAT Type"
+
+msgid "Nintendo"
+msgstr "Nintendo"
+
+msgid "OpenWrt · 主机 01"
+msgstr "OpenWrt · Host 01"
+
+msgid "Orbitron · 航天"
+msgstr "Orbitron · Aerospace"
+
+msgid "Oxanium · 几何"
+msgstr "Oxanium · Geometric"
+
+msgid "PPPoE 拨号"
+msgstr "PPPoE Dial-up"
+
+msgid "PlayStation"
+msgstr "PlayStation"
+
+msgid "Silkscreen · 点阵"
+msgstr "Pixel Matrix"
+
+msgid "System UI · 系统原生"
+msgstr "System Native"
+
+msgid "UGREEN"
+msgstr "UGREEN"
+
+msgid "UPnP 已开启 · 映射 %d 条"
+msgstr "UPnP enabled · %d mappings"
+
+msgid "WAN 信息"
+msgstr "WAN Info"
+
+msgid "↑ 当前上传"
+msgstr "↑ Current upload"
+
+msgid "↓ 当前下载"
+msgstr "↓ Current download"
+
+msgid "① 核心数值 / 正文 / CBI 表单：1:1 联动　② 侧栏菜单与二级 Tab：阻尼微调，防折行　③ 徽章 / MAC / 坐标轴：固定 10~11px"
+msgstr "① Core values / body / CBI forms: 1:1 scaling  ② Sidebar & sub-tabs: damped scaling, no wrapping  ③ Badges / MAC / axes: fixed 10–11px"
+
+msgid "○ 离线"
+msgstr "○ Offline"
+
+msgid "● 在线"
+msgstr "● Online"
+
+msgid "● 活跃在线"
+msgstr "● Active"
+
+msgid "✓ 已保存 · /etc/config/dhcp 静态租约已生效"
+msgstr "✓ Saved · static lease active in /etc/config/dhcp"
+
+msgid "✓ 已保存并重载 dnsmasq · /etc/config/dhcp"
+msgstr "✓ Saved and reloaded dnsmasq · /etc/config/dhcp"
+
+msgid "✓ 已删除静态租约并重载 dnsmasq"
+msgstr "✓ Static lease removed and dnsmasq reloaded"
+
+msgid "一体机"
+msgstr "All-in-One"
+
+msgid "三层联动"
+msgstr "Three-tier scaling"
+
+msgid "上传"
+msgstr "Upload"
+
+msgid "上传: %s"
+msgstr "Upload: %s"
+
+msgid "上移 %s"
+msgstr "Move %s up"
+
+msgid "上网信息"
+msgstr "WAN Information"
+
+msgid "下移 %s"
+msgstr "Move %s down"
+
+msgid "下载"
+msgstr "Download"
+
+msgid "下载 / 上传"
+msgstr "All Traffic"
+
+msgid "下载: %s"
+msgstr "Download: %s"
+
+msgid "个人终端"
+msgstr "Personal Devices"
+
+msgid "主机名字体"
+msgstr "Hostname Font"
+
+msgid "主色"
+msgstr "Primary color"
+
+msgid "主题与配色自定义"
+msgstr "Theme & Color Customization"
+
+msgid "主题设置"
+msgstr "Theme Settings"
+
+msgid "交换机"
+msgstr "Switch"
+
+msgid "仅上传"
+msgstr "Upload only"
+
+msgid "仅下载"
+msgstr "Download only"
+
+msgid "今天"
+msgstr "Today"
+
+msgid "今日"
+msgstr "Today"
+
+msgid "今日流量"
+msgstr "Today's Traffic"
+
+msgid "代理延迟"
+msgstr "Proxy Latency"
+
+msgid "代理未启用"
+msgstr "Proxy disabled"
+
+msgid "仪表盘"
+msgstr "Dashboard"
+
+msgid "仪表盘与卡片布局"
+msgstr "Dashboard & Card Layout"
+
+msgid "仪表盘遥测轮询间隔"
+msgstr "Dashboard telemetry poll interval"
+
+msgid "便携音频"
+msgstr "Portable Audio"
+
+msgid "保存中…"
+msgstr "Saving…"
+
+msgid "保存失败"
+msgstr "Save failed"
+
+msgid "保存失败："
+msgstr "Save failed: "
+
+msgid "保存设置"
+msgstr "Save Settings"
+
+msgid "保存配置"
+msgstr "Save Configuration"
+
+msgid "信号 %s dBm"
+msgstr "Signal %s dBm"
+
+msgid "修改配置"
+msgstr "Edit Configuration"
+
+msgid "光猫"
+msgstr "Optical Modem"
+
+msgid "光纤数据流"
+msgstr "Fiber Data Stream"
+
+msgid "全屋智能"
+msgstr "Whole-Home Smart"
+
+msgid "公网 IPv4"
+msgstr "Public IPv4"
+
+msgid "关闭"
+msgstr "Off"
+
+msgid "关闭后点击「保存配置」将删除静态租约"
+msgstr "Turn off and click 'Save Configuration' to remove the static lease"
+
+msgid "其他穿戴"
+msgstr "Other Wearables"
+
+msgid "内存"
+msgstr "Memory"
+
+msgid "内存占用"
+msgstr "Memory Usage"
+
+msgid "内网地址 · 无公网 IP"
+msgstr "Private address · no public IP"
+
+msgid "冰箱"
+msgstr "Refrigerator"
+
+msgid "分钟前活跃"
+msgstr " min ago"
+
+msgid "动态分配"
+msgstr "Dynamic"
+
+msgid "勾选显隐 · ↑↓ 调整顺序 · 整行拖拽排序"
+msgstr "Check to show/hide · ↑↓ to reorder · drag rows to sort"
+
+msgid "协商 %s Mbps"
+msgstr "negotiated %s Mbps"
+
+msgid "协议"
+msgstr "Protocol"
+
+msgid "协议 %s"
+msgstr "Protocol %s"
+
+msgid "双行紧凑 / 三段完整"
+msgstr "Compact (2-line) / Detailed (3-section)"
+
+msgid "发射功率 %s dBm"
+msgstr "TX power %s dBm"
+
+msgid "取消"
+msgstr "Cancel"
+
+msgid "可用 %s"
+msgstr "%s available"
+
+msgid "可用: %s"
+msgstr "Available: %s"
+
+msgid "台式机"
+msgstr "Desktop"
+
+msgid "同色系自动配色"
+msgstr "Auto palette from same hue"
+
+msgid "启用静态IP"
+msgstr "Enable Static IP"
+
+msgid "命令终端"
+msgstr "Terminal"
+
+msgid "品牌"
+msgstr "Brands"
+
+msgid "固定色相 H，亮度 +18% 自动生成辅色"
+msgstr "Fixed hue H, +18% lightness auto-generates the secondary color"
+
+msgid "在线"
+msgstr "Online"
+
+msgid "在线 %d"
+msgstr "Online %d"
+
+msgid "在线 ·"
+msgstr "Online ·"
+
+msgid "在线时长与连接"
+msgstr "Uptime & Connections"
+
+msgid "外观与双色主题"
+msgstr "Appearance & Dual-Color Theme"
+
+msgid "外部 AP"
+msgstr "External AP"
+
+msgid "夜间"
+msgstr "Dark"
+
+msgid "大号"
+msgstr "Large"
+
+msgid "天前活跃"
+msgstr " days ago"
+
+msgid "头戴耳机"
+msgstr "Headphones"
+
+msgid "字体与全局密度"
+msgstr "Fonts & Global Density"
+
+msgid "字号档位"
+msgstr "Font size level"
+
+msgid "完全锥形"
+msgstr "Full Cone"
+
+msgid "实时"
+msgstr "Live"
+
+msgid "实时上传"
+msgstr "Live Upload"
+
+msgid "实时下载"
+msgstr "Live Download"
+
+msgid "实时流量刷新频率"
+msgstr "Real-time traffic refresh rate"
+
+msgid "实时流量监控"
+msgstr "Real-time Traffic"
+
+msgid "实时流量遥测"
+msgstr "Live traffic telemetry"
+
+msgid "实时温度"
+msgstr "Live Temperature"
+
+msgid "实时趋势"
+msgstr "Live Trend"
+
+msgid "实时预览"
+msgstr "Live Preview"
+
+msgid "客户端"
+msgstr "Clients"
+
+msgid "对称型"
+msgstr "Symmetric"
+
+msgid "将清除本机与路由器上的全部主题设置，恢复为出厂默认值。此操作不可撤销。"
+msgstr "This will clear all theme settings on this device and the router, restoring factory defaults. This cannot be undone."
+
+msgid "小时前活跃"
+msgstr " hours ago"
+
+msgid "峰值: %s"
+msgstr "Peak: %s"
+
+msgid "峰值上传："
+msgstr "Peak upload: "
+
+msgid "峰值下载："
+msgstr "Peak download: "
+
+msgid "已为 %s 绑定静态地址 %s"
+msgstr "Assigned %s to static address %s"
+
+msgid "已保存"
+msgstr "Saved"
+
+msgid "已保存到本机（未检测到路由器配置接口）"
+msgstr "Saved locally (no router config interface detected)"
+
+msgid "已启用 %d / %d 个"
+msgstr "%d / %d enabled"
+
+msgid "已在线 %d 分"
+msgstr "Online for %dm"
+
+msgid "已在线 %d 天 %d 小时"
+msgstr "Online for %dd %dh"
+
+msgid "已在线 %d 小时 %d 分"
+msgstr "Online for %dh %dm"
+
+msgid "已在线 刚刚"
+msgstr "Online just now"
+
+msgid "已复制"
+msgstr "Copied"
+
+msgid "已复制到剪贴板"
+msgstr "Copied to clipboard"
+
+msgid "已恢复默认设置并保存到本机"
+msgstr "Defaults restored and saved locally"
+
+msgid "已恢复默认设置，并同步到路由器 uci 配置"
+msgstr "Defaults restored and synced to router UCI config"
+
+msgid "已禁用"
+msgstr "Disabled"
+
+msgid "已记录 %s → %s（静态租约需在 DHCP/DNS 中生效）"
+msgstr "Recorded %s → %s (static lease applies after DHCP/DNS reload)"
+
+msgid "已达上限 %d 个"
+msgstr "Limit reached: %d"
+
+msgid "已连接"
+msgstr "Connected"
+
+msgid "平板"
+msgstr "Tablet"
+
+msgid "幻夜紫罗兰"
+msgstr "Phantom Violet"
+
+msgid "广域网连接与网关参数"
+msgstr "WAN connection and gateway parameters"
+
+msgid "应用配色"
+msgstr "Apply Palette"
+
+msgid "底噪 %s dBm"
+msgstr "Noise floor %s dBm"
+
+msgid "延迟: %s ms"
+msgstr "Latency: %s ms"
+
+msgid "当前为 DHCP / 静态 IP 内网环境，非 CGNAT"
+msgstr "Currently DHCP / static IP on a private network, not CGNAT"
+
+msgid "当前固件未启用连接计费（nf_conntrack_acct），客户端流量暂不可用"
+msgstr "Firmware lacks connection accounting (nf_conntrack_acct); client traffic unavailable"
+
+msgid "当前无活跃连接"
+msgstr "No active connections"
+
+msgid "当前直连终端较少 · 支持点击任意设备配置静态 IP 与备注"
+msgstr "Few direct clients · click any device to set a static IP and note"
+
+msgid "当前：仅看在线 · 点击显示全部"
+msgstr "Showing online only · click to show all"
+
+msgid "当前：全部接口 · 点击仅看在线"
+msgstr "Showing all interfaces · click for online only"
+
+msgid "影音与家居"
+msgstr "AV & Smart Home"
+
+msgid "影音与智能家居"
+msgstr "Media & Smart Home"
+
+msgid "影音与游戏"
+msgstr "Media & Gaming"
+
+msgid "待机"
+msgstr "Standby"
+
+msgid "总计"
+msgstr "Total"
+
+msgid "恢复默认"
+msgstr "Restore Defaults"
+
+msgid "恢复默认设置"
+msgstr "Restore Default Settings"
+
+msgid "恢复默认设置？"
+msgstr "Restore Defaults?"
+
+msgid "手机"
+msgstr "Phone"
+
+msgid "手表"
+msgstr "Watch"
+
+msgid "打印机"
+msgstr "Printer"
+
+msgid "打开菜单"
+msgstr "Open menu"
+
+msgid "打开菜单 / Menu"
+msgstr "Open menu / Menu"
+
+msgid "扫地机"
+msgstr "Robot Vacuum"
+
+msgid "投影仪"
+msgstr "Projector"
+
+msgid "拓扑节点连线"
+msgstr "Topology Mesh"
+
+msgid "掌机 / 便携游戏机"
+msgstr "Handheld"
+
+msgid "接入方式"
+msgstr "Connection Type"
+
+msgid "接入方式与接口"
+msgstr "Connection & Interface"
+
+msgid "接口在线"
+msgstr "Interfaces Online"
+
+msgid "接口链路与地址"
+msgstr "Interface links and addresses"
+
+msgid "搜索设备"
+msgstr "Search devices"
+
+msgid "搜索设备 / IP / MAC"
+msgstr "Search device / IP / MAC"
+
+msgid "搜索设备 / IP / MAC..."
+msgstr "Search device / IP / MAC..."
+
+msgid "搜索设备（/）"
+msgstr "Search devices (/)"
+
+msgid "摄像头"
+msgstr "Camera"
+
+msgid "无传感器"
+msgstr "No sensor"
+
+msgid "无公网 IP (CGNAT)"
+msgstr "No public IP (CGNAT)"
+
+msgid "无法读取 DHCP 配置（离线模式）"
+msgstr "Cannot read DHCP config (offline mode)"
+
+msgid "无温度传感器 · %d 核"
+msgstr "No temperature sensor · %d cores"
+
+msgid "无线 AP"
+msgstr "Wireless AP"
+
+msgid "无线接入"
+msgstr "Wireless"
+
+msgid "日间"
+msgstr "Light"
+
+msgid "星芒脉冲"
+msgstr "Starburst Pulse"
+
+msgid "显示 %s"
+msgstr "Show %s"
+
+msgid "显示 / 隐藏 %s"
+msgstr "Show / hide %s"
+
+msgid "智能家居"
+msgstr "Smart Home"
+
+msgid "智能手环"
+msgstr "Smart Band"
+
+msgid "智能手表"
+msgstr "Smartwatch"
+
+msgid "智能插座"
+msgstr "Smart Plug"
+
+msgid "智能电视"
+msgstr "Smart TV"
+
+msgid "智能音箱"
+msgstr "Smart Speaker"
+
+msgid "暂无在线接口"
+msgstr "No online interfaces"
+
+msgid "暂无接口数据"
+msgstr "No interface data"
+
+msgid "暂无设备"
+msgstr "No devices"
+
+msgid "更换"
+msgstr "Change"
+
+msgid "更换图标"
+msgstr "Change Icon"
+
+msgid "有线"
+msgstr "Wired"
+
+msgid "有线接入"
+msgstr "Wired"
+
+msgid "有线接入 · %s"
+msgstr "Wired · %s"
+
+msgid "服务器"
+msgstr "Server"
+
+msgid "服务器 / 虚拟机"
+msgstr "Server / VM"
+
+msgid "未保存"
+msgstr "Unsaved"
+
+msgid "未保存的更改 · 点击「保存配置」写入 /etc/config/dhcp"
+msgstr "Unsaved changes · click 'Save Configuration' to write to /etc/config/dhcp"
+
+msgid "未启用"
+msgstr "Not enabled"
+
+msgid "未启用静态租约（当前为动态分配）"
+msgstr "Static lease off (currently dynamic)"
+
+msgid "未找到匹配的终端设备"
+msgstr "No matching device found"
+
+msgid "未检测到代理节点"
+msgstr "No proxy node detected"
+
+msgid "未检测到节点"
+msgstr "No node detected"
+
+msgid "未知协议"
+msgstr "Unknown protocol"
+
+msgid "未知设备"
+msgstr "Unknown device"
+
+msgid "未知错误"
+msgstr "Unknown error"
+
+msgid "未连接"
+msgstr "Disconnected"
+
+msgid "本地存储不可用，图标未更新"
+msgstr "Local storage unavailable; icon not updated"
+
+msgid "本地存储不可用，设置未保存"
+msgstr "Local storage unavailable; settings not saved"
+
+msgid "本地已保存，未同步至路由器"
+msgstr "Saved locally, not synced to router"
+
+msgid "极光光谱网格"
+msgstr "Aurora Spectrum Grid"
+
+msgid "极客钴蓝"
+msgstr "Geek Cobalt"
+
+msgid "极客青紫 · 遥测青靛"
+msgstr "Geek Cyan-Violet · Telemetry Indigo"
+
+msgid "查看全部"
+msgstr "View All"
+
+msgid "查看明细 ›"
+msgstr "View details ›"
+
+msgid "标准"
+msgstr "Standard"
+
+msgid "概览卡片样式"
+msgstr "Overview card style"
+
+msgid "模拟模式：别名仅保存在本地"
+msgstr "Demo mode: alias saved locally only"
+
+msgid "模拟模式：已保存静态租约（仅本地）"
+msgstr "Demo mode: static lease saved (local only)"
+
+msgid "模拟模式：已删除静态租约（仅本地）"
+msgstr "Demo mode: static lease removed (local only)"
+
+msgid "模拟模式：重启指令已忽略"
+msgstr "Demo mode: reboot command ignored"
+
+msgid "正文 / 数值"
+msgstr "Body / Values"
+
+msgid "永久 (Infinite)"
+msgstr "Permanent (Infinite)"
+
+msgid "洗碗机"
+msgstr "Dishwasher"
+
+msgid "洗衣机"
+msgstr "Washer"
+
+msgid "活跃连接: %d 条"
+msgstr "Active connections: %d"
+
+msgid "流量"
+msgstr "Traffic"
+
+msgid "流量与统计"
+msgstr "Traffic & Statistics"
+
+msgid "流量账本积累中：已记录 %d/7 天，满 7 天后显示完整周期"
+msgstr "Building traffic history: %d/7 days recorded; full cycle shown after 7 days"
+
+msgid "深海钴蓝 · 冰川青"
+msgstr "Deep Cobalt · Glacier Cyan"
+
+msgid "深红热成像 · 琥珀"
+msgstr "Thermal Crimson · Amber"
+
+msgid "清空搜索"
+msgstr "Clear search"
+
+msgid "温度"
+msgstr "Temperature"
+
+msgid "游戏主机"
+msgstr "Gaming"
+
+msgid "源地址"
+msgstr "Source"
+
+msgid "演示模式：退出已忽略"
+msgstr "Demo mode: logout ignored"
+
+msgid "激光洋红 · 赛博紫"
+msgstr "Laser Magenta · Cyber Purple"
+
+msgid "灯具"
+msgstr "Lighting"
+
+msgid "点击取色"
+msgstr "Click to pick color"
+
+msgid "点击复制"
+msgstr "Click to copy"
+
+msgid "点击复制："
+msgstr "Click to copy: "
+
+msgid "点击更换设备图标"
+msgstr "Click to change device icon"
+
+msgid "点击：仅看在线 / 全部接口"
+msgstr "Click: online only / all interfaces"
+
+msgid "物理端口: %s"
+msgstr "Physical port: %s"
+
+msgid "物理端口与系统负载"
+msgstr "Physical Ports & System Load"
+
+msgid "状态"
+msgstr "Status"
+
+msgid "琥珀熔金"
+msgstr "Molten Amber"
+
+msgid "生物翠青"
+msgstr "Bio Emerald"
+
+msgid "用户名或密码错误，请重试"
+msgstr "Invalid username or password. Please try again."
+
+msgid "电脑与存储"
+msgstr "PC & Storage"
+
+msgid "电脑与存储设备"
+msgstr "Computer & storage devices"
+
+msgid "电视盒子"
+msgstr "TV Box"
+
+msgid "电饭煲"
+msgstr "Rice Cooker"
+
+msgid "登录页特效开关"
+msgstr "Login page effect toggle"
+
+msgid "登录页背景动效"
+msgstr "Login background animation"
+
+msgid "目标地址"
+msgstr "Destination"
+
+msgid "真机模式：为安全起见，请从「系统」页面重启路由器"
+msgstr "Live mode: for safety, reboot from the System page"
+
+msgid "石墨银灰"
+msgstr "Graphite Silver"
+
+msgid "确认重启"
+msgstr "Confirm Reboot"
+
+msgid "磁盘"
+msgstr "Disk"
+
+msgid "磁盘阵列"
+msgstr "Disk Array"
+
+msgid "离线"
+msgstr "Offline"
+
+msgid "离线 %d"
+msgstr "Offline %d"
+
+msgid "离线 · %d 分钟前活跃"
+msgstr "Offline · active %dm ago"
+
+msgid "离线 · %d 天前活跃"
+msgstr "Offline · active %dd ago"
+
+msgid "离线 · %d 小时前活跃"
+msgstr "Offline · active %dh ago"
+
+msgid "租约时间"
+msgstr "Lease Time"
+
+msgid "空调"
+msgstr "Air Conditioner"
+
+msgid "窗帘"
+msgstr "Curtains"
+
+msgid "端口受限锥形"
+msgstr "Port-Restricted Cone"
+
+msgid "笔记本"
+msgstr "Laptop"
+
+msgid "等待路由器响应"
+msgstr "Waiting for router response"
+
+msgid "简洁（双行紧凑）"
+msgstr "Compact (2-line)"
+
+msgid "系统日志"
+msgstr "Syslog"
+
+msgid "紧凑"
+msgstr "Compact"
+
+msgid "终端接入与流量"
+msgstr "Client Access & Traffic"
+
+msgid "终端详情"
+msgstr "Client Details"
+
+msgid "经外部 AP 接入 · 信号不可测"
+msgstr "Via external AP · signal unavailable"
+
+msgid "绑定 IP 地址"
+msgstr "Bind IP Address"
+
+msgid "绑定主机名"
+msgstr "Bind Hostname"
+
+msgid "绑定主机名只能包含字母、数字和 -，且需以字母或数字开头、结尾"
+msgstr "Hostname may contain only letters, digits and '-', and must start/end with a letter or digit"
+
+msgid "绑定主机名（可留空，仅绑定 MAC + IP）"
+msgstr "Bind hostname (optional; binds MAC + IP only if empty)"
+
+msgid "网关"
+msgstr "Gateway"
+
+msgid "网关: %s · IPv6 已就绪"
+msgstr "Gateway: %s · IPv6 ready"
+
+msgid "网关延迟"
+msgstr "Gateway Latency"
+
+msgid "网口速率与硬件资源监控"
+msgstr "Port speed and hardware resource monitoring"
+
+msgid "网络与核心"
+msgstr "Network & Core"
+
+msgid "网络接口状态"
+msgstr "Interface Status"
+
+msgid "网络状态"
+msgstr "Network Status"
+
+msgid "网络设置"
+msgstr "Network"
+
+msgid "翡翠森绿"
+msgstr "Emerald Forest"
+
+msgid "耳机"
+msgstr "Headphones"
+
+msgid "自动"
+msgstr "Auto"
+
+msgid "自动跟随系统"
+msgstr "Follow system"
+
+msgid "自定义"
+msgstr "Custom"
+
+msgid "自定义主色与辅色"
+msgstr "Custom primary & secondary colors"
+
+msgid "自定义显示名称（备注名）"
+msgstr "Custom display name (note)"
+
+msgid "自定义设备标识"
+msgstr "Custom device identity"
+
+msgid "自定义设备类型图标与名称显示"
+msgstr "Custom device type icon and name display"
+
+msgid "舒适"
+msgstr "Relaxed"
+
+msgid "色相"
+msgstr "Hue"
+
+msgid "节点延迟 · 丢包 0%"
+msgstr "Node latency · 0% packet loss"
+
+msgid "节点正常"
+msgstr "Node OK"
+
+msgid "节点正常 · 丢包 0%"
+msgstr "Node OK · 0% packet loss"
+
+msgid "荧光青柠"
+msgstr "Fluorescent Lime"
+
+msgid "菜单 Tab"
+msgstr "Menu Tab"
+
+msgid "设备"
+msgstr "Device"
+
+msgid "设备图标已更新"
+msgstr "Device icon updated"
+
+msgid "设备图标已更新并保存到路由器"
+msgstr "Device icon updated and saved to router"
+
+msgid "设备图标已更新，写入路由器配置失败"
+msgstr "Device icon updated; failed to write router config"
+
+msgid "设备在线"
+msgstr "Devices Online"
+
+msgid "设备标识已保存"
+msgstr "Device identity saved"
+
+msgid "设备标识自定义"
+msgstr "Custom device identity"
+
+msgid "设置已保存，并同步到路由器 uci 配置"
+msgstr "Settings saved and synced to router UCI config"
+
+msgid "详细（三段完整）"
+msgstr "Detailed (3-section)"
+
+msgid "读取连接明细…"
+msgstr "Reading connection details…"
+
+msgid "负载: %s · %d 核"
+msgstr "Load: %s · %d cores"
+
+msgid "负载: %s%"
+msgstr "Load: %s%"
+
+msgid "路由器"
+msgstr "Router"
+
+msgid "路由器 / AP"
+msgstr "Router / AP"
+
+msgid "软路由"
+msgstr "Soft Router"
+
+msgid "辅色"
+msgstr "Secondary color"
+
+msgid "输入中文备注，例如：客厅电视、书房 MacBook"
+msgstr "Enter a note, e.g. Living Room TV, Study MacBook"
+
+msgid "运营商内网出口（非独立公网 IP）"
+msgstr "Carrier-grade NAT egress (not a dedicated public IP)"
+
+msgid "运营商内网拨号，未获取到出口公网 IP"
+msgstr "Carrier private-network dial-up; no public egress IP obtained"
+
+msgid "运行"
+msgstr "Uptime"
+
+msgid "运行中"
+msgstr "Running"
+
+msgid "近 %d 天"
+msgstr "Last %dd"
+
+msgid "近 7 天"
+msgstr "Last 7d"
+
+msgid "近 7 天流量"
+msgstr "Last 7 days traffic"
+
+msgid "近期离线终端 ("
+msgstr "Recently offline clients ("
+
+msgid "近期离线终端 (%d)"
+msgstr "Recently offline (%d)"
+
+msgid "连接中断 · 正在重连..."
+msgstr "Connection lost · Reconnecting..."
+
+msgid "连接数"
+msgstr "Connections"
+
+msgid "迷你主机"
+msgstr "Mini PC"
+
+msgid "退出"
+msgstr "Logout"
+
+msgid "选择设备图标"
+msgstr "Select Device Icon"
+
+msgid "配色已应用"
+msgstr "Palette applied"
+
+msgid "重启期间网络连接会短暂中断，设备将在约 1–2 分钟后恢复。确认继续吗？"
+msgstr "Network will briefly drop during reboot; the device returns in about 1–2 minutes. Continue?"
+
+msgid "重启系统"
+msgstr "Reboot"
+
+msgid "重启系统？"
+msgstr "Reboot System?"
+
+msgid "钛金属岩灰"
+msgstr "Titanium Rock Grey"
+
+msgid "锥形"
+msgstr "Cone"
+
+msgid "随身穿戴"
+msgstr "Wearables"
+
+msgid "随身穿戴设备"
+msgstr "Wearable devices"
+
+msgid "隐私模式：已关闭 · 点击隐藏 IP / MAC"
+msgstr "Privacy mode: off · click to hide IP / MAC"
+
+msgid "隐私模式：已开启 · 点击关闭（悬停敏感信息可临时查看）"
+msgstr "Privacy mode: on · click to disable (hover to temporarily reveal sensitive info)"
+
+msgid "青蓝 · 靛紫"
+msgstr "Cyan Blue · Indigo"
+
+msgid "静态 IP"
+msgstr "Static IP"
+
+msgid "静态租约"
+msgstr "Static Lease"
+
+msgid "静态租约生效"
+msgstr "Static lease active"
+
+msgid "静态租约管理"
+msgstr "Static Lease Management"
+
+msgid "顶栏与登录入口同步"
+msgstr "Top bar & login entry sync"
+
+msgid "顶部状态卡片"
+msgstr "Top Status Cards"
+
+msgid "预设配色"
+msgstr "Preset Palettes"
+
+msgid "默认网关"
+msgstr "Default Gateway"
+
+msgid "（静态租约需在 DHCP/DNS 中生效）"
+msgstr "(static lease must take effect in DHCP/DNS)"
+
+msgid "%s · %s"
+msgstr "%s · %s"
+
+msgid "NAT · %s"
+msgstr "NAT · %s"
+
+msgid "全部流量"
+msgstr "All Traffic"
+
+msgid "编辑"
+msgstr "Edit"
+
+msgid "端口受限"
+msgstr "Port-Restricted"
+
+msgid "详细"
+msgstr "Detailed"
+
+msgid "开启"
+msgstr "On"
+
+msgid "%s · UPnP %s"
+msgstr "%s · UPnP %s"
+
+msgid "Custom Device Identity"
+msgstr "Custom Device Identity"
+
+msgid "AirPods"
+msgstr "AirPods"
+
+msgid "Xbox"
+msgstr "Xbox"
+
+msgid "HomePod mini"
+msgstr "HomePod mini"
+
+msgid "VR 头显"
+msgstr "VR Headset"
+
+# --- v1.0.0 · Industrial Telemetry Terminal login --------------------------
+msgid "网关身份校验"
+msgstr "GATEWAY AUTHENTICATION"
+
+msgid "管理员账号"
+msgstr "OPERATOR ID"
+
+msgid "访问密码"
+msgstr "ACCESS KEY"
+
+msgid "请输入访问密钥"
+msgstr "Enter access key"
+
+msgid "验证并进入"
+msgstr "AUTHENTICATE"
+
+msgid "FLUX OS 遥测 · TLS 加密通道"
+msgstr "FLUX OS TELEMETRY · ENCRYPTED TLS"
+
+msgid "FLUX OS 遥测 · 本地节点"
+msgstr "FLUX OS TELEMETRY · LOCAL NODE"
+
+msgid "显示或隐藏密码"
+msgstr "Show or hide password"
+
+msgid "显示密码"
+msgstr "Show password"
+
+msgid "隐藏密码"
+msgstr "Hide password"

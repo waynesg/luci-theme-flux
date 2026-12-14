@@ -1,0 +1,453 @@
+#!/usr/bin/env node
+/* luci-theme-flux — build script
+ * Bundles modular sources into a single CSS + JS and emits a standard
+ * OpenWrt LuCI theme package tree under dist/luci-theme-flux/.
+ *
+ * Usage: node build.js
+ */
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = __dirname;
+const SRC = path.join(ROOT, 'src');
+const OUT = path.join(ROOT, 'dist', 'luci-theme-flux');
+
+/* Bumped whenever the bundled frontend changes, so preview.html and the
+ * LuCI iframe both request a fresh URL (defeats browser/proxy caching). */
+const ASSET_VER = '1.0.0';
+
+function read(p) { return fs.readFileSync(p, 'utf8'); }
+function write(p, s) {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, s);
+  console.log('  wrote', path.relative(ROOT, p));
+}
+
+function concat(dir, filter) {
+  return fs.readdirSync(dir)
+    .filter(f => filter(f))
+    .sort()
+    .map(f => `/* ---- ${f} ---- */\n` + read(path.join(dir, f)))
+    .join('\n\n');
+}
+
+console.log('Building luci-theme-flux ...');
+
+const css = concat(path.join(SRC, 'css'), f => f.endsWith('.css'));
+const js = concat(path.join(SRC, 'js'), f => f.endsWith('.js'));
+
+/* ---- package tree ---- */
+/* The router serves everything FLAT from /luci-static/flux/ (media base is
+ * /luci-static/flux; templates reference {{media}}/flux.css, flux-luci.css,
+ * flux-menu.js, favicon.ico, ...).  The dist package MUST mirror that exact
+ * flat layout or a clean .ipk install 404s on half the theme. */
+const staticBase = path.join(OUT, 'htdocs', 'luci-static', 'flux');
+write(path.join(staticBase, 'flux.css'), css);
+write(path.join(staticBase, 'flux.js'), js);
+
+/* Flatten the two bundled assets into the deploy staging tree too.
+   deploy.sh installs theme/htdocs/luci-static/flux/* directly on the
+   router; it does not consume the dist package.  Keeping them generated
+   here means a single `node build.js` can never leave a stale bundle. */
+const flatBase = path.join(ROOT, 'theme', 'htdocs', 'luci-static', 'flux');
+write(path.join(flatBase, 'flux.css'), css);
+write(path.join(flatBase, 'flux.js'), js);
+
+/* Copy EVERY remaining live static asset into the dist package, byte-for-
+   byte (binary-safe).  These are referenced by the full ucode/Lua templates:
+   flux-luci.css (LuCI override layer), flux-menu.js (sidebar chrome), the
+   brand SVGs/favicon, the login CSS/JS, the optional skin and Luci base
+   bridge.  Omitting any of them used to leave the shipped theme broken. */
+const binaryExt = /\.(ico|png|jpg|jpeg|webp|gif|woff2?|svg)$/i;
+for (const f of fs.readdirSync(flatBase)) {
+  const src = path.join(flatBase, f);
+  if (!fs.statSync(src).isFile()) continue;
+  if (f === 'flux.css' || f === 'flux.js') continue; // already written above
+  if (f === 'preview.html') continue;
+  write(path.join(staticBase, f), binaryExt.test(f) ? fs.readFileSync(src) : read(src));
+}
+
+/* standalone preview (handy for debugging on the router too) */
+write(path.join(staticBase, 'preview.html'),
+  `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flux Preview</title><link rel="stylesheet" href="flux.css?v=${ASSET_VER}"></head><body><div id="flux-app"></div>
+<script src="flux.js?v=${ASSET_VER}"></script></body></html>`);
+
+/* Flux login page assets — deployed into the active theme's static dir
+ * (login.css, login.js, cat-logo.svg) and ucode template (sysauth.ut).
+ * The LIVE sources are the theme/ tree (the login/ folder is a legacy
+ * MaoFan archive), so those win; login/ stays as a fallback for the two
+ * small helper snippets. */
+const loginThemeStatic = path.join(ROOT, 'theme', 'htdocs', 'luci-static', 'flux');
+const loginThemeTpl = path.join(ROOT, 'theme', 'template', 'themes', 'flux');
+const loginLegacy = path.join(ROOT, 'login');
+function loginAsset(f) {
+  for (const p of [
+    path.join(loginThemeStatic, f),
+    path.join(loginThemeTpl, f),
+    path.join(loginLegacy, f)
+  ]) {
+    if (!fs.existsSync(p)) continue;
+    /* Binary assets (e.g. favicon.ico) must be copied byte-for-byte;
+       reading them as UTF-8 text corrupts their bytes. */
+    return /\.(ico|png|jpg|webp|gif)$/i.test(f)
+      ? fs.readFileSync(p) : read(p);
+  }
+  return null;
+}
+for (const f of ['login.css', 'login.js', 'cat-logo.svg', 'flux-logo.svg',
+                 'favicon.ico', 'sysauth.ut',
+                 'auth-gate.snippet', 'cookie-migrate.snippet.ucode']) {
+  const content = loginAsset(f);
+  if (content != null) write(path.join(OUT, 'login', f), content);
+}
+
+/* Offline brand fonts — copied byte-for-byte into the dist package so the
+   @font-face URLs resolve in a clean install with no CDN dependency. */
+const fontSrc = path.join(loginThemeStatic, 'fonts');
+if (fs.existsSync(fontSrc)) {
+  for (const f of fs.readdirSync(fontSrc)) {
+    if (!/\.woff2?$/i.test(f)) continue;
+    write(path.join(staticBase, 'fonts', f), fs.readFileSync(path.join(fontSrc, f)));
+  }
+}
+
+/* CGI bridges shipped by the theme.  The deploy script installs these into
+ * /www/cgi-bin; keeping them in dist makes the package self-contained. */
+for (const f of ['flux-api', 'flux-settings', 'flux-client', 'flux-snapshot-native.sh']) {
+  const p = path.join(ROOT, 'theme', 'cgi-bin', f);
+  if (fs.existsSync(p)) write(path.join(OUT, 'cgi-bin', f), read(p));
+}
+
+/* Pre-patched dispatcher.uc (cookie path=/ + FLUX_COOKIE_MIGRATE_V1).  The
+ * install script replaces the stock dispatcher with this to migrate legacy
+ * /cgi-bin/luci cookies and stop the dashboard 401 redirect loop. */
+const patchedDispatcher = path.join(ROOT, 'scripts', 'dispatcher.uc.patched');
+if (fs.existsSync(patchedDispatcher)) {
+  write(path.join(OUT, 'root', 'usr', 'share', 'flux', 'dispatcher.uc.patched'), read(patchedDispatcher));
+}
+
+/* Carbon menu integration — mounts the full-screen flux dashboard on the
+ * "仪表盘" (admin/dashboard) entry and on the legacy status/overview path. */
+const integrationSrc = path.join(ROOT, 'integration', 'menu-carbon-maofan2.js');
+if (fs.existsSync(integrationSrc)) {
+  write(path.join(OUT, 'root', 'usr', 'share', 'flux', 'menu-carbon-maofan2.js'), read(integrationSrc));
+}
+
+/* ---- LuCI view templates: dual-directory mapping -------------------------
+ * Three firmware families need the theme shell at two different locations:
+ *   - OpenWrt 24.10/25.x + ImmortalWrt snapshot (ucode engine):
+ *       /usr/share/ucode/luci/template/themes/flux/{header,footer,sysauth}.ut
+ *   - OpenWrt 23.05 + Lean's LEDE (classic Lua engine):
+ *       /usr/lib/lua/luci/view/themes/flux/{header,footer,sysauth}.htm
+ *
+ * The LIVE, fully-featured sources live in theme/template/themes/flux/*.ut
+ * (verified on real hardware).  Ship them verbatim in the ucode path so a
+ * clean .ipk install gets the complete fl-shell, not a stub.  For Lua-only
+ * firmware we emit an equivalent plain-Lua template that renders the same
+ * shell skeleton; its dynamic bits use classic `<%= %>` syntax and defensive
+ * fallbacks (no `?.`/`??`, no ucode imports) so LEDE's Lua 5.1 never errors.
+ */
+const tplLive = path.join(ROOT, 'theme', 'template', 'themes', 'flux');
+const ucodeTplDir = path.join(OUT, 'root', 'usr', 'share', 'ucode', 'luci', 'template', 'themes', 'flux');
+for (const f of ['header.ut', 'footer.ut', 'sysauth.ut']) {
+  const src = path.join(tplLive, f);
+  if (fs.existsSync(src)) write(path.join(ucodeTplDir, f), read(src));
+}
+
+/* Classic Lua templates for OpenWrt 23.05 / LEDE 18.06+/19.07.  The shell
+ * markup is intentionally identical to the ucode build; only the template
+ * expressions differ.  All theme JS/CSS assets are reused unchanged. */
+const luaHeader = `<%
+local sys = require "luci.sys"
+local disp = require "luci.dispatcher"
+local hostname = tostring(sys.hostname() or "OpenWrt"):gsub("<[^>]*>", "")
+local ver = ""
+local vf = io.open("/usr/share/flux/version")
+if vf then ver = vf:read("*l") or ""; vf:close() end
+if not ver:match("^[0-9A-Za-z._-]+$") then ver = "1.0.0" end
+local lang = disp.lang or "en"
+local ctx = disp.context or {}
+local rp = ctx.requestpath or {}
+local pageid = (#rp > 0) and table.concat(rp, "-") or (ctx.path or "")
+http:prepare_content("text/html; charset=UTF-8")
+-%>
+<!DOCTYPE html>
+<html lang="<%=lang%>" data-flux-luci="1" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="darkreader-lock">
+<meta name="theme-color" content="#090a0f">
+<title><%=hostname%> · Flux</title>
+<link rel="stylesheet" href="<%=media%>/luci-base.css?v=<%=ver%>">
+<link rel="stylesheet" href="<%=media%>/flux.css?v=<%=ver%>">
+<link rel="stylesheet" href="<%=media%>/flux-luci.css?v=<%=ver%>">
+<link rel="icon" href="<%=media%>/favicon.ico" sizes="any">
+<link id="flux-favicon" rel="icon" type="image/svg+xml" href="<%=media%>/flux-logo.svg">
+<script src="<%=media%>/flux.js?v=<%=ver%>"></script>
+<script defer src="<%=media%>/flux-menu.js?v=<%=ver%>"></script>
+</head>
+<body class="lang_<%=lang%> flux-theme flux-luci" data-page="<%=pageid%>">
+<% if not blank_page then %>
+<div class="fl-shell">
+  <header class="fl-header fl-topbar" id="fl-header">
+    <div class="fl-topbar-brand">
+      <span class="fl-brand-logo" id="fl-brand-logo"></span>
+      <strong class="fl-brand-name"><%=hostname%></strong>
+      <span class="fl-brand-ver" id="fl-brand-ver"></span>
+    </div>
+    <div id="indicators" class="fl-indicators"></div>
+    <div class="fl-header-tools" id="fl-header-tools"></div>
+  </header>
+  <div class="fl-body" data-flux-layout="sidebar+main">
+    <aside class="fl-sidebar" id="fl-sidebar">
+      <nav class="fl-nav" id="fl-nav"></nav>
+      <div class="fl-sidebar-foot" id="fl-sidebar-foot"></div>
+    </aside>
+    <div class="fl-main">
+      <main class="fl-content main-content" id="maincontent">
+        <div class="fl-page-head"><div class="fl-crumbs" id="fl-crumbs"></div></div>
+        <div id="flux-dashboard" style="display:none"></div>
+        <div id="tabmenu" style="display:none"></div>
+`;
+const luaFooter = `      </main>
+    </div>
+  </div>
+</div>
+<nav id="topmenu" style="display:none"></nav>
+<% end %>
+</body>
+</html>
+`;
+write(path.join(OUT, 'luasrc', 'view', 'themes', 'flux', 'header.htm'), luaHeader);
+write(path.join(OUT, 'luasrc', 'view', 'themes', 'flux', 'footer.htm'), luaFooter);
+
+/* dashboard view JS (mounts Flux into the standard LuCI #maincontent) */
+write(path.join(OUT, 'htdocs', 'luci-static', 'resources', 'view', 'flux', 'dashboard.js'),
+`/* luci-theme-flux dashboard view */\n` +
+`'use strict';\n'require view';\n\n` +
+`return view.extend({\n` +
+`  render: function () { return E('div', { id: 'flux-view-root' }); },\n` +
+`  handleSaveApply: null,\n` +
+`  handleSave: null,\n` +
+`  handleReset: null\n` +
+`});\n`);
+
+/* Dedicated dashboard menu entry (v3.9.74).
+ * Registered as admin/dashboard with the ucode-era menu.d action schema so
+ * it works on OpenWrt 24.10+.  Keeping the route name "dashboard" makes the
+ * body data-page = "admin-dashboard", which every flux-luci.css dashboard
+ * rule already keys off — no CSS changes needed.  Crucially this means
+ * Status › Overview (admin/status/overview) is NO LONGER hijacked: it keeps
+ * LuCI's native overview content while this separate entry mounts Flux. */
+write(path.join(OUT, 'root', 'usr', 'share', 'luci', 'menu.d', 'luci-theme-flux.json'),
+JSON.stringify({
+  "admin/dashboard": {
+    "title": "仪表盘",
+    "order": 1,
+    "action": { "type": "view", "path": "flux/dashboard" }
+  }
+}, null, 2) + '\n');
+
+/* Default UCI config — declared as a conffile below so `sysupgrade` keeps
+   user settings across a firmware upgrade.  Also installed as a plain root
+   file for devices deployed directly with deploy.sh. */
+const uciDefault = path.join(ROOT, 'theme', 'root', 'etc', 'config', 'flux');
+if (fs.existsSync(uciDefault)) {
+  write(path.join(OUT, 'root', 'etc', 'config', 'flux'), read(uciDefault));
+}
+
+/* uci-defaults: register + activate theme, seed config, register for sysupgrade.
+ * PRE-RELEASE AUDIT v1.0.0: on first install the media base is switched to
+ * /luci-static/flux (and committed) so the theme takes effect immediately;
+ * the full default config (mode, theme colours, font, login effect, KPI cards)
+ * is written when /etc/config/flux is absent.  A prerm hook restores the
+ * media base on uninstall so removal never white-screens LuCI (see Makefile). */
+write(path.join(OUT, 'root', 'etc', 'uci-defaults', '30_luci-theme-flux'),
+`#!/bin/sh
+uci -q set luci.themes.Flux=/luci-static/flux
+# First-install activation: point LuCI at the Flux media base.  Only rewrite
+# when it is unset or still on the stock bootstrap theme, so a user who has
+# intentionally selected another theme is never overridden on upgrade.
+CURBASE=$(uci -q get luci.main.mediaurlbase 2>/dev/null)
+if [ -z "$CURBASE" ] || [ "$CURBASE" = "/luci-static/bootstrap" ]; then
+	uci -q set luci.main.mediaurlbase=/luci-static/flux
+fi
+uci -q commit luci
+
+# Canonical section for /etc/config/flux.  Never overwrite an existing file.
+if [ ! -f /etc/config/flux ]; then
+	mkdir -p /etc/config
+	cat > /etc/config/flux <<'FLUXCFG'
+config theme 'global'
+	option mode 'auto'
+	option preset 'aurora'
+	option primary_color '#0891b2'
+	option secondary_color '#4f46e5'
+	option hostname_font 'orbitron'
+	option card_style 'compact'
+	option login_effect 'fiber'
+	option kpi_cards 'network,devices,rx,tx,conns,cpu_temp,nat,wan,proxy,memory'
+	option kpi_cards_on 'network,devices,rx,tx,conns,cpu_temp'
+	option density 'normal'
+	option fontscale '1'
+	option refreshms '1000'
+	option loginpulse '1'
+	option cardsorder 'online,clients,rx,tx,conns,temp,nat,wan,proxy,mem'
+	option cardson 'online,clients,rx,tx,conns,temp'
+FLUXCFG
+fi
+uci -q get flux.global >/dev/null 2>&1 || uci -q set flux.global=theme
+uci -q commit flux
+
+# conffiles protects opkg upgrades; this covers sysupgrade from a live image.
+grep -qxF '/etc/config/flux' /etc/sysupgrade.conf 2>/dev/null || \\
+	echo '/etc/config/flux' >> /etc/sysupgrade.conf 2>/dev/null || true
+exit 0
+`);
+fs.chmodSync(path.join(OUT, 'root', 'etc', 'uci-defaults', '30_luci-theme-flux'), 0o755);
+/* The standalone deploy tree keeps its own copy; keep it in sync and 0755. */
+const uciSrc = path.join(ROOT, 'theme', 'root', 'etc', 'uci-defaults', '30-luci-theme-flux');
+if (fs.existsSync(uciSrc)) {
+  const synced = read(path.join(OUT, 'root', 'etc', 'uci-defaults', '30_luci-theme-flux'));
+  fs.writeFileSync(uciSrc, synced);
+  fs.chmodSync(uciSrc, 0o755);
+}
+
+/* Theme version — the authoritative value lives in
+ * theme/root/usr/share/flux/version and is what the deployed Lua/ucode
+ * templates read for cache-busting asset URLs (flux.css.js?v=<ver>) and the
+ * login page.  Copy it verbatim into the dist package on every build so a
+ * rebuild can never ship a stale version number (previously dist kept an old
+ * value until someone fixed it by hand — which silently broke deployments). */
+const versionSrc = path.join(ROOT, 'theme', 'root', 'usr', 'share', 'flux', 'version');
+if (!fs.existsSync(versionSrc)) {
+  throw new Error('Missing theme version file: ' + versionSrc);
+}
+const themeVersion = read(versionSrc).trim();
+/* Defensive: the version is interpolated into asset URLs and shown in the UI,
+ * so reject anything outside a safe charset rather than emitting a bad pkg. */
+if (!/^[0-9A-Za-z._-]+$/.test(themeVersion)) {
+  throw new Error('Invalid theme version string: ' + JSON.stringify(themeVersion));
+}
+write(path.join(OUT, 'root', 'usr', 'share', 'flux', 'version'), themeVersion + '\n');
+
+/* ---- i18n: ship sources (.po/.pot) AND compiled catalogs (.lmo) ----------
+ * OpenWrt Buildroot recompiles the .po files itself (see `PO = flux` in the
+ * Makefile below) into /usr/lib/lua/luci/i18n/flux.<lang>.lmo.  We ALSO emit
+ * prebuilt .lmo from the very same sources with the dependency-free compiler
+ * in tools/po2lmo.js, so `deploy.sh` installs a working bilingual theme on a
+ * live router without needing an SDK.  Both paths use identical msgids. */
+const PO_SRC = path.join(ROOT, 'po');
+if (fs.existsSync(PO_SRC)) {
+  /* Source catalogs in the package (for translators / SDK rebuild). */
+  for (const lang of ['templates', 'zh_Hans', 'en']) {
+    const dir = path.join(PO_SRC, lang);
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir).filter(f => /\.(po|pot)$/.test(f))) {
+      write(path.join(OUT, 'po', lang, f), read(path.join(dir, f)));
+    }
+  }
+  /* Prebuilt catalogs: dist package + live deploy tree.
+   * v3.9.173: tools/po2lmo.js now emits the OpenWrt 24.10+/LuCI 25.12
+   * `window.TR` hash-catalog format (byte-identical to the official C
+   * po2lmo).  The old 0xfeedcafe format is silently ignored by the new
+   * parser, which is why switching LuCI to English kept showing Chinese.
+   * Pass the PO Plural-Forms header through so the key_id=0 entry is emitted. */
+  const { compile: poCompile, parsePo, pluralForms: poPluralForms } = require('./tools/po2lmo.js');
+  const lmoTargets = [
+    path.join(OUT, 'root', 'usr', 'lib', 'lua', 'luci', 'i18n'),
+    path.join(ROOT, 'theme', 'root', 'usr', 'lib', 'lua', 'luci', 'i18n')
+  ];
+  for (const lang of ['zh_Hans', 'en']) {
+    const poFile = path.join(PO_SRC, lang, 'flux.po');
+    if (!fs.existsSync(poFile)) continue;
+    const src = read(poFile);
+    const buf = poCompile(parsePo(src), poPluralForms(src));
+    for (const dir of lmoTargets) {
+      fs.mkdirSync(dir, { recursive: true });
+      const out = path.join(dir, 'flux.' + lang + '.lmo');
+      /* Official po2lmo deletes the output when there are no usable entries. */
+      if (buf.length <= 20) {
+        try { fs.unlinkSync(out); } catch (e) {}
+        console.log('  skipped', path.relative(ROOT, out), '(no translations)');
+      } else {
+        fs.writeFileSync(out, buf);
+        console.log('  wrote', path.relative(ROOT, out), '(' + buf.length + ' bytes)');
+      }
+    }
+  }
+}
+
+/* Makefile — compatible with OpenWrt official SDK, ImmortalWrt and Lean's
+ * LEDE source trees.  All three ship feeds/luci/luci.mk, which derives the
+ * package name from the directory, but we declare PKG_NAME explicitly so the
+ * package resolves even when the directory is renamed during vendoring.
+ *
+ * PRE-RELEASE AUDIT v1.0.0:
+ *   - PKG_VERSION is a plain dotted semver ("1.0.0"); no letter suffixes that
+ *     break apk's strict version parser on 25.12.  PKG_RELEASE is numeric.
+ *   - conffiles / postinst / prerm are declared BEFORE `include luci.mk`.
+ *     luci.mk evaluates BuildPackage at include time, so defines placed after
+ *     the include are silently ignored — that used to drop our hooks.
+ *   - postinst/prerm guard on IPKG_INSTROOT: skip only during offline image
+ *     assembly (where /tmp and uci have no live router), but DO run on real
+ *     `opkg install` and `apk add --allow-untrusted` (IPKG_INSTROOT empty).
+ *   - prerm restores mediaurlbase to bootstrap when uninstalling, so removing
+ *     the theme never leaves LuCI with a dangling media base (white screen). */
+const makefile = `include $(TOPDIR)/rules.mk
+
+PKG_NAME:=luci-theme-flux
+PKG_VERSION:=1.0.0
+PKG_RELEASE:=1
+LUCI_TITLE:=Modern geek telemetry dashboard theme
+LUCI_DEPENDS:=+luci-base
+LUCI_PKGARCH:=all
+
+# i18n: compile po/<lang>/flux.po -> flux.<lang>.lmo and install into
+# /usr/lib/lua/luci/i18n/ (handled by luci.mk's po2lmo rules when PO is set).
+# Catalogs shipped prebuilt in root/usr/lib/lua/luci/i18n/ are installed too.
+PO = flux
+
+define Package/luci-theme-flux/conffiles
+/etc/config/flux
+endef
+
+# After install, purge LuCI's compiled view/module caches.  Without this a
+# freshly installed .ipk/.apk can white-screen or fail to find the theme because
+# stale cached templates from the previous theme are still served.
+# IPKG_INSTROOT is non-empty only while assembling an offline image, where the
+# caches do not exist; on a live install it is empty and the cleanup runs.
+define Package/luci-theme-flux/postinst
+#!/bin/sh
+[ -n "\u0024\u0024{IPKG_INSTROOT}" ] && exit 0
+rm -f /tmp/luci-indexcache* 2>/dev/null
+rm -rf /tmp/luci-modulecache/ 2>/dev/null
+exit 0
+endef
+
+# Safe uninstall: if the active theme still points at flux, fall back to a
+# theme that will actually exist after removal (bootstrap) so LuCI keeps its
+# styling instead of white-screening.  Same IPKG_INSTROOT guard as postinst;
+# apk on 25.12 runs prerm with the same script contract as opkg.
+define Package/luci-theme-flux/prerm
+#!/bin/sh
+[ -n "\u0024\u0024{IPKG_INSTROOT}" ] && exit 0
+if [ "$$(uci -q get luci.main.mediaurlbase 2>/dev/null)" = "/luci-static/flux" ]; then
+	uci -q set luci.main.mediaurlbase=/luci-static/bootstrap
+	uci -q commit luci
+fi
+rm -f /tmp/luci-indexcache* 2>/dev/null
+rm -rf /tmp/luci-modulecache/ 2>/dev/null
+exit 0
+endef
+
+include $(TOPDIR)/feeds/luci/luci.mk
+
+# call BuildPackage - OpenWrt buildroot signature
+`;
+write(path.join(OUT, 'Makefile'), makefile);
+
+console.log(`\nDone. CSS ${css.length} bytes, JS ${js.length} bytes.`);
+console.log('Package tree:', path.relative(ROOT, OUT));
