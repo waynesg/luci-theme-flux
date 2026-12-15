@@ -183,6 +183,11 @@
   --pill-neutral-bg: rgba(15, 23, 42, 0.05);
   --pill-neutral-fg: #475569;
   --pill-neutral-line: rgba(15, 23, 42, 0.10);
+  /* Telemetry cyan — the precision link-state hue shared with the top
+     firmware/hardware capsule.  Fixed in both modes, never accent-tinted. */
+  --pill-cyan-bg: rgba(8, 145, 178, 0.10);
+  --pill-cyan-fg: #0e7490;
+  --pill-cyan-line: rgba(8, 145, 178, 0.25);
 
   /* Detail-card categorical badges inherit the neutral state palette, so they
      follow the same accent-independent rule as every other status capsule. */
@@ -299,6 +304,10 @@ html[data-mode="dark"] {
   --pill-neutral-bg: rgba(255, 255, 255, 0.05);
   --pill-neutral-fg: #94a3b8;
   --pill-neutral-line: rgba(255, 255, 255, 0.10);
+  /* Telemetry cyan — same fixed hue family as the night firmware capsule. */
+  --pill-cyan-bg: rgba(6, 182, 212, 0.12);
+  --pill-cyan-fg: #22d3ee;
+  --pill-cyan-line: rgba(6, 182, 212, 0.28);
   /* Detail-card badges follow the neutral state palette, not the accent. */
   --badge-bg: var(--pill-neutral-bg);
   --badge-fg: var(--pill-neutral-fg);
@@ -826,6 +835,11 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
 .fl-pill-primary { color: var(--badge-fg); background: var(--badge-bg); border: 1px solid var(--badge-line); }
 /* Emerald — connected / healthy. Matches the "在线 · 100% 健康" ink. */
 .fl-pill-ok { color: var(--pill-ok-fg); background: var(--pill-ok-bg); border: 1px solid var(--pill-ok-line); }
+/* Telemetry cyan — precision link state, matched to the top firmware/
+   hardware capsule.  Explicit class name kept as .flux-pill-cyan so it is
+   unambiguously a Flux-owned state skin, not a generic .fl-* utility. */
+.flux-pill-cyan,
+.fl-pill-cyan { color: var(--pill-cyan-fg); background: var(--pill-cyan-bg); border: 1px solid var(--pill-cyan-line); }
 /* Amber — degraded, still reachable (latency 50–150 ms). */
 .fl-pill-warn { color: var(--pill-warn-fg); background: var(--pill-warn-bg); border: 1px solid var(--pill-warn-line); }
 /* Red — genuine alert (latency >150 ms / timeout). */

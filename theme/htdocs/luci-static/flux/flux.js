@@ -2724,7 +2724,7 @@ window.Flux.fmt = function (tpl) {
       ]),
       /* v3.9.155 — protocol capsule is derived from the real WAN proto at
          every tick (PPPoE 拨号 / DHCP 客户端 / 静态 IP / raw fallback). */
-      (infoEls['_protoPill'] = F.el('span', 'fl-pill fl-pill-ok', '● —'))
+      (infoEls['_protoPill'] = F.el('span', 'fl-pill flux-pill-cyan', '● —'))
     ]);
     sec.appendChild(head);
 
@@ -2739,9 +2739,9 @@ window.Flux.fmt = function (tpl) {
     addRow('WAN IPv4', '', true);
     addRow(F._('公网 IPv4'), '', true);
     addRow(F._('默认网关'), '', true);
-    /* Latency is a live SEVERITY, not a selection: start emerald and let
-       updateInfo() re-tier it by real threshold on every tick. */
-    const lat = F.el('span', 'fl-pill fl-pill-ok mono', '');
+    /* Latency is a live SEVERITY, not a selection: start telemetry-cyan and
+       let updateInfo() re-tier it by the real threshold on every tick. */
+    const lat = F.el('span', 'fl-pill flux-pill-cyan mono', '');
     const latRow = F.el('div', 'fl-info-row');
     latRow.appendChild(F.el('span', 'fl-info-label', F._('网关延迟'))); latRow.appendChild(lat);
     infoEls[F._('网关延迟')] = lat; rows.appendChild(latRow);
@@ -2834,7 +2834,7 @@ window.Flux.fmt = function (tpl) {
     infoEls[F._('默认网关')].textContent = s.wan.gateway;
     /* Gateway latency is a genuine measurement, so its pill colour must track
        the real threshold — never the theme accent and never a blanket green:
-         < 50 ms        -> emerald (healthy)
+         < 50 ms        -> telemetry cyan (precision healthy link)
          50 – 150 ms    -> amber   (degraded but usable)
          > 150 ms / 0   -> red     (timeout = 0 from the native bridge)
        Only touch classList when the tier actually changes so the 1s tick
@@ -2842,10 +2842,11 @@ window.Flux.fmt = function (tpl) {
     const latEl = infoEls[F._('网关延迟')];
     const ms = Number(s.wan.latency);
     const latTier = (!isFinite(ms) || ms <= 0 || ms > 150) ? 'alert'
-                  : (ms >= 50) ? 'warn' : 'ok';
+                  : (ms >= 50) ? 'warn' : 'cyan';
     if (latEl.dataset.tier !== latTier) {
-      latEl.classList.remove('fl-pill-ok', 'fl-pill-warn', 'fl-pill-alert');
-      latEl.classList.add('fl-pill-' + latTier);
+      latEl.classList.remove('flux-pill-cyan', 'fl-pill-cyan',
+                             'fl-pill-ok', 'fl-pill-warn', 'fl-pill-alert');
+      latEl.classList.add(latTier === 'cyan' ? 'flux-pill-cyan' : 'fl-pill-' + latTier);
       latEl.dataset.tier = latTier;
     }
     latEl.textContent = (!isFinite(ms) || ms <= 0) ? F._('超时') : (s.wan.latency + ' ms');
@@ -2971,7 +2972,7 @@ window.Flux.fmt = function (tpl) {
 
     const left = F.add(F.el('div', 'fl-iface-left'), [title, sub]);
     row.appendChild(left);
-    row.appendChild(F.el('span', 'fl-pill ' + (up ? 'fl-pill-ok' : 'fl-pill-neutral'), up ? F._('运行中') : F._('已禁用')));
+    row.appendChild(F.el('span', 'fl-pill ' + (up ? 'flux-pill-cyan' : 'fl-pill-neutral'), up ? F._('运行中') : F._('已禁用')));
     return row;
   }
 
@@ -3032,7 +3033,7 @@ window.Flux.fmt = function (tpl) {
         sub
       ]);
       row.appendChild(left);
-      row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'fl-pill-ok' : 'fl-pill-neutral'), i.state === 'up' ? F._('已连接') : F._('待机')));
+      row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'flux-pill-cyan' : 'fl-pill-neutral'), i.state === 'up' ? F._('已连接') : F._('待机')));
       ifaceBody.appendChild(row);
     });
     /* Wireless rows follow the logical interfaces in the same list. */
