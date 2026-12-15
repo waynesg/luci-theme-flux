@@ -2403,8 +2403,10 @@ window.Flux.fmt = function (tpl) {
     const bot = F.el('div', 'kpi-d-bottom');
     /* badgeTone drives the top-right capsule skin. Healthy/online states use
        'live' (theme secondary, same capsule as PPPoE/已连接); degraded uses
-       'warn' (amber), timeout 'alert' (red). Static attribute badges (实时 /
-       PPPOE / 9.4%) leave it empty and keep the neutral matte capsule. */
+       'warn' (amber), timeout 'alert' (red). Live telemetry badges (实时 CPU
+       temp / memory usage %) also use 'live' so they match the online pills.
+       Only the static protocol badge (PPPOE) leaves it empty and keeps the
+       neutral matte capsule, aligned with the CGNAT tag below. */
     let cat = '', badge = null, badgeTone = '', main, extra = null, tail = null, detailBandBadges = null;
 
     switch (id) {
@@ -2458,7 +2460,8 @@ window.Flux.fmt = function (tpl) {
         /* v3.9.155 — no thermal sensor => promote CPU load to the hero metric. */
         const cpuText = hw.cpu != null ? hw.cpu + '%' : '—';
         if (hasTemp(s)) {
-          cat = F._('CPU 温度'); badge = F._('实时');
+          /* Live thermal reading -> secondary-tinted capsule, same as online. */
+          cat = F._('CPU 温度'); badge = F._('实时'); badgeTone = 'live';
           main = F.el('span', 'kpi-d-main mono', tempVal(s));
         } else {
           cat = F._('CPU 负载'); badge = F._('无传感器');
@@ -2469,7 +2472,8 @@ window.Flux.fmt = function (tpl) {
       }
       case 'mem': {
         const m = memParts(s);
-        cat = F._('内存占用'); badge = `${m.pct.toFixed(1)}%`;
+        /* Live memory usage -> secondary-tinted capsule, same as online. */
+        cat = F._('内存占用'); badge = `${m.pct.toFixed(1)}%`; badgeTone = 'live';
         main = F.el('span', 'kpi-d-main mono mem-value', `${m.used} / ${m.total}`);
         bot.textContent = F.fmt(F._('可用: %s'), m.free);
         tail = progress(m.pct);

@@ -1061,18 +1061,20 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 .fl-uptime .fl-up-unit { font-weight: 400; color: var(--faint); opacity: .72; }
 
 /* --- Status colours for the extended ten-card set --------------------- */
-/* Healthy/online metrics follow the theme SECONDARY accent (the same ink the
-   PPPoE / 已连接 / 节点正常 capsules use), not a standalone emerald. This
-   removes the last isolated green from the strip. Degraded/timeout proxy use
-   the amber warn / red alert tokens. */
+/* The FIRST card is the core health signal: its "100% 健康" keyword and live
+   dot stay a fixed emerald (--ok: #059669 day / #34d399 dark) so "fully
+   healthy" reads instantly on both white and dark surfaces. The proxy hero
+   value shares that emerald in the healthy tier, giving a two-layer contrast
+   against the secondary-tinted "节点正常" capsule beside it. Degraded/timeout
+   proxy use the amber warn / red alert tokens. */
 /* The first card's headline stays cold white; only the live dot and the
-   "100% 健康" keyword carry the healthy secondary ink. */
+   "100% 健康" keyword carry the emerald healthy ink. */
 .kpi-d-main.ok, .kpi-c-primary.is-ok .kpi-c-strong { color: var(--ink); }
 .kpi-d-main.ok .kpi-ok-word,
-.kpi-c-primary.is-ok .kpi-ok-word { color: var(--pill-cyan-fg); }
-/* Healthy live dot (both densities) matches the secondary status ink. */
+.kpi-c-primary.is-ok .kpi-ok-word { color: var(--ok); }
+/* Healthy live dot (both densities) matches the emerald health ink. */
 .kpi-d-main.ok > .fl-dot,
-.kpi-c-primary.is-ok > .fl-dot { color: var(--pill-cyan-fg); }
+.kpi-c-primary.is-ok > .fl-dot { color: var(--ok); }
 
 /* --- Reconnecting state (v3.9.167) -------------------------------------
    A dropped upstream turns the first card's live dot amber with a soft
@@ -1100,9 +1102,10 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 .kpi-c-primary.nat-sym  .kpi-c-strong, .kpi-d-main.nat-sym  { color: #EF4444; }
 .kpi-c-primary.nat-plain .kpi-c-strong, .kpi-d-main.nat-plain { color: var(--text-primary); }
 .kpi-d-main.nat-full, .kpi-d-main.nat-plain, .kpi-d-main.nat-sym { font-size: 15px; font-weight: 700; }
-/* Proxy hero value follows the same tier palette as its capsule: healthy =
-   theme secondary, degraded = amber, timeout = red, disabled = faint. */
-.proxy-good  { color: var(--pill-cyan-fg) !important; }
+/* Proxy hero value: healthy (<50 ms) returns to the core emerald signal,
+   contrasting the secondary-tinted "节点正常" capsule beside it; degraded =
+   amber, timeout = red, disabled = faint. */
+.proxy-good  { color: var(--ok) !important; }
 .proxy-warn  { color: var(--pill-warn-fg) !important; }
 .proxy-alert { color: var(--pill-alert-fg) !important; }
 .proxy-off   { color: var(--faint) !important; }
