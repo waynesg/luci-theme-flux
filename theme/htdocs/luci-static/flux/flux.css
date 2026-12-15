@@ -1109,6 +1109,9 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 .proxy-warn  { color: var(--pill-warn-fg) !important; }
 .proxy-alert { color: var(--pill-alert-fg) !important; }
 .proxy-off   { color: var(--faint) !important; }
+/* Compact proxy caption: "延迟:" is a neutral label (core white in dark mode),
+   only the numeric latency inherits the tier colour above. */
+.kpi-c-primary .kpi-proxy-label { color: var(--ink) !important; }
 /* Long hero values (memory pair, NAT cone) must clip rather than wrap when
    five or six cards share one row. */
 .mem-value, .conns-value, .nat-full, .nat-plain, .nat-sym { letter-spacing: -.02em; }

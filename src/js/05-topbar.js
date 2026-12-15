@@ -447,7 +447,19 @@
       }
       case 'proxy': {
         const g = proxyGrade(s);
-        first = mk(g.cls === 'off' ? F._('代理未启用') : F.fmt(F._('延迟: %s ms'), g.ms), 'mono proxy-' + g.cls);
+        first = mk('', 'mono proxy-' + g.cls);
+        if (g.cls === 'off') {
+          first.lastChild.appendChild(document.createTextNode(F._('代理未启用')));
+        } else {
+          /* Keep the translated "延迟: %s ms" template intact, but split at the
+             colon so only the caption is neutral ink — the numeric latency
+             keeps its severity-tier colour (emerald / amber / red). */
+          const full = F.fmt(F._('延迟: %s ms'), g.ms);
+          const ci = full.search(/[:：]/);
+          const label = ci > 0 ? full.slice(0, ci + 1) : full;
+          first.lastChild.appendChild(F.el('span', 'kpi-proxy-label', label));
+          first.lastChild.appendChild(document.createTextNode(full.slice(label.length)));
+        }
         second = foot(proxyStateLabel(s));
         break;
       }
