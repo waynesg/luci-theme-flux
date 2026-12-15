@@ -1100,13 +1100,16 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 /* CGNAT egress badge — compact NEUTRAL micro-tag flush left of the IP.
    CGNAT is an informational topology note, not a fault: amber/red would
    wrongly read as an alarm. Shares the matte capsule palette with 待机. */
+/* CGNAT egress badge — compact amber micro-tag flush left of the IP.
+   Kept amber (not a semantic status pill): it flags a carrier-grade NAT
+   condition, distinct from the emerald/neutral status capsule system. */
 .fl-cgnat-badge {
   flex: none; display: inline-flex; align-items: center;
   font-family: var(--font-sans); font-size: 9px; font-weight: 750;
   line-height: 1; letter-spacing: .04em; text-transform: uppercase;
   padding: 3px 5px; border-radius: 4px; white-space: nowrap;
-  color: var(--pill-neutral-fg); background: var(--pill-neutral-bg);
-  border: 1px solid var(--pill-neutral-line);
+  color: #FBBF24; background: rgba(245, 158, 11, .14);
+  border: 1px solid rgba(245, 158, 11, .28);
 }
 /* No-egress state pill — neutral matte, aligned to row height. */
 .fl-public-none {
