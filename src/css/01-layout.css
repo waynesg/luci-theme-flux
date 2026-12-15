@@ -120,7 +120,7 @@
 .fl-mode-btn.is-active { background: var(--theme-primary); color: var(--on-primary); }
 .fl-mode-btn:hover:not(.is-active) { background: var(--hover); color: var(--ink); }
 
-/* LuCI/Carbon's global button padding would collapse these icon-only buttons
+/* LuCI's global button padding would collapse these icon-only buttons
    to a zero-width content box; reset it so inline SVGs actually render. */
 .fl-icon-btn {
   width: 34px; height: 34px; min-width: 34px !important; min-height: 34px !important;

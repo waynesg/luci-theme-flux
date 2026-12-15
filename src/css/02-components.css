@@ -17,7 +17,7 @@
 .fl-btn-add { background: transparent; color: var(--theme-primary); border: 1px dashed color-mix(in srgb, var(--theme-primary) 45%, transparent); width: 100%; margin-top: 10px; }
 
 /* Restrained hairline controls — day/night dual-mode, one line only.
-   LuCI/Carbon's global `button` rule injects `box-shadow: inset 0 0 0 1px`
+   LuCI's global `button` rule injects `box-shadow: inset 0 0 0 1px`
    PLUS a min-height:34px; both are reset here so a single explicit 1px
    border is the only edge (no "frame inside a frame"). */
 .fl-chip {
@@ -973,7 +973,7 @@ html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); co
 }
 
 /* Quick actions — single-hairline compact pills (icon-left, label-right).
-   4-up on desktop, 2×2 below 768px.  LuCI/Carbon's global `button` rule
+   4-up on desktop, 2×2 below 768px.  LuCI's global `button` rule
    injects `box-shadow: inset 0 0 0 1px` plus min-height:34px; both are
    neutralised here so the explicit 1px border is the ONLY edge — no
    frame-inside-a-frame, no soft glow, no heavy lift. */

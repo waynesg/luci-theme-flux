@@ -1,9 +1,9 @@
 /* ============================================================
    luci-theme-flux — LuCI bridge (v2)
-   The flux UI (flux.css) owns the shell; luci-base.css supplies LuCI's
-   widget rules.  This file maps every --cb-* design token onto the live
-   flux tokens, so tables, forms, CBI widgets, tabs and modals all follow
-   the flux theme engine (mode + 6 palettes) automatically.
+   flux.css owns the shell; flux-widgets.css supplies the stock LuCI
+   widget rules.  This file overrides both with the flux layout language
+   so tables, forms, CBI widgets, tabs and modals follow the same theme
+   engine (mode + 6 palettes) automatically.
    ============================================================ */
 
 /* v3.9.158 — 阻止移动端浏览器原生「下拉刷新」导致的整页重载。
@@ -20,66 +20,6 @@
 }
 
 body.flux-luci {
-  /* status colours */
-  --cb-blue: var(--theme-primary);
-  --cb-green: var(--ok);
-  --cb-orange: var(--warn);
-  --cb-red: var(--danger);
-  --cb-purple: var(--theme-secondary);
-  --cb-teal: var(--theme-primary);
-  --cb-indigo: var(--theme-secondary);
-  --cb-pink: var(--theme-secondary);
-  --cb-yellow: var(--warn);
-  --cb-gray: var(--muted);
-
-  /* accent */
-  --cb-accent: var(--theme-primary);
-  --cb-accent-strong: var(--theme-secondary);
-  --cb-accent-t: var(--primary-soft);
-  --cb-focus: var(--primary-soft-2);
-  --cb-on-accent: var(--on-primary);
-
-  /* surfaces / ink */
-  --cb-bg: var(--canvas);
-  --cb-card: var(--surface);
-  --cb-card-solid: var(--surface);
-  --cb-card-2: var(--surface-2);
-  --cb-card-edge: var(--grid-line);
-  --cb-field: var(--surface-2);
-  --cb-fill: var(--hover);
-  --cb-fill-2: var(--hover);
-  --cb-hover: var(--hover);
-  --cb-text: var(--ink);
-  --cb-text-2: var(--muted);
-  --cb-text-3: var(--faint);
-  --cb-sep: var(--grid-line);
-  --cb-border: var(--grid-line);
-  --cb-border-strong: var(--grid-line-strong);
-  --cb-toolbar: var(--surface);
-  --cb-popover: var(--surface-2);
-  --cb-shadow: 0 0 0 1px var(--grid-line), 0 2px 10px rgba(0, 0, 0, .18);
-  --cb-shadow-pop: var(--shadow-pop);
-
-  /* glass / nav */
-  --cb-glass: var(--surface);
-  --cb-glass-solid: var(--surface);
-  --cb-glass-edge: var(--grid-line);
-  --cb-glass-line: var(--grid-line);
-  --cb-glass-shadow: var(--shadow-pop);
-  --cb-chip: var(--surface-2);
-  --cb-chip-edge: var(--grid-line);
-  --cb-nav-fg: var(--ink);
-  --cb-nav-fg-2: var(--muted);
-  --cb-nav-hover: var(--hover);
-  --cb-nav-active-fg: var(--on-primary);
-
-  /* geometry / type */
-  --cb-radius: var(--radius);
-  --cb-radius-md: var(--radius);
-  --cb-radius-sm: var(--radius-sm);
-  --cb-font: var(--font-sans);
-  --cb-mono: var(--font-mono);
-
   font-family: var(--font-sans);
   background: var(--canvas);
   color: var(--ink);
@@ -408,10 +348,10 @@ body.flux-luci .fl-crumbs {
 
 /* ============================================================
    v3.2 — unify every native LuCI page with the Flux dashboard.
-   Native cbi pages ship with Carbon-style rounded cards, 16px text,
-   glossy buttons and 42px rows. Re-map every cbi widget onto the
-   same flat / hairline / 13px language the dashboard already uses.
-   Loaded after luci-base.css; body.flux-luci prefix raises specificity.
+   Native CBI pages ship with oversized cards, text and rows.  Re-map
+   every CBI widget onto the same flat / hairline / 13px language the
+   dashboard already uses.  Loaded after flux-widgets.css; the
+   body.flux-luci prefix raises specificity.
    ============================================================ */
 
 /* ---- containers: one continuous flat surface, no cards ----------- */
@@ -571,8 +511,8 @@ body.flux-luci .alert-message {
 }
 
 /* ---- v3.2.1 specificity patches ---------------------------------- */
-/* The overview table sits at .cbi-section>table, matching Carbon's
-   .cbi-section>.table card rule (specificity beats a bare table selector). */
+/* The overview table sits at .cbi-section>table; match the widget rule's
+   specificity so the flat override below wins. */
 body.flux-luci .cbi-section > table.table,
 body.flux-luci #view > .cbi-section > table.table,
 body.flux-luci .cbi-section > .table,
@@ -613,7 +553,7 @@ body.flux-luci .fl-body {
   column-gap: 0 !important;
 }
 /* v3.9.120 — layout contract: .fl-body is a two-column row containing
-   ONLY aside.fl-sidebar and div.fl-main.  If a legacy LuCI/Carbon sidebar
+   ONLY aside.fl-sidebar and div.fl-main.  If a legacy LuCI sidebar
    collapse handle / resizer is ever injected into this row, pin it out of
    document flow so it can never occupy a fixed-width rail again.  The
    real mobile hamburger lives inside .fl-header and is unaffected. */

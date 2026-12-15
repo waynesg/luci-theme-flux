@@ -1,0 +1,487 @@
+/* ============================================================
+   luci-theme-flux — LuCI widget foundation
+   ------------------------------------------------------------
+   Original stylesheet written for this theme.  It styles the
+   stock LuCI CBI/CBI2 widget markup (a public OpenWrt LuCI API)
+   using flux's own design tokens, so every native configuration
+   page renders in the same language as the telemetry dashboard.
+
+   All colours, spacing, radii and typography resolve through
+   flux tokens (--canvas, --surface, --ink, --theme-primary, ...)
+   defined in flux.css.  There are no third-party design tokens
+   and no theme-specific global classes here.
+   ============================================================ */
+
+/* ---- document / headings ------------------------------------------------ */
+body.flux-luci #view > h2,
+body.flux-luci #maincontent > h2,
+body.flux-luci .cbi-map > h2,
+body.flux-luci h2[name="content"] {
+  margin: 10px 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+body.flux-luci h3,
+body.flux-luci h4 {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+/* ---- maps / sections ---------------------------------------------------- */
+body.flux-luci .cbi-map { margin-bottom: 20px; }
+
+body.flux-luci .cbi-map-descr,
+body.flux-luci .cbi-section-descr,
+body.flux-luci .cbi-tab-descr {
+  margin: 0 0 16px;
+  max-width: 760px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+body.flux-luci .cbi-map-descr:empty,
+body.flux-luci .cbi-section-descr:empty,
+body.flux-luci .cbi-tab-descr:empty { display: none; }
+
+body.flux-luci .cbi-section,
+body.flux-luci .cbi-tblsection {
+  margin: 0 0 20px;
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+body.flux-luci .cbi-section > h3,
+body.flux-luci .cbi-section > legend,
+body.flux-luci .cbi-tblsection > h3 {
+  margin: 0;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--grid-line);
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+body.flux-luci .cbi-section > h3:empty,
+body.flux-luci .cbi-section > legend:empty { display: none; }
+
+body.flux-luci .cbi-section-node,
+body.flux-luci .cbi-section-node-tabbed,
+body.flux-luci .cbi-section > .table,
+body.flux-luci .cbi-section > .cbi-section-table {
+  padding: 4px 16px;
+  background: var(--surface);
+}
+body.flux-luci .cbi-section-node:empty { display: none; }
+
+/* ---- values / form rows ------------------------------------------------- */
+body.flux-luci .cbi-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--grid-line);
+}
+body.flux-luci .cbi-section-node > .cbi-value:first-child,
+body.flux-luci .cbi-section-node > div > .cbi-value:first-child,
+body.flux-luci [data-tab] > .cbi-value:first-child,
+body.flux-luci [data-tab-title] > .cbi-value:first-of-type { border-top: 0; }
+
+body.flux-luci .cbi-value-title,
+body.flux-luci label.cbi-value-title {
+  flex: 0 0 210px;
+  padding: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+body.flux-luci .cbi-value-field {
+  flex: 1 1 280px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+body.flux-luci .cbi-value[data-widget="CBI.TextValue"],
+body.flux-luci .cbi-value:has(> .cbi-value-field textarea) { align-items: flex-start; }
+body.flux-luci .cbi-value[data-widget="CBI.TextValue"] > .cbi-value-title,
+body.flux-luci .cbi-value:has(> .cbi-value-field textarea) > .cbi-value-title { padding-top: 7px; }
+
+body.flux-luci .cbi-value-description {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+body.flux-luci .cbi-value-description:empty { display: none; }
+body.flux-luci .cbi-value-helpicon img { display: none; }
+body.flux-luci .cbi-value > .cbi-section,
+body.flux-luci .cbi-value > .cbi-tblsection { width: 100%; }
+
+/* ---- native form controls ----------------------------------------------- */
+body.flux-luci input,
+body.flux-luci textarea,
+body.flux-luci select,
+body.flux-luci button {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+body.flux-luci input:where(:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]) ,
+body.flux-luci textarea,
+body.flux-luci select,
+body.flux-luci .cbi-select,
+body.flux-luci .cbi-dropdown:not(.btn):not(.cbi-button) {
+  display: inline-block;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+body.flux-luci input:focus,
+body.flux-luci textarea:focus,
+body.flux-luci select:focus,
+body.flux-luci .cbi-select.focus,
+body.flux-luci .cbi-dropdown:not(.btn):not(.cbi-button):focus,
+body.flux-luci .cbi-dropdown:not(.btn):not(.cbi-button)[open] {
+  outline: 0;
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+body.flux-luci input[readonly],
+body.flux-luci textarea[readonly] {
+  background: var(--surface-3);
+  color: var(--muted);
+}
+body.flux-luci input[disabled],
+body.flux-luci button[disabled],
+body.flux-luci select[disabled],
+body.flux-luci textarea[disabled],
+body.flux-luci .cbi-dropdown[disabled] {
+  opacity: .5;
+  pointer-events: none;
+  cursor: default;
+}
+
+body.flux-luci input[type="checkbox"],
+body.flux-luci input[type="radio"] {
+  width: 15px;
+  height: 15px;
+  margin: 0 5px 0 0;
+  vertical-align: middle;
+  accent-color: var(--theme-primary);
+}
+
+body.flux-luci textarea {
+  width: 100%;
+  min-height: 110px;
+  font-family: var(--font-mono);
+  resize: vertical;
+}
+
+body.flux-luci select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2394a3b8' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+body.flux-luci select[multiple] { height: auto; padding-right: 9px; background-image: none; }
+body.flux-luci select option { background: var(--surface); color: var(--ink); }
+
+body.flux-luci .cbi-select { position: relative; padding: 0; }
+body.flux-luci .cbi-select select { width: 100%; height: 100%; border: 0; box-shadow: none; background: transparent; }
+
+body.flux-luci .cbi-value-field > .cbi-checkbox,
+body.flux-luci .cbi-value-field > div > .cbi-radio {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+/* ---- control groups ----------------------------------------------------- */
+body.flux-luci .control-group:not(.cbi-page-actions) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+body.flux-luci .control-group:not(.cbi-page-actions) > * { margin: 0 !important; }
+body.flux-luci .cbi-value-field .control-group:not(:first-child) { margin-top: 8px; }
+body.flux-luci .controls .control-group { display: flex; gap: 8px; }
+body.flux-luci .controls .control-group > input:not([type=checkbox]):not([type=radio]):not([type=file]) {
+  flex: 1 1 10em;
+  width: auto;
+  min-width: 0;
+  max-width: 260px;
+}
+
+/* ---- buttons ------------------------------------------------------------ */
+body.flux-luci .btn,
+body.flux-luci .cbi-button,
+body.flux-luci button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 600 12px/1.2 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+body.flux-luci .btn:hover,
+body.flux-luci .cbi-button:hover,
+body.flux-luci button:hover { background: var(--hover); border-color: var(--theme-primary); }
+body.flux-luci .cbi-button[disabled] { opacity: .5; pointer-events: none; }
+
+body.flux-luci .cbi-button-apply,
+body.flux-luci .cbi-button-save,
+body.flux-luci .cbi-button-add,
+body.flux-luci .cbi-button-positive,
+body.flux-luci .btn.primary {
+  border-color: var(--theme-primary);
+  background: var(--theme-primary);
+  color: var(--on-primary);
+}
+body.flux-luci .cbi-button-apply:hover,
+body.flux-luci .cbi-button-save:hover,
+body.flux-luci .cbi-button-add:hover,
+body.flux-luci .cbi-button-positive:hover { filter: brightness(1.1); }
+
+body.flux-luci .cbi-button-remove,
+body.flux-luci .cbi-button-negative,
+body.flux-luci .btn.danger { border-color: var(--danger); color: var(--danger); }
+body.flux-luci .cbi-button-reset,
+body.flux-luci .cbi-button-neutral { color: var(--muted); }
+
+body.flux-luci .cbi-page-actions {
+  position: sticky;
+  z-index: 100;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+body.flux-luci .cbi-page-actions:empty { display: none; }
+body.flux-luci .cbi-page-actions > * { margin: 0 !important; }
+
+/* ---- dropdown / dynlist ------------------------------------------------- */
+body.flux-luci .cbi-dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+body.flux-luci .cbi-dropdown .open { display: none; }
+body.flux-luci .cbi-dropdown[open] .open { display: block; }
+
+body.flux-luci .cbi-dropdown ul,
+body.flux-luci .cbi-dropdown > ul {
+  position: absolute;
+  z-index: 1000;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  list-style: none;
+}
+body.flux-luci .cbi-dropdown ul:not([open]),
+body.flux-luci .cbi-dropdown > ul[style*="display: none"] { display: none; }
+body.flux-luci .cbi-dropdown li {
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+body.flux-luci .cbi-dropdown li:hover,
+body.flux-luci .cbi-dropdown li.selected { background: var(--hover); color: var(--theme-primary); }
+body.flux-luci .cbi-dropdown li span.label { flex: 1; }
+
+body.flux-luci .cbi-dynlist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+body.flux-luci .cbi-dynlist > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--grid-line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11px;
+}
+body.flux-luci .cbi-dynlist input { flex: 1 1 80px; min-width: 60px; border: 0 !important; background: transparent !important; }
+
+/* ---- tabs --------------------------------------------------------------- */
+body.flux-luci .cbi-tabmenu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--grid-line);
+  list-style: none;
+}
+body.flux-luci .cbi-tabmenu > li { margin: 0; padding: 0; }
+body.flux-luci .cbi-tabmenu > li > a {
+  display: inline-block;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font: 600 12px/1.2 var(--font-mono);
+  text-decoration: none;
+}
+body.flux-luci .cbi-tabmenu > li > a:hover { background: var(--hover); color: var(--ink); }
+body.flux-luci .cbi-tabmenu > li.tactive > a,
+body.flux-luci .cbi-tabmenu > li.active > a { background: var(--theme-primary); color: var(--on-primary); }
+body.flux-luci .cbi-tabcontainer > li { list-style: none; }
+body.flux-luci .cbi-tabcontainer > li[style*="display: none"] { display: none; }
+
+/* ---- tables ------------------------------------------------------------- */
+body.flux-luci table.table,
+body.flux-luci #view > .table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ink);
+  font-size: 12px;
+}
+body.flux-luci table.table th,
+body.flux-luci table.table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--grid-line);
+  text-align: left;
+  vertical-align: middle;
+}
+body.flux-luci table.table th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+body.flux-luci table.table tr:hover td { background: var(--hover); }
+body.flux-luci table.table td [class*="cbi-button"] { min-height: 26px; padding: 3px 8px; }
+
+/* ---- alerts / errors / modal -------------------------------------------- */
+body.flux-luci .alert-message {
+  margin: 12px 0;
+  padding: 11px 14px;
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+body.flux-luci .alert-message h4 { margin: 0 0 5px; font-size: 13px; font-weight: 700; }
+body.flux-luci .alert-message p { margin: 0 0 6px; }
+body.flux-luci .alert-message.warning { border-color: var(--warn); color: var(--warn); }
+body.flux-luci .alert-message.error,
+body.flux-luci .cbi-section-error {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--danger);
+}
+body.flux-luci .cbi-section-error ul { margin: 0; padding-left: 1.2em; }
+body.flux-luci .alert-message .right { text-align: right; }
+
+body.flux-luci .cbi-modal {
+  z-index: 2000;
+  padding: 18px;
+  border: 1px solid var(--grid-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+}
+
+/* ---- section helpers ---------------------------------------------------- */
+body.flux-luci .cbi-section-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+body.flux-luci .cbi-section-create > * { margin: 0 !important; }
+body.flux-luci .cbi-section-remove { padding: 10px 0 4px; text-align: right; }
+body.flux-luci .cbi-section-remove:empty { display: none; }
+body.flux-luci .cbi-optionals { padding: 10px 0; }
+body.flux-luci .cbi-title-ref { color: var(--theme-primary); }
+body.flux-luci .cbi-title-ref::after { content: " →"; }
+body.flux-luci .cbi-map > h2:empty { display: none; }
+
+/* ---- narrower viewports ------------------------------------------------- */
+@media (max-width: 767px) {
+  body.flux-luci .cbi-value-title,
+  body.flux-luci label.cbi-value-title { flex: 1 1 100%; }
+  body.flux-luci .cbi-value-field { flex: 1 1 100%; }
+  body.flux-luci .cbi-page-actions { justify-content: stretch; }
+  body.flux-luci .cbi-page-actions > * { flex: 1 1 auto; }
+}

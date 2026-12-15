@@ -33,6 +33,11 @@ function concat(dir, filter) {
 
 console.log('Building luci-theme-flux ...');
 
+/* Start from a clean package tree.  Without this, assets deleted from the
+ * source tree survive in dist/ from earlier builds and get shipped inside
+ * the .ipk/.apk — a stale-file leak that is invisible on a fresh clone. */
+if (fs.existsSync(OUT)) fs.rmSync(OUT, { recursive: true, force: true });
+
 const css = concat(path.join(SRC, 'css'), f => f.endsWith('.css'));
 const js = concat(path.join(SRC, 'js'), f => f.endsWith('.js'));
 
@@ -55,9 +60,9 @@ write(path.join(flatBase, 'flux.js'), js);
 
 /* Copy EVERY remaining live static asset into the dist package, byte-for-
    byte (binary-safe).  These are referenced by the full ucode/Lua templates:
-   flux-luci.css (LuCI override layer), flux-menu.js (sidebar chrome), the
-   brand SVGs/favicon, the login CSS/JS, the optional skin and Luci base
-   bridge.  Omitting any of them used to leave the shipped theme broken. */
+   flux-widgets.css (stock LuCI widget rules), flux-luci.css (override layer),
+   flux-menu.js (sidebar chrome), the brand SVGs/favicon and the login CSS/JS.
+   Omitting any of them used to leave the shipped theme broken. */
 const binaryExt = /\.(ico|png|jpg|jpeg|webp|gif|woff2?|svg)$/i;
 for (const f of fs.readdirSync(flatBase)) {
   const src = path.join(flatBase, f);
@@ -74,10 +79,9 @@ write(path.join(staticBase, 'preview.html'),
 <script src="flux.js?v=${ASSET_VER}"></script></body></html>`);
 
 /* Flux login page assets — deployed into the active theme's static dir
- * (login.css, login.js, cat-logo.svg) and ucode template (sysauth.ut).
- * The LIVE sources are the theme/ tree (the login/ folder is a legacy
- * MaoFan archive), so those win; login/ stays as a fallback for the two
- * small helper snippets. */
+ * (login.css, login.js) and ucode template (sysauth.ut).  LIVE sources are
+ * the theme/ tree; the legacy login/ folder remains only as a fallback
+ * for the two small helper snippets. */
 const loginThemeStatic = path.join(ROOT, 'theme', 'htdocs', 'luci-static', 'flux');
 const loginThemeTpl = path.join(ROOT, 'theme', 'template', 'themes', 'flux');
 const loginLegacy = path.join(ROOT, 'login');
@@ -95,7 +99,7 @@ function loginAsset(f) {
   }
   return null;
 }
-for (const f of ['login.css', 'login.js', 'cat-logo.svg', 'flux-logo.svg',
+for (const f of ['login.css', 'login.js', 'flux-logo.svg',
                  'favicon.ico', 'sysauth.ut',
                  'auth-gate.snippet', 'cookie-migrate.snippet.ucode']) {
   const content = loginAsset(f);
@@ -125,13 +129,6 @@ for (const f of ['flux-api', 'flux-wireless', 'flux-settings', 'flux-client', 'f
 const patchedDispatcher = path.join(ROOT, 'scripts', 'dispatcher.uc.patched');
 if (fs.existsSync(patchedDispatcher)) {
   write(path.join(OUT, 'root', 'usr', 'share', 'flux', 'dispatcher.uc.patched'), read(patchedDispatcher));
-}
-
-/* Carbon menu integration — mounts the full-screen flux dashboard on the
- * "仪表盘" (admin/dashboard) entry and on the legacy status/overview path. */
-const integrationSrc = path.join(ROOT, 'integration', 'menu-carbon-maofan2.js');
-if (fs.existsSync(integrationSrc)) {
-  write(path.join(OUT, 'root', 'usr', 'share', 'flux', 'menu-carbon-maofan2.js'), read(integrationSrc));
 }
 
 /* ---- LuCI view templates: dual-directory mapping -------------------------
@@ -180,7 +177,7 @@ http:prepare_content("text/html; charset=UTF-8")
 <meta name="darkreader-lock">
 <meta name="theme-color" content="#090a0f">
 <title><%=hostname%> · Flux</title>
-<link rel="stylesheet" href="<%=media%>/luci-base.css?v=<%=ver%>">
+<link rel="stylesheet" href="<%=media%>/flux-widgets.css?v=<%=ver%>">
 <link rel="stylesheet" href="<%=media%>/flux.css?v=<%=ver%>">
 <link rel="stylesheet" href="<%=media%>/flux-luci.css?v=<%=ver%>">
 <link rel="icon" href="<%=media%>/favicon.ico" sizes="any">

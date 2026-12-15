@@ -404,7 +404,7 @@ html[data-mode="dark"] .fl-profile-subtitle { color: #94A3B8; }
 
 /* Layer 1 — minimal underline tabs.  Per the design spec: flex + a single
    1px rule beneath, no button chrome, and a 2px active indicator.
-   !important resets neutralise LuCI/Carbon's global button padding/shadow.
+   !important resets neutralise LuCI's global button padding/shadow.
    v3.9.178 — English category labels are ~1.6× wider than Chinese; with a
    20px gap the 5th tab ("Brands") was pushed past the 480px client drawer.
    Tighten the rhythm and make the strip scroll inside the editor on genuinely

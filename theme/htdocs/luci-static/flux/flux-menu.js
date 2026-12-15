@@ -2,8 +2,7 @@
    luci-theme-flux — LuCI shell driver (v2)
    Plain script (loaded with defer).  Fills the flux .fl-* shell from the
    real LuCI menu tree and mounts the flux telemetry cards on 仪表盘.
-   No Carbon runtime, no iframe, no "FLUX 大屏" shortcut: the whole
-   backend IS Flux.
+   No external theme runtime and no iframe: the whole backend IS Flux.
    ============================================================ */
 (function () {
   'use strict';
@@ -31,11 +30,11 @@
     system: 'sliders', admin: 'key-round', 'package-manager': 'package',
     startup: 'play-circle', crontab: 'clock', mounts: 'hard-drive',
     diskman: 'server', flash: 'refresh', reboot: 'power',
-    'quickfile-go': 'folder', 'carbon-update': 'palette',
+    'quickfile-go': 'folder',
     autoupdate: 'cloud-upload', ttyd: 'terminal',
     /* 服务 */
     openclash: 'waypoints', passwall2: 'shield', homeproxy: 'home',
-    oaf: 'eye', mosdns: 'filter', subconverter: 'list',
+    mosdns: 'filter', subconverter: 'list',
     wechatpush: 'message', unblockneteasemusic: 'music', ddns: 'globe',
     boxadb: 'box', airconnect: 'cast',
     /* 存储 */
@@ -205,7 +204,7 @@
        menu tree does not include the admin/dashboard node (e.g. a tab that
        was opened before menu.d was installed, or a stale session). The route
        is registered server-side; this only guarantees the sidebar shortcut
-       is always present, matching the company router's MaoFan-provided one. */
+       is always present even on routers with a stale cached menu tree. */
     if (!cats.some(function (c) { return c.name === 'dashboard'; })) {
       cats.unshift({
         name: 'dashboard',
@@ -462,7 +461,7 @@
        registered via /usr/share/luci/menu.d/luci-theme-flux.json).  The
        native LuCI overview (admin/status/overview) is left untouched so
        Status › Overview keeps showing its real content on every router,
-       including those without MaoFan. */
+       on every router. */
     var isDash = (dp === 'admin/dashboard' || dp === rootName + '/dashboard');
 
     if (!isDash) {

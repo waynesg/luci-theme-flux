@@ -1,9 +1,8 @@
 #!/bin/sh
 # luci-theme-flux — native telemetry snapshot generator.
-# Fallback for routers WITHOUT luci-app-maofan installed.  Emits a JSON object
-# in the exact shape that flux-api's jq adapter expects (the subset it reads),
-# so the main CGI needs no changes to its transform.  All values come from
-# standard OpenWrt ubus / procfs / sysfs — no extra packages beyond jq.
+# Emits the JSON object that flux-api's jq adapter consumes.  Every value is
+# collected directly from standard OpenWrt ubus / procfs / sysfs — no extra
+# packages beyond jq, and no dependency on any third-party theme or app.
 
 now=$(date +%s)
 
@@ -184,10 +183,11 @@ CONN_CNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null); [ -z "$C
 CONN_MAX=$(cat /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null); [ -z "$CONN_MAX" ] && CONN_MAX=65536
 
 # ---- clients: online devices from neighbor table, names from dhcp leases ---
-# maofan-style reachability: a client is ONLINE only if it has a live neighbor
-# entry on the LAN interface.  Reading /tmp/dhcp.leases alone is wrong because
-# expired leases linger for hours (a powered-off phone keeps its row) and IPv6
-# leases are DUID/"0" rows that are really the same device's secondary address.
+# Reachability is derived from the live neighbor table: a client is ONLINE
+# only if it has a live neighbor entry on the LAN interface.  Reading
+# /tmp/dhcp.leases alone is wrong because expired leases linger for hours
+# (a powered-off phone keeps its row) and IPv6 leases are DUID/"0" rows that
+# are really the same device's secondary address.
 #   * IPv4 neighbor: any valid lladdr state (REACHABLE/STALE/DELAY/PROBE) counts
 #     — wired/idle devices sit in STALE but are still on the network.
 #   * IPv6 neighbor: only ACTIVE states (REACHABLE/DELAY/PROBE/PERMANENT) count;
@@ -714,9 +714,9 @@ ACCT_RATES=$(awk -F '\t' -v ipmap="$IPMAP" -v dt="$CT_DT" '
 # ---- persistent per-MAC daily ledger -------------------------------------
 # Real "today" and "7-day" numbers need history: conntrack only sees live
 # flows, so an offline client would otherwise always read 0.  The ledger is
-# shaped like MaoFan's daily-stats.json (days[YYYY-MM-DD][mac]=[rx,tx]) so a
-# pre-existing history file can be adopted verbatim and accounting continues
-# seamlessly across a reboot.  Prune to the last 7 days on every write.
+# Stores per-day, per-MAC byte counters as days[YYYY-MM-DD][mac]=[rx,tx].
+# The ledger lives under /etc/flux so sysupgrade keeps it with the theme's
+# own config.  Prune to the last 7 days on every write.
 LEDGER=/etc/flux/daily-stats.json
 CT_DAY_ISO=$(date +%Y-%m-%d)
 mkdir -p /etc/flux 2>/dev/null
@@ -878,7 +878,7 @@ IFACES_JSON=$(ubus call network.interface dump 2>/dev/null | jq -c '[.interface[
 
 BRAND="$HOSTNAME"
 
-# ---- emit the maofan-shaped snapshot --------------------------------------
+# ---- emit the flux telemetry snapshot ------------------------------------
 jq -n -c \
 	--argjson now "$now" \
 	--argjson uptime "${UPTIME:-0}" \

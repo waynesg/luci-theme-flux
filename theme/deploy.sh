@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the Flux LuCI theme.  Run on the router from the staging dir.
-# Registers the theme in the dropdown but does NOT activate it (keeps the
-# current Carbon choice) so the switch can be validated first.
+# Registers the theme in the dropdown but does NOT activate it, so the
+# switch can be validated first.
 set -e
 STAGE="${1:-/tmp/flux-theme-stage}"
 THEME_DIR=/usr/share/ucode/luci/template/themes/flux
@@ -20,10 +20,10 @@ for f in header.ut footer.ut sysauth.ut; do
 done
 
 # --- 2. static assets -----------------------------------------------------
-# v2: flux.css / flux.js are the real flux UI; flux-luci.css bridges LuCI's
-# --cb-* tokens; flux-menu.js renders the LuCI menu into the flux shell.
-# Legacy carbon.js / brands.js / flux-skin.css are kept optional for rollback.
-for f in luci-base.css flux.css flux.js flux-luci.css flux-menu.js flux-logo.svg favicon.ico login.css login.js cat-logo.svg flux-skin.css carbon.js brands.js; do
+# flux.css / flux.js are the flux UI; flux-widgets.css carries the stock
+# LuCI widget rules; flux-luci.css bridges them into the flux shell;
+# flux-menu.js renders the LuCI menu into that shell.
+for f in flux-widgets.css flux.css flux.js flux-luci.css flux-menu.js flux-logo.svg favicon.ico login.css login.js; do
   [ -f "$STAGE/static/$f" ] || continue
   cp -f "$STAGE/static/$f" "$STATIC_DIR/$f"
   log "installed asset $f"

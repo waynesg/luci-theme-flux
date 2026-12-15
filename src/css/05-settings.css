@@ -442,7 +442,7 @@ html[data-mode="dark"] .fl-set-hex-dot { box-shadow: 0 0 0 1px var(--border-stro
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* Inline SVG ↑ / ↓ — explicit arrow geometry, #334155 fill.
-   LuCI/Carbon's global `button` rule injects `padding:6px 15px; min-height:34px`,
+   LuCI's global `button` rule injects `padding:6px 15px; min-height:34px`,
    which collapses these small icon buttons to a 0px content box and shrinks the
    SVG to zero width.  Reset the box model here so the arrows stay visible. */
 .fl-set-card-move {

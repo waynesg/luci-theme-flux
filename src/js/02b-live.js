@@ -1,8 +1,8 @@
 /* luci-theme-flux — live data adapter for the on-router CGI bridge.
  * Loaded after 02-mock.js and before 03-api.js.  Provides F.createLiveAdapter().
- * The CGI (/cgi-bin/flux-api) returns a snapshot in flux's shape from real
- * `ubus call maofan snapshot`; here we fill the synthetic-only fields
- * (history charts, sparklines, conntrack) that the ubus snapshot lacks.
+ * The CGI (/cgi-bin/flux-api) returns a snapshot built from real OpenWrt
+ * ubus / procfs telemetry; here we fill the synthetic-only fields (history
+ * charts, sparklines, conntrack) that the snapshot does not carry.
  */
 (function (F) {
   'use strict';
@@ -25,7 +25,7 @@
   function healthFail() { if (F.Health) F.Health.fail(); }
 
   // When the CGI bridge reports 401 the visitor has no valid LuCI session.
-  // Bounce to LuCI's sysauth page (the MaoFan-styled login).  Handle the
+  // Bounce to LuCI's sysauth page (the Flux-styled login).  Handle the
   // iframe case by redirecting the top window so we don't render a login
   // form inside the dashboard frame.
   F.requireLogin = function () {
@@ -76,7 +76,7 @@
     try {
       const res = await fetchTimed(API + '?t=' + Date.now(), { cache: 'no-store' });
       if (res.status === 401) {
-        // No valid LuCI session — bounce to the (MaoFan-styled) login page.
+        // No valid LuCI session — bounce to the Flux-styled login page.
         console.warn('[flux] login required');
         F.requireLogin();
         return { ok: false, unauthorized: true };

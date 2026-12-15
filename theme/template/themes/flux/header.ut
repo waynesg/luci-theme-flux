@@ -53,8 +53,8 @@
 		<link rel="preload" as="font" type="font/woff2" crossorigin href="/luci-static/flux/fonts/Orbitron-Bold.woff2">
 		<link rel="preload" as="font" type="font/woff2" crossorigin href="/luci-static/flux/fonts/Silkscreen-Bold.woff2">
 
-		<!-- LuCI widget/base rules, then the flux UI, then the token bridge -->
-		<link rel="stylesheet" href="{{ media }}/luci-base.css?v={{ flux_version }}">
+		<!-- LuCI widget rules, then the flux UI, then the layout bridge -->
+		<link rel="stylesheet" href="{{ media }}/flux-widgets.css?v={{ flux_version }}">
 		<link rel="stylesheet" href="{{ media }}/flux.css?v={{ flux_version }}">
 		<link rel="stylesheet" href="{{ media }}/flux-luci.css?v={{ flux_version }}">
 		<!-- Static fallbacks first; JS refreshes #flux-favicon with the fixed

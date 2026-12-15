@@ -24,69 +24,66 @@ if [ "$FLUX_OK" -ne 1 ]; then
 	exit 0
 fi
 # luci-theme-flux — local data bridge.
-# Reads real router telemetry via ubus and emits a JSON snapshot in the exact
-# shape flux's data adapter expects.  No LuCI session / cookie required — it
-# runs locally under uhttpd CGI.  (jq here has no regex lib, so no test/match.)
+# Reads real router telemetry via native ubus/procfs/sysfs and emits a JSON
+# snapshot in the shape flux's data adapter expects.  (jq here has no regex
+# lib, so no test/match.)
 printf 'Content-Type: application/json; charset=utf-8\n\n'
 
-SNAP=$(ubus call maofan snapshot 2>/dev/null)
+# All telemetry is collected locally by flux-snapshot-native.sh from native
+# OpenWrt sources (ubus, /proc, /sys).  That script walks /proc/net/nf_conntrack
+# twice (~2s), so the 1s dashboard tick must not run it every time.  Keep a
+# short on-disk cache:
+#   fresh  -> serve cached JSON instantly
+#   stale  -> serve cached JSON now, refresh in a DETACHED background job
+#   cold   -> generate once synchronously
+SNAP_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+SNAPCACHE=/tmp/flux-snap-cache
+SNAPTS=/tmp/flux-snap-cache.ts
+SNAPLOCK=/tmp/flux-snap-refreshing
+CNOW=$(date +%s)
+CAGE=99999
+if [ -f "$SNAPTS" ]; then
+	read _cts < "$SNAPTS" 2>/dev/null
+	case "$_cts" in ''|*[!0-9]*) _cts=0 ;; esac
+	[ "$_cts" -gt 0 ] && CAGE=$((CNOW - _cts))
+fi
+SNAP=''
+if [ -s "$SNAPCACHE" ] && [ "$CAGE" -ge 0 ] && [ "$CAGE" -lt 2 ]; then
+	SNAP=$(cat "$SNAPCACHE" 2>/dev/null)
+elif [ -s "$SNAPCACHE" ]; then
+	# Stale but usable: return it immediately and refresh off-thread.
+	SNAP=$(cat "$SNAPCACHE" 2>/dev/null)
+	_LCKTS=0
+	[ -f "$SNAPLOCK" ] && read _LCKTS < "$SNAPLOCK" 2>/dev/null
+	case "$_LCKTS" in ''|*[!0-9]*) _LCKTS=0 ;; esac
+	_LCKSTALE=0
+	[ "$_LCKTS" -gt 0 ] && [ $((CNOW - _LCKTS)) -gt 20 ] && _LCKSTALE=1
+	if [ ! -e "$SNAPLOCK" ] || [ "$_LCKSTALE" -eq 1 ]; then
+		(
+			printf '%s\n' "$(date +%s)" > "$SNAPLOCK" 2>/dev/null
+			_FRESH=$("$SNAP_DIR/flux-snapshot-native.sh" 2>/dev/null)
+			if [ -n "$_FRESH" ] && printf '%s' "$_FRESH" | jq -e . >/dev/null 2>&1; then
+				printf '%s' "$_FRESH" > "${SNAPCACHE}.new" 2>/dev/null
+				mv "${SNAPCACHE}.new" "$SNAPCACHE" 2>/dev/null
+				date +%s > "$SNAPTS" 2>/dev/null
+			fi
+			rm -f "$SNAPLOCK" 2>/dev/null
+		) >/dev/null 2>&1 </dev/null &
+	fi
+else
+	# Cold start: no usable cache, must generate one synchronously.
+	if [ -x "$SNAP_DIR/flux-snapshot-native.sh" ]; then
+		SNAP=$("$SNAP_DIR/flux-snapshot-native.sh" 2>/dev/null)
+	fi
+	if [ -n "$SNAP" ] && printf '%s' "$SNAP" | jq -e . >/dev/null 2>&1; then
+		printf '%s' "$SNAP" > "${SNAPCACHE}.new" 2>/dev/null
+		mv "${SNAPCACHE}.new" "$SNAPCACHE" 2>/dev/null
+		date +%s > "$SNAPTS" 2>/dev/null
+	fi
+fi
 if [ -z "$SNAP" ] || ! printf '%s' "$SNAP" | jq -e . >/dev/null 2>&1; then
-	# No luci-app-maofan installed: build an equivalent snapshot from native
-	# ubus / procfs / sysfs so the flux dashboard still renders with real data.
-	# The native snapshot walks /proc/net/nf_conntrack twice (~2s), so the 1s
-	# dashboard tick must not run it every time.  Keep a short on-disk cache:
-	#   fresh  -> serve cached JSON instantly
-	#   stale  -> serve cached JSON now, refresh in a DETACHED background job
-	#   cold   -> generate once synchronously
-	SNAP_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
-	SNAPCACHE=/tmp/flux-snap-cache
-	SNAPTS=/tmp/flux-snap-cache.ts
-	SNAPLOCK=/tmp/flux-snap-refreshing
-	CNOW=$(date +%s)
-	CAGE=99999
-	if [ -f "$SNAPTS" ]; then
-		read _cts < "$SNAPTS" 2>/dev/null
-		case "$_cts" in ''|*[!0-9]*) _cts=0 ;; esac
-		[ "$_cts" -gt 0 ] && CAGE=$((CNOW - _cts))
-	fi
-	SNAP=''
-	if [ -s "$SNAPCACHE" ] && [ "$CAGE" -ge 0 ] && [ "$CAGE" -lt 2 ]; then
-		SNAP=$(cat "$SNAPCACHE" 2>/dev/null)
-	elif [ -s "$SNAPCACHE" ]; then
-		# Stale but usable: return it immediately and refresh off-thread.
-		SNAP=$(cat "$SNAPCACHE" 2>/dev/null)
-		_LCKTS=0
-		[ -f "$SNAPLOCK" ] && read _LCKTS < "$SNAPLOCK" 2>/dev/null
-		case "$_LCKTS" in ''|*[!0-9]*) _LCKTS=0 ;; esac
-		_LCKSTALE=0
-		[ "$_LCKTS" -gt 0 ] && [ $((CNOW - _LCKTS)) -gt 20 ] && _LCKSTALE=1
-		if [ ! -e "$SNAPLOCK" ] || [ "$_LCKSTALE" -eq 1 ]; then
-			(
-				printf '%s\n' "$(date +%s)" > "$SNAPLOCK" 2>/dev/null
-				_FRESH=$("$SNAP_DIR/flux-snapshot-native.sh" 2>/dev/null)
-				if [ -n "$_FRESH" ] && printf '%s' "$_FRESH" | jq -e . >/dev/null 2>&1; then
-					printf '%s' "$_FRESH" > "${SNAPCACHE}.new" 2>/dev/null
-					mv "${SNAPCACHE}.new" "$SNAPCACHE" 2>/dev/null
-					date +%s > "$SNAPTS" 2>/dev/null
-				fi
-				rm -f "$SNAPLOCK" 2>/dev/null
-			) >/dev/null 2>&1 </dev/null &
-		fi
-	else
-		# Cold start: no usable cache, must generate one synchronously.
-		if [ -x "$SNAP_DIR/flux-snapshot-native.sh" ]; then
-			SNAP=$("$SNAP_DIR/flux-snapshot-native.sh" 2>/dev/null)
-		fi
-		if [ -n "$SNAP" ] && printf '%s' "$SNAP" | jq -e . >/dev/null 2>&1; then
-			printf '%s' "$SNAP" > "${SNAPCACHE}.new" 2>/dev/null
-			mv "${SNAPCACHE}.new" "$SNAPCACHE" 2>/dev/null
-			date +%s > "$SNAPTS" 2>/dev/null
-		fi
-	fi
-	if [ -z "$SNAP" ] || ! printf '%s' "$SNAP" | jq -e . >/dev/null 2>&1; then
-		printf '{"error":"telemetry snapshot unavailable (no maofan, native fallback failed)"}'
-		exit 0
-	fi
+	printf '{"error":"telemetry snapshot unavailable (native collection failed)"}'
+	exit 0
 fi
 
 NOW=$(date +%s)

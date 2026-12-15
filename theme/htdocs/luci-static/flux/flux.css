@@ -456,7 +456,7 @@ html[data-mode="dark"] input:-webkit-autofill:active {
 .fl-mode-btn.is-active { background: var(--theme-primary); color: var(--on-primary); }
 .fl-mode-btn:hover:not(.is-active) { background: var(--hover); color: var(--ink); }
 
-/* LuCI/Carbon's global button padding would collapse these icon-only buttons
+/* LuCI's global button padding would collapse these icon-only buttons
    to a zero-width content box; reset it so inline SVGs actually render. */
 .fl-icon-btn {
   width: 34px; height: 34px; min-width: 34px !important; min-height: 34px !important;
@@ -714,7 +714,7 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-panel + .fl-panel {
 .fl-btn-add { background: transparent; color: var(--theme-primary); border: 1px dashed color-mix(in srgb, var(--theme-primary) 45%, transparent); width: 100%; margin-top: 10px; }
 
 /* Restrained hairline controls — day/night dual-mode, one line only.
-   LuCI/Carbon's global `button` rule injects `box-shadow: inset 0 0 0 1px`
+   LuCI's global `button` rule injects `box-shadow: inset 0 0 0 1px`
    PLUS a min-height:34px; both are reset here so a single explicit 1px
    border is the only edge (no "frame inside a frame"). */
 .fl-chip {
@@ -1670,7 +1670,7 @@ html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); co
 }
 
 /* Quick actions — single-hairline compact pills (icon-left, label-right).
-   4-up on desktop, 2×2 below 768px.  LuCI/Carbon's global `button` rule
+   4-up on desktop, 2×2 below 768px.  LuCI's global `button` rule
    injects `box-shadow: inset 0 0 0 1px` plus min-height:34px; both are
    neutralised here so the explicit 1px border is the ONLY edge — no
    frame-inside-a-frame, no soft glow, no heavy lift. */
@@ -2272,7 +2272,7 @@ html[data-mode="dark"] .fl-profile-subtitle { color: #94A3B8; }
 
 /* Layer 1 — minimal underline tabs.  Per the design spec: flex + a single
    1px rule beneath, no button chrome, and a 2px active indicator.
-   !important resets neutralise LuCI/Carbon's global button padding/shadow.
+   !important resets neutralise LuCI's global button padding/shadow.
    v3.9.178 — English category labels are ~1.6× wider than Chinese; with a
    20px gap the 5th tab ("Brands") was pushed past the 480px client drawer.
    Tighten the rhythm and make the strip scroll inside the editor on genuinely
@@ -2904,7 +2904,7 @@ html[data-mode="dark"] .fl-set-hex-dot { box-shadow: 0 0 0 1px var(--border-stro
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* Inline SVG ↑ / ↓ — explicit arrow geometry, #334155 fill.
-   LuCI/Carbon's global `button` rule injects `padding:6px 15px; min-height:34px`,
+   LuCI's global `button` rule injects `padding:6px 15px; min-height:34px`,
    which collapses these small icon buttons to a 0px content box and shrinks the
    SVG to zero width.  Reset the box model here so the arrows stay visible. */
 .fl-set-card-move {

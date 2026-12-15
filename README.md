@@ -14,7 +14,7 @@
 <a id="english"></a>
 ## 🇬🇧 English
 
-**luci-theme-flux** is a modern, responsive, telemetry-style dashboard theme built natively for OpenWrt LuCI. Powered by native CGI/ubus bridges with zero external plugin dependencies (no MaoFan/OAF required), it ships an industrial telemetry login terminal, live traffic/radio/client telemetry dashboards, smart client brand recognition, and a persistent settings drawer stored in `/etc/config/flux`.
+**luci-theme-flux** is a modern, responsive, telemetry-style dashboard theme built natively for OpenWrt LuCI. Powered by native CGI/ubus bridges with zero external plugin dependencies, it ships an industrial telemetry login terminal, live traffic/radio/client telemetry dashboards, smart client brand recognition, and a persistent settings drawer stored in `/etc/config/flux`.
 
 - **Version:** `1.0.0`
 - **License:** MIT (see [LICENSE](LICENSE))
@@ -89,7 +89,7 @@ MIT — see [LICENSE](LICENSE).
 <a id="简体中文"></a>
 ## 🇨🇳 简体中文
 
-**luci-theme-flux** 是一款为 OpenWrt LuCI 原生打造的现代化、响应式遥测风格仪表盘主题。基于原生 CGI/ubus 桥接，零外部插件依赖（无需 MaoFan/OAF），内置工业遥测终端登录页、实时流量/射频/客户端遥测面板、智能客户端品牌识别，以及持久化保存在 `/etc/config/flux` 的设置抽屉。
+**luci-theme-flux** 是一款为 OpenWrt LuCI 原生打造的现代化、响应式遥测风格仪表盘主题。基于原生 CGI/ubus 桥接，零外部插件依赖，内置工业遥测终端登录页、实时流量/射频/客户端遥测面板、智能客户端品牌识别，以及持久化保存在 `/etc/config/flux` 的设置抽屉。
 
 - **版本：** `1.0.0`
 - **许可证：** MIT（见 [LICENSE](LICENSE)）
