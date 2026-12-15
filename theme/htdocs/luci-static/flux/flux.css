@@ -211,6 +211,9 @@
      download main curve.  Resolves at use time, so the dark override of
      --theme-primary below is picked up automatically. */
   --accent: var(--theme-primary);
+  /* Public alias for the SECONDARY accent (辅色).  Resolves at use time, so
+     the dark override of --theme-secondary is picked up automatically. */
+  --accent-secondary: var(--theme-secondary);
   /* Rx/Tx direction ink — both follow the active accent pair in either mode. */
   --rate-rx: var(--accent);
   --rate-tx: var(--theme-secondary);
@@ -1127,18 +1130,16 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 }
 .fl-public-ip { font-weight: 650; white-space: nowrap; letter-spacing: -.02em; color: var(--text-primary); }
 /* CGNAT egress badge — compact NEUTRAL micro-tag flush left of the IP.
-   CGNAT is an informational topology note, not a fault: amber/red would
-   wrongly read as an alarm. Shares the matte capsule palette with 待机. */
-/* CGNAT egress badge — compact amber micro-tag flush left of the IP.
-   Kept amber (not a semantic status pill): it flags a carrier-grade NAT
-   condition, distinct from the emerald/neutral status capsule system. */
+   CGNAT is an informational topology note, not a live link state: it now
+   shares the matte capsule palette with 「4 接口在线」/「待机」 so the theme
+   secondary accent stays reserved for healthy/online/normal-latency pills. */
 .fl-cgnat-badge {
   flex: none; display: inline-flex; align-items: center;
   font-family: var(--font-sans); font-size: 9px; font-weight: 750;
   line-height: 1; letter-spacing: .04em; text-transform: uppercase;
   padding: 3px 5px; border-radius: 4px; white-space: nowrap;
-  color: #FBBF24; background: rgba(245, 158, 11, .14);
-  border: 1px solid rgba(245, 158, 11, .28);
+  color: var(--pill-neutral-fg); background: var(--pill-neutral-bg);
+  border: 1px solid var(--pill-neutral-line);
 }
 /* No-egress state pill — neutral matte, aligned to row height. */
 .fl-public-none {
@@ -1649,25 +1650,27 @@ html[data-mode="dark"] .fl-client-tip { background: rgba(255, 255, 255, 0.02); }
   border: 1px solid var(--grid-line); background: var(--surface);
   min-width: 0;
 }
+/* Connected port chrome follows the theme accent pair, matching the status
+   capsules above: the card frame/wash use the PRIMARY accent (--accent) while
+   the RJ45 glyph and link-rate ink use the SECONDARY accent (--accent-secondary,
+   via the contrast-safe pill-cyan-fg/bg derivations). No hardcoded cyan remains
+   so amber/red/violet presets read as one coherent primary+secondary language. */
 .fl-port.is-up {
-  border-color: color-mix(in srgb, var(--theme-primary) 38%, transparent);
-  background: color-mix(in srgb, var(--theme-primary) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
 }
-/* v3.9.108 — night instrument ports: connected ports glow with a precise
-   cyan wash + cyan-400 hairline (real indicator contrast); idle ports recede
-   to a deep ink slot with grey text. Values are fixed to the design ref so
-   the "connected" state reads as a lit instrument lamp, not a grey card. */
 html[data-mode="dark"] .fl-port {
   background: var(--bg-recessed);
   border: 1px solid var(--card-line);
 }
 html[data-mode="dark"] .fl-port.is-up {
-  background: rgba(14, 116, 144, 0.25);
-  border: 1px solid rgba(34, 211, 238, 0.48);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-recessed));
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
 }
-/* Connected port: name reads as pure cold white, rate as bright cyan. */
+/* Connected port: name reads as pure cold white, rate follows the secondary
+   accent (bright secondary at night — legible on the deep card wash). */
 html[data-mode="dark"] .fl-port.is-up .fl-port-meta strong { color: #F8FAFC; }
-html[data-mode="dark"] .fl-port.is-up .fl-port-speed { color: #22D3EE; }
+html[data-mode="dark"] .fl-port.is-up .fl-port-speed { color: var(--pill-cyan-fg); }
 html[data-mode="dark"] .fl-port:not(.is-up) .fl-port-role,
 html[data-mode="dark"] .fl-port:not(.is-up) .fl-port-speed {
   color: #64748b;
@@ -1677,13 +1680,13 @@ html[data-mode="dark"] .fl-port:not(.is-up) .fl-port-speed {
   display: inline-flex; align-items: center; justify-content: center;
   color: #64748B; background: var(--surface-2);
 }
-.fl-port.is-up .fl-port-ico { color: var(--theme-primary); background: var(--primary-soft); }
+.fl-port.is-up .fl-port-ico { color: var(--pill-cyan-fg); background: var(--pill-cyan-bg); }
 .fl-port-ico svg { width: 22px; height: 22px; }
 .fl-port-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .fl-port-meta strong { font-size: 12px; font-weight: 650; }
 .fl-port-role { font-size: 10.5px; color: var(--muted); }
 .fl-port-speed { font-size: 10px; display: inline-flex; align-items: center; gap: 4px; color: var(--faint); white-space: nowrap; }
-.fl-port.is-up .fl-port-speed { color: var(--theme-primary); }
+.fl-port.is-up .fl-port-speed { color: var(--pill-cyan-fg); }
 /* v3.9.175 — English "Disconnected" is ~3x wider than 中文 "未连接".
    The status pill must stay inside the port card at every port tier: the
    dot never shrinks, the text truncates with an ellipsis only as a last

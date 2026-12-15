@@ -210,6 +210,9 @@
      download main curve.  Resolves at use time, so the dark override of
      --theme-primary below is picked up automatically. */
   --accent: var(--theme-primary);
+  /* Public alias for the SECONDARY accent (辅色).  Resolves at use time, so
+     the dark override of --theme-secondary is picked up automatically. */
+  --accent-secondary: var(--theme-secondary);
   /* Rx/Tx direction ink — both follow the active accent pair in either mode. */
   --rate-rx: var(--accent);
   --rate-tx: var(--theme-secondary);
