@@ -80,9 +80,10 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
 .fl-pill-primary { color: var(--badge-fg); background: var(--badge-bg); border: 1px solid var(--badge-line); }
 /* Emerald — connected / healthy. Matches the "在线 · 100% 健康" ink. */
 .fl-pill-ok { color: var(--pill-ok-fg); background: var(--pill-ok-bg); border: 1px solid var(--pill-ok-line); }
-/* Telemetry cyan — precision link state, matched to the top firmware/
-   hardware capsule.  Explicit class name kept as .flux-pill-cyan so it is
-   unambiguously a Flux-owned state skin, not a generic .fl-* utility. */
+/* Healthy link state — ink follows the theme's secondary accent (辅色), so
+   the PPPoE / low-latency / connected pills and the top firmware capsule
+   recolour together with the active preset.  Class names stay .flux-pill-cyan
+   for compatibility; only the theme tokens they consume changed. */
 .flux-pill-cyan,
 .fl-pill-cyan { color: var(--pill-cyan-fg); background: var(--pill-cyan-bg); border: 1px solid var(--pill-cyan-line); }
 /* Amber — degraded, still reachable (latency 50–150 ms). */

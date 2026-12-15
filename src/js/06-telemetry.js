@@ -201,8 +201,8 @@
     addRow('WAN IPv4', '', true);
     addRow(F._('公网 IPv4'), '', true);
     addRow(F._('默认网关'), '', true);
-    /* Latency is a live SEVERITY, not a selection: start telemetry-cyan and
-       let updateInfo() re-tier it by the real threshold on every tick. */
+    /* Latency is a live SEVERITY, not a selection: start on the theme's
+       secondary link hue and let updateInfo() re-tier it by real thresholds. */
     const lat = F.el('span', 'fl-pill flux-pill-cyan mono', '');
     const latRow = F.el('div', 'fl-info-row');
     latRow.appendChild(F.el('span', 'fl-info-label', F._('网关延迟'))); latRow.appendChild(lat);
@@ -294,11 +294,12 @@
     infoEls['WAN IPv4'].textContent = s.wan.ip;
     renderPublicIp(s.wan.publicIp, !!s.wan.publicIpCgnat, dialup);
     infoEls[F._('默认网关')].textContent = s.wan.gateway;
-    /* Gateway latency is a genuine measurement, so its pill colour must track
-       the real threshold — never the theme accent and never a blanket green:
-         < 50 ms        -> telemetry cyan (precision healthy link)
-         50 – 150 ms    -> amber   (degraded but usable)
-         > 150 ms / 0   -> red     (timeout = 0 from the native bridge)
+    /* Gateway latency is a genuine measurement.  Only the healthy tier is
+       theme-tinted (follows --theme-secondary); degraded/fault tiers stay
+       fixed severity colours so a red preset cannot fake a healthy link:
+         < 50 ms        -> link hue  (theme secondary, healthy)
+         50 – 150 ms    -> amber     (degraded but usable)
+         > 150 ms / 0   -> red       (timeout = 0 from the native bridge)
        Only touch classList when the tier actually changes so the 1s tick
        stays cheap. */
     const latEl = infoEls[F._('网关延迟')];
