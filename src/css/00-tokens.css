@@ -160,15 +160,36 @@
   --warn: #d97706;
   --danger: #dc2626;
 
-  /* Badge / status capsule — fixed deep-teal on a 10% primary wash.
-     Kept as literal values so the light default stays #0E7490 regardless of
-     the active preset; dark mode overrides below restore theme-tinted hues. */
-  --badge-bg: rgba(8, 145, 178, 0.10);
-  --badge-fg: #0e7490;
-  --badge-line: rgba(8, 145, 178, 0.25);
+  /* ---- Status-semantic capsule palette (mode-paired, accent-independent) --
+     A badge reports STATE, never SELECTION.  The accent (--theme-primary) is
+     reserved strictly for interactive selected controls: active segment tab,
+     current page, toggles, the engaged filter.  These four families are fixed
+     per mode so a red preset can never turn a healthy link into a false alarm.
+       ok      emerald — connected / healthy
+       warn    amber   — degraded (latency 50–150 ms)
+       alert   red     — genuine fault (latency >150 ms / timeout)
+       neutral matte   — informational / inactive (CGNAT, standby, counts)
+     Mirrors the global "在线 · 100% 健康" emerald ink. */
+  --pill-ok-bg: rgba(16, 185, 129, 0.10);
+  --pill-ok-fg: #059669;
+  --pill-ok-line: rgba(16, 185, 129, 0.25);
+  --pill-warn-bg: rgba(245, 158, 11, 0.10);
+  --pill-warn-fg: #b45309;
+  --pill-warn-line: rgba(245, 158, 11, 0.25);
+  --pill-alert-bg: rgba(239, 68, 68, 0.10);
+  --pill-alert-fg: #dc2626;
+  --pill-alert-line: rgba(239, 68, 68, 0.25);
+  --pill-neutral-bg: rgba(15, 23, 42, 0.05);
+  --pill-neutral-fg: #475569;
+  --pill-neutral-line: rgba(15, 23, 42, 0.10);
+
+  /* Detail-card categorical badges inherit the neutral state palette, so they
+     follow the same accent-independent rule as every other status capsule. */
+  --badge-bg: var(--pill-neutral-bg);
+  --badge-fg: var(--pill-neutral-fg);
+  --badge-line: var(--pill-neutral-line);
   /* Firmware/board version capsule — FIXED teal in both modes (ink, wash and
-     hairline) so it never inherits the active preset's primary colour.  Kept
-     separate from --badge-* (which follows the theme in dark mode). */
+     hairline) so it never inherits the active preset's primary colour. */
   --fwver-fg: #0e7490;
   --fwver-bg: rgba(8, 145, 178, 0.10);
   --fwver-line: rgba(8, 145, 178, 0.25);
@@ -176,8 +197,12 @@
   /* live theme colors (may be overridden inline by JS) */
   --theme-primary: var(--preset-cyan-light);
   --theme-secondary: var(--preset-cyan-light2);
-  /* Rx/Tx direction ink — day stays theme-linked. */
-  --rate-rx: var(--theme-primary);
+  /* Public accent alias — the single source for interactive selection AND the
+     download main curve.  Resolves at use time, so the dark override of
+     --theme-primary below is picked up automatically. */
+  --accent: var(--theme-primary);
+  /* Rx/Tx direction ink — both follow the active accent pair in either mode. */
+  --rate-rx: var(--accent);
   --rate-tx: var(--theme-secondary);
   --primary-soft: color-mix(in srgb, var(--theme-primary) 12%, transparent);
   --primary-soft-2: color-mix(in srgb, var(--theme-primary) 22%, transparent);
@@ -259,10 +284,24 @@ html[data-mode="dark"] {
   --control-line: var(--border-strong);
   --grid-line-strong: var(--border-strong);
   --hover: rgba(148, 163, 184, 0.09);
-  /* Night badges stay theme-tinted instead of the fixed light-mode teal. */
-  --badge-bg: color-mix(in srgb, var(--theme-primary) 12%, transparent);
-  --badge-fg: var(--theme-primary);
-  --badge-line: color-mix(in srgb, var(--theme-primary) 30%, transparent);
+  /* ---- Night status-semantic capsules — fixed hues, never accent-tinted.
+     RGBA alphas are hand-tuned for the dark surface (12% wash / 25% edge). */
+  --pill-ok-bg: rgba(16, 185, 129, 0.12);
+  --pill-ok-fg: #34d399;
+  --pill-ok-line: rgba(16, 185, 129, 0.25);
+  --pill-warn-bg: rgba(245, 158, 11, 0.12);
+  --pill-warn-fg: #fbbf24;
+  --pill-warn-line: rgba(245, 158, 11, 0.25);
+  --pill-alert-bg: rgba(239, 68, 68, 0.12);
+  --pill-alert-fg: #f87171;
+  --pill-alert-line: rgba(239, 68, 68, 0.25);
+  --pill-neutral-bg: rgba(255, 255, 255, 0.05);
+  --pill-neutral-fg: #94a3b8;
+  --pill-neutral-line: rgba(255, 255, 255, 0.10);
+  /* Detail-card badges follow the neutral state palette, not the accent. */
+  --badge-bg: var(--pill-neutral-bg);
+  --badge-fg: var(--pill-neutral-fg);
+  --badge-line: var(--pill-neutral-line);
   /* Firmware version capsule stays a fixed bright teal in night mode — ink,
      wash and hairline — so it never switches to the configured primary colour
      (e.g. red presets).  Bright teal reads clearly on the dark surface. */
@@ -275,10 +314,11 @@ html[data-mode="dark"] {
   --danger: #f87171;
   --theme-primary: var(--preset-cyan-dark);
   --theme-secondary: var(--preset-cyan-dark2);
-  /* Rx/Tx direction ink — night pins bright cyan / bright indigo so the two
-     columns read as a strict colour pair regardless of the chosen preset. */
-  --rate-rx: #22D3EE;
-  --rate-tx: #818CF8;
+  /* Download main curve follows the live accent in BOTH modes. Previously
+     night pinned cyan/indigo regardless of preset, which left a cyan trace on
+     a red-orange theme. --accent resolves to --theme-primary at use time. */
+  --rate-rx: var(--accent);
+  --rate-tx: var(--theme-secondary);
   /* Solid high-saturation accent fills must carry DARK ink in night mode —
      white text on bright cyan/amber washes out. Applies to active nav tile,
      active time/segment toggles, online stat capsule, solid primary buttons.

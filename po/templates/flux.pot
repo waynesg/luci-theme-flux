@@ -1254,3 +1254,6 @@ msgstr ""
 
 msgid "隐藏密码"
 msgstr ""
+
+msgid "超时"
+msgstr ""

@@ -1257,3 +1257,6 @@ msgstr "Show password"
 
 msgid "隐藏密码"
 msgstr "Hide password"
+
+msgid "超时"
+msgstr "Timeout"

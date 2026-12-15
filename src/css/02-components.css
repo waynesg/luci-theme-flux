@@ -72,9 +72,20 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
   font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
   white-space: nowrap; font-family: var(--font-mono);
 }
-/* Status capsules — 10% primary wash + deep-teal text + hairline primary
-   edge (night mode rebinds these tokens to theme-tinted values). */
+/* ---- Status semantic capsules -----------------------------------------
+   The accent is reserved for INTERACTIVE selection (active segment, current
+   page, engaged toggle/filter).  Status pills carry meaning, not selection,
+   and must never inherit --theme-primary: a red preset otherwise paints every
+   healthy link as a false fault. Four fixed families, paired per light/dark. */
 .fl-pill-primary { color: var(--badge-fg); background: var(--badge-bg); border: 1px solid var(--badge-line); }
+/* Emerald — connected / healthy. Matches the "在线 · 100% 健康" ink. */
+.fl-pill-ok { color: var(--pill-ok-fg); background: var(--pill-ok-bg); border: 1px solid var(--pill-ok-line); }
+/* Amber — degraded, still reachable (latency 50–150 ms). */
+.fl-pill-warn { color: var(--pill-warn-fg); background: var(--pill-warn-bg); border: 1px solid var(--pill-warn-line); }
+/* Red — genuine alert (latency >150 ms / timeout). */
+.fl-pill-alert { color: var(--pill-alert-fg); background: var(--pill-alert-bg); border: 1px solid var(--pill-alert-line); }
+/* Neutral matte — informational / inactive (CGNAT, standby, counts). */
+.fl-pill-neutral { color: var(--pill-neutral-fg); background: var(--pill-neutral-bg); border: 1px solid var(--pill-neutral-line); }
 .fl-pill-soft { color: var(--muted); background: var(--surface-2); border: 1px solid var(--grid-line); }
 .fl-pill-idle { color: var(--faint); background: var(--surface-2); border: 1px solid var(--grid-line); }
 .fl-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
@@ -349,23 +360,25 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
   gap: 6px; overflow: visible; text-overflow: clip;
 }
 .fl-public-ip { font-weight: 650; white-space: nowrap; letter-spacing: -.02em; color: var(--text-primary); }
-/* CGNAT egress badge — compact amber micro-tag flush left of the IP. */
+/* CGNAT egress badge — compact NEUTRAL micro-tag flush left of the IP.
+   CGNAT is an informational topology note, not a fault: amber/red would
+   wrongly read as an alarm. Shares the matte capsule palette with 待机. */
 .fl-cgnat-badge {
   flex: none; display: inline-flex; align-items: center;
   font-family: var(--font-sans); font-size: 9px; font-weight: 750;
   line-height: 1; letter-spacing: .04em; text-transform: uppercase;
   padding: 3px 5px; border-radius: 4px; white-space: nowrap;
-  color: #FBBF24; background: rgba(245, 158, 11, .14);
-  border: 1px solid rgba(245, 158, 11, .28);
+  color: var(--pill-neutral-fg); background: var(--pill-neutral-bg);
+  border: 1px solid var(--pill-neutral-line);
 }
-/* No-egress state pill — secondary grey-blue, aligned to row height. */
+/* No-egress state pill — neutral matte, aligned to row height. */
 .fl-public-none {
   flex: none; display: inline-flex; align-items: center;
   font-family: var(--font-sans); font-size: 11.5px; font-weight: 600;
   line-height: 1.4; white-space: nowrap;
   padding: 3px 9px; border-radius: 6px;
-  color: var(--text-secondary); background: var(--surface-2);
-  border: 1px solid var(--border-hairline);
+  color: var(--pill-neutral-fg); background: var(--pill-neutral-bg);
+  border: 1px solid var(--pill-neutral-line);
 }
 /* Design: two compact DNS pills and a full IPv6 address on single lines.
    Font sizes scale down on narrower columns so the value area never pushes

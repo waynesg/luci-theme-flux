@@ -124,10 +124,9 @@
     const ticks = opts.ticks || 4;
     const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fl-area-svg' });
     const defs = node('defs', {});
-    /* v3.9.111 — translucent instrument fill: bright 0.26 at the curve,
-       fading to a near-clear 0.02 at the baseline.  --rate-rx/--rate-tx are
-       dark-fixed bright cyan / indigo (day = theme colour), so the wash always
-       matches its own line. */
+    /* Translucent instrument fill: bright 0.26 at the curve, fading to a
+       near-clear 0.02 at the baseline. --rate-rx/--rate-tx follow the live
+       accent pair in both modes, so the wash always matches its own line. */
     const g1 = node('linearGradient', { id: 'flux-rx-grad', x1: 0, y1: 0, x2: 0, y2: 1 });
     g1.appendChild(node('stop', { offset: '0%', 'stop-color': 'var(--rate-rx)', 'stop-opacity': .26 }));
     g1.appendChild(node('stop', { offset: '100%', 'stop-color': 'var(--rate-rx)', 'stop-opacity': .02 }));

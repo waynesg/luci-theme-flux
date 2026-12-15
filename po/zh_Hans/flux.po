@@ -1255,3 +1255,6 @@ msgstr "显示密码"
 
 msgid "隐藏密码"
 msgstr "隐藏密码"
+
+msgid "超时"
+msgstr "超时"

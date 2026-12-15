@@ -186,7 +186,7 @@
       ]),
       /* v3.9.155 — protocol capsule is derived from the real WAN proto at
          every tick (PPPoE 拨号 / DHCP 客户端 / 静态 IP / raw fallback). */
-      (infoEls['_protoPill'] = F.el('span', 'fl-pill fl-pill-primary', '● —'))
+      (infoEls['_protoPill'] = F.el('span', 'fl-pill fl-pill-ok', '● —'))
     ]);
     sec.appendChild(head);
 
@@ -201,7 +201,9 @@
     addRow('WAN IPv4', '', true);
     addRow(F._('公网 IPv4'), '', true);
     addRow(F._('默认网关'), '', true);
-    const lat = F.el('span', 'fl-pill fl-pill-primary mono', '');
+    /* Latency is a live SEVERITY, not a selection: start emerald and let
+       updateInfo() re-tier it by real threshold on every tick. */
+    const lat = F.el('span', 'fl-pill fl-pill-ok mono', '');
     const latRow = F.el('div', 'fl-info-row');
     latRow.appendChild(F.el('span', 'fl-info-label', F._('网关延迟'))); latRow.appendChild(lat);
     infoEls[F._('网关延迟')] = lat; rows.appendChild(latRow);
@@ -260,7 +262,7 @@
       return;
     }
     if (cgnat) {
-      /* Case B: amber micro-badge flush to the left of the egress IP. */
+      /* Case B: neutral micro-badge flush to the left of the egress IP. */
       const badge = F.el('span', 'fl-cgnat-badge', 'CGNAT');
       badge.title = F._('运营商内网出口（非独立公网 IP）');
       host.appendChild(badge);
@@ -292,7 +294,23 @@
     infoEls['WAN IPv4'].textContent = s.wan.ip;
     renderPublicIp(s.wan.publicIp, !!s.wan.publicIpCgnat, dialup);
     infoEls[F._('默认网关')].textContent = s.wan.gateway;
-    infoEls[F._('网关延迟')].textContent = s.wan.latency + ' ms';
+    /* Gateway latency is a genuine measurement, so its pill colour must track
+       the real threshold — never the theme accent and never a blanket green:
+         < 50 ms        -> emerald (healthy)
+         50 – 150 ms    -> amber   (degraded but usable)
+         > 150 ms / 0   -> red     (timeout = 0 from the native bridge)
+       Only touch classList when the tier actually changes so the 1s tick
+       stays cheap. */
+    const latEl = infoEls[F._('网关延迟')];
+    const ms = Number(s.wan.latency);
+    const latTier = (!isFinite(ms) || ms <= 0 || ms > 150) ? 'alert'
+                  : (ms >= 50) ? 'warn' : 'ok';
+    if (latEl.dataset.tier !== latTier) {
+      latEl.classList.remove('fl-pill-ok', 'fl-pill-warn', 'fl-pill-alert');
+      latEl.classList.add('fl-pill-' + latTier);
+      latEl.dataset.tier = latTier;
+    }
+    latEl.textContent = (!isFinite(ms) || ms <= 0) ? F._('超时') : (s.wan.latency + ' ms');
     const dnsWrap = infoEls[F._('DNS 服务器')];
     const sig = s.wan.dns.join('|');
     if (dnsWrap.dataset.sig !== sig) {
@@ -320,7 +338,9 @@
     const head = F.el('div', 'fl-panel-head');
 
     /* Header capsule doubles as the all / online-only filter toggle. */
-    ifacePill = F.el('button', 'fl-pill fl-pill-primary fl-iface-filter', F._('接口在线'));
+    /* Count capsule = neutral information. The accent is reserved for the
+       ENGAGED filter state (.is-filtered), which stays solid-primary. */
+    ifacePill = F.el('button', 'fl-pill fl-pill-neutral fl-iface-filter', F._('接口在线'));
     ifacePill.type = 'button';
     ifacePill.setAttribute('aria-pressed', 'false');
     ifacePill.title = F._('点击：仅看在线 / 全部接口');
@@ -413,7 +433,7 @@
 
     const left = F.add(F.el('div', 'fl-iface-left'), [title, sub]);
     row.appendChild(left);
-    row.appendChild(F.el('span', 'fl-pill ' + (up ? 'fl-pill-primary' : 'fl-pill-idle'), up ? F._('运行中') : F._('已禁用')));
+    row.appendChild(F.el('span', 'fl-pill ' + (up ? 'fl-pill-ok' : 'fl-pill-neutral'), up ? F._('运行中') : F._('已禁用')));
     return row;
   }
 
@@ -474,7 +494,7 @@
         sub
       ]);
       row.appendChild(left);
-      row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'fl-pill-primary' : 'fl-pill-idle'), i.state === 'up' ? F._('已连接') : F._('待机')));
+      row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'fl-pill-ok' : 'fl-pill-neutral'), i.state === 'up' ? F._('已连接') : F._('待机')));
       ifaceBody.appendChild(row);
     });
     /* Wireless rows follow the logical interfaces in the same list. */

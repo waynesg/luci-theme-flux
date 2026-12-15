@@ -161,15 +161,36 @@
   --warn: #d97706;
   --danger: #dc2626;
 
-  /* Badge / status capsule — fixed deep-teal on a 10% primary wash.
-     Kept as literal values so the light default stays #0E7490 regardless of
-     the active preset; dark mode overrides below restore theme-tinted hues. */
-  --badge-bg: rgba(8, 145, 178, 0.10);
-  --badge-fg: #0e7490;
-  --badge-line: rgba(8, 145, 178, 0.25);
+  /* ---- Status-semantic capsule palette (mode-paired, accent-independent) --
+     A badge reports STATE, never SELECTION.  The accent (--theme-primary) is
+     reserved strictly for interactive selected controls: active segment tab,
+     current page, toggles, the engaged filter.  These four families are fixed
+     per mode so a red preset can never turn a healthy link into a false alarm.
+       ok      emerald — connected / healthy
+       warn    amber   — degraded (latency 50–150 ms)
+       alert   red     — genuine fault (latency >150 ms / timeout)
+       neutral matte   — informational / inactive (CGNAT, standby, counts)
+     Mirrors the global "在线 · 100% 健康" emerald ink. */
+  --pill-ok-bg: rgba(16, 185, 129, 0.10);
+  --pill-ok-fg: #059669;
+  --pill-ok-line: rgba(16, 185, 129, 0.25);
+  --pill-warn-bg: rgba(245, 158, 11, 0.10);
+  --pill-warn-fg: #b45309;
+  --pill-warn-line: rgba(245, 158, 11, 0.25);
+  --pill-alert-bg: rgba(239, 68, 68, 0.10);
+  --pill-alert-fg: #dc2626;
+  --pill-alert-line: rgba(239, 68, 68, 0.25);
+  --pill-neutral-bg: rgba(15, 23, 42, 0.05);
+  --pill-neutral-fg: #475569;
+  --pill-neutral-line: rgba(15, 23, 42, 0.10);
+
+  /* Detail-card categorical badges inherit the neutral state palette, so they
+     follow the same accent-independent rule as every other status capsule. */
+  --badge-bg: var(--pill-neutral-bg);
+  --badge-fg: var(--pill-neutral-fg);
+  --badge-line: var(--pill-neutral-line);
   /* Firmware/board version capsule — FIXED teal in both modes (ink, wash and
-     hairline) so it never inherits the active preset's primary colour.  Kept
-     separate from --badge-* (which follows the theme in dark mode). */
+     hairline) so it never inherits the active preset's primary colour. */
   --fwver-fg: #0e7490;
   --fwver-bg: rgba(8, 145, 178, 0.10);
   --fwver-line: rgba(8, 145, 178, 0.25);
@@ -177,8 +198,12 @@
   /* live theme colors (may be overridden inline by JS) */
   --theme-primary: var(--preset-cyan-light);
   --theme-secondary: var(--preset-cyan-light2);
-  /* Rx/Tx direction ink — day stays theme-linked. */
-  --rate-rx: var(--theme-primary);
+  /* Public accent alias — the single source for interactive selection AND the
+     download main curve.  Resolves at use time, so the dark override of
+     --theme-primary below is picked up automatically. */
+  --accent: var(--theme-primary);
+  /* Rx/Tx direction ink — both follow the active accent pair in either mode. */
+  --rate-rx: var(--accent);
   --rate-tx: var(--theme-secondary);
   --primary-soft: color-mix(in srgb, var(--theme-primary) 12%, transparent);
   --primary-soft-2: color-mix(in srgb, var(--theme-primary) 22%, transparent);
@@ -260,10 +285,24 @@ html[data-mode="dark"] {
   --control-line: var(--border-strong);
   --grid-line-strong: var(--border-strong);
   --hover: rgba(148, 163, 184, 0.09);
-  /* Night badges stay theme-tinted instead of the fixed light-mode teal. */
-  --badge-bg: color-mix(in srgb, var(--theme-primary) 12%, transparent);
-  --badge-fg: var(--theme-primary);
-  --badge-line: color-mix(in srgb, var(--theme-primary) 30%, transparent);
+  /* ---- Night status-semantic capsules — fixed hues, never accent-tinted.
+     RGBA alphas are hand-tuned for the dark surface (12% wash / 25% edge). */
+  --pill-ok-bg: rgba(16, 185, 129, 0.12);
+  --pill-ok-fg: #34d399;
+  --pill-ok-line: rgba(16, 185, 129, 0.25);
+  --pill-warn-bg: rgba(245, 158, 11, 0.12);
+  --pill-warn-fg: #fbbf24;
+  --pill-warn-line: rgba(245, 158, 11, 0.25);
+  --pill-alert-bg: rgba(239, 68, 68, 0.12);
+  --pill-alert-fg: #f87171;
+  --pill-alert-line: rgba(239, 68, 68, 0.25);
+  --pill-neutral-bg: rgba(255, 255, 255, 0.05);
+  --pill-neutral-fg: #94a3b8;
+  --pill-neutral-line: rgba(255, 255, 255, 0.10);
+  /* Detail-card badges follow the neutral state palette, not the accent. */
+  --badge-bg: var(--pill-neutral-bg);
+  --badge-fg: var(--pill-neutral-fg);
+  --badge-line: var(--pill-neutral-line);
   /* Firmware version capsule stays a fixed bright teal in night mode — ink,
      wash and hairline — so it never switches to the configured primary colour
      (e.g. red presets).  Bright teal reads clearly on the dark surface. */
@@ -276,10 +315,11 @@ html[data-mode="dark"] {
   --danger: #f87171;
   --theme-primary: var(--preset-cyan-dark);
   --theme-secondary: var(--preset-cyan-dark2);
-  /* Rx/Tx direction ink — night pins bright cyan / bright indigo so the two
-     columns read as a strict colour pair regardless of the chosen preset. */
-  --rate-rx: #22D3EE;
-  --rate-tx: #818CF8;
+  /* Download main curve follows the live accent in BOTH modes. Previously
+     night pinned cyan/indigo regardless of preset, which left a cyan trace on
+     a red-orange theme. --accent resolves to --theme-primary at use time. */
+  --rate-rx: var(--accent);
+  --rate-tx: var(--theme-secondary);
   /* Solid high-saturation accent fills must carry DARK ink in night mode —
      white text on bright cyan/amber washes out. Applies to active nav tile,
      active time/segment toggles, online stat capsule, solid primary buttons.
@@ -769,9 +809,20 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
   font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
   white-space: nowrap; font-family: var(--font-mono);
 }
-/* Status capsules — 10% primary wash + deep-teal text + hairline primary
-   edge (night mode rebinds these tokens to theme-tinted values). */
+/* ---- Status semantic capsules -----------------------------------------
+   The accent is reserved for INTERACTIVE selection (active segment, current
+   page, engaged toggle/filter).  Status pills carry meaning, not selection,
+   and must never inherit --theme-primary: a red preset otherwise paints every
+   healthy link as a false fault. Four fixed families, paired per light/dark. */
 .fl-pill-primary { color: var(--badge-fg); background: var(--badge-bg); border: 1px solid var(--badge-line); }
+/* Emerald — connected / healthy. Matches the "在线 · 100% 健康" ink. */
+.fl-pill-ok { color: var(--pill-ok-fg); background: var(--pill-ok-bg); border: 1px solid var(--pill-ok-line); }
+/* Amber — degraded, still reachable (latency 50–150 ms). */
+.fl-pill-warn { color: var(--pill-warn-fg); background: var(--pill-warn-bg); border: 1px solid var(--pill-warn-line); }
+/* Red — genuine alert (latency >150 ms / timeout). */
+.fl-pill-alert { color: var(--pill-alert-fg); background: var(--pill-alert-bg); border: 1px solid var(--pill-alert-line); }
+/* Neutral matte — informational / inactive (CGNAT, standby, counts). */
+.fl-pill-neutral { color: var(--pill-neutral-fg); background: var(--pill-neutral-bg); border: 1px solid var(--pill-neutral-line); }
 .fl-pill-soft { color: var(--muted); background: var(--surface-2); border: 1px solid var(--grid-line); }
 .fl-pill-idle { color: var(--faint); background: var(--surface-2); border: 1px solid var(--grid-line); }
 .fl-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; flex: none; }
@@ -1046,23 +1097,25 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
   gap: 6px; overflow: visible; text-overflow: clip;
 }
 .fl-public-ip { font-weight: 650; white-space: nowrap; letter-spacing: -.02em; color: var(--text-primary); }
-/* CGNAT egress badge — compact amber micro-tag flush left of the IP. */
+/* CGNAT egress badge — compact NEUTRAL micro-tag flush left of the IP.
+   CGNAT is an informational topology note, not a fault: amber/red would
+   wrongly read as an alarm. Shares the matte capsule palette with 待机. */
 .fl-cgnat-badge {
   flex: none; display: inline-flex; align-items: center;
   font-family: var(--font-sans); font-size: 9px; font-weight: 750;
   line-height: 1; letter-spacing: .04em; text-transform: uppercase;
   padding: 3px 5px; border-radius: 4px; white-space: nowrap;
-  color: #FBBF24; background: rgba(245, 158, 11, .14);
-  border: 1px solid rgba(245, 158, 11, .28);
+  color: var(--pill-neutral-fg); background: var(--pill-neutral-bg);
+  border: 1px solid var(--pill-neutral-line);
 }
-/* No-egress state pill — secondary grey-blue, aligned to row height. */
+/* No-egress state pill — neutral matte, aligned to row height. */
 .fl-public-none {
   flex: none; display: inline-flex; align-items: center;
   font-family: var(--font-sans); font-size: 11.5px; font-weight: 600;
   line-height: 1.4; white-space: nowrap;
   padding: 3px 9px; border-radius: 6px;
-  color: var(--text-secondary); background: var(--surface-2);
-  border: 1px solid var(--border-hairline);
+  color: var(--pill-neutral-fg); background: var(--pill-neutral-bg);
+  border: 1px solid var(--pill-neutral-line);
 }
 /* Design: two compact DNS pills and a full IPv6 address on single lines.
    Font sizes scale down on narrower columns so the value area never pushes
@@ -1831,15 +1884,15 @@ html[data-mode="dark"] .fl-quick-btn.fl-quick-btn--danger:focus-visible svg { co
 .fl-grid-line { stroke: var(--chart-grid-line); stroke-width: 1; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
 .fl-grid-label { fill: var(--chart-tick); font-size: 13px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .fl-line { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
-/* v3.9.111 — night mode: each telemetry curve carries a soft same-hue halo,
-   turning the two traces into lit instrument filaments on the slate panel.
-   Day mode stays crisp (no glow). Colours are fixed to the design ref so the
-   halo matches the dark-fixed --rate-rx/--rate-tx strokes exactly. */
+/* Night mode: each telemetry curve carries a soft same-hue halo, turning the
+   two traces into lit instrument filaments on the slate panel. Day mode stays
+   crisp (no glow). The halo follows the LIVE accent pair — never a hard-coded
+   cyan — so a red-orange preset glows red-orange like its stroke. */
 html[data-mode="dark"] .fl-area-svg .fl-line.rx {
-  filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.35));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rate-rx) 35%, transparent));
 }
 html[data-mode="dark"] .fl-area-svg .fl-line.tx {
-  filter: drop-shadow(0 0 6px rgba(129, 140, 248, 0.35));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rate-tx) 35%, transparent));
 }
 /* v3.9.139 — clip the round stroke cap at the right edge so the curve never
    pokes past the gradient fade mask. The 2px viewBox inset lives in JS. */

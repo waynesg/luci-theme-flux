@@ -28,15 +28,15 @@
 .fl-grid-line { stroke: var(--chart-grid-line); stroke-width: 1; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
 .fl-grid-label { fill: var(--chart-tick); font-size: 13px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .fl-line { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
-/* v3.9.111 — night mode: each telemetry curve carries a soft same-hue halo,
-   turning the two traces into lit instrument filaments on the slate panel.
-   Day mode stays crisp (no glow). Colours are fixed to the design ref so the
-   halo matches the dark-fixed --rate-rx/--rate-tx strokes exactly. */
+/* Night mode: each telemetry curve carries a soft same-hue halo, turning the
+   two traces into lit instrument filaments on the slate panel. Day mode stays
+   crisp (no glow). The halo follows the LIVE accent pair — never a hard-coded
+   cyan — so a red-orange preset glows red-orange like its stroke. */
 html[data-mode="dark"] .fl-area-svg .fl-line.rx {
-  filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.35));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rate-rx) 35%, transparent));
 }
 html[data-mode="dark"] .fl-area-svg .fl-line.tx {
-  filter: drop-shadow(0 0 6px rgba(129, 140, 248, 0.35));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rate-tx) 35%, transparent));
 }
 /* v3.9.139 — clip the round stroke cap at the right edge so the curve never
    pokes past the gradient fade mask. The 2px viewBox inset lives in JS. */
