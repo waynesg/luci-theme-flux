@@ -101,7 +101,7 @@
   var UCI_CARD_IDS = {
     network: 'online', devices: 'clients', rx: 'rx', tx: 'tx',
     conns: 'conns', cpu_temp: 'temp', wan: 'wan', nat: 'nat',
-    memory: 'mem', proxy: 'proxy'
+    memory: 'mem', system_load: 'load'
   };
   var CARD_UCI_IDS = {};
   Object.keys(UCI_CARD_IDS).forEach(function (k) { CARD_UCI_IDS[UCI_CARD_IDS[k]] = k; });

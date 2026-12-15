@@ -23,7 +23,7 @@
     { id: 'mem',     name: '内存占用', source: 'mem',     defaultOn: true },
     { id: 'wan',     name: 'WAN 信息', source: 'wan',     defaultOn: true },
     { id: 'nat',     name: 'NAT 类型', source: 'nat',     defaultOn: true },
-    { id: 'proxy',   name: '代理延迟', source: 'proxy',   defaultOn: true }
+    { id: 'load',    name: '系统负载', source: 'load',    defaultOn: true }
   ];
   F.CARD_DEFS = CARD_DEFS;
   F.cardName = function (id) {
@@ -52,7 +52,7 @@
       if (c.order.indexOf(d.id) < 0) { c.order.push(d.id); c.on[d.id] = d.defaultOn; }
     });
     /* v1 -> v2 migration: the strip expanded from 8 to 10 cards.  A saved v1
-       layout had temp/proxy/mem off or absent; open all ten so the dual-row
+       layout had temp/load/mem off or absent; open all ten so the dual-row
        grid shows up immediately after an upgrade, while keeping the user's
        saved card order.  Persist the migration once. */
     if (c.v !== 2) {
@@ -237,10 +237,6 @@
     });
     return wrap;
   }
-  function proxyVal(s) {
-    const v = Number(s && s.proxyLatency);
-    return isFinite(v) && v > 0 ? Math.round(v) + ' ms' : F._('未启用');
-  }
   function hasTemp(s) {
     const v = Number(s && s.hw && s.hw.temp);
     return isFinite(v) && v > 0;
@@ -278,29 +274,36 @@
     if (!isFinite(mb) || mb <= 0) return '0 MB';
     return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
   }
-  /* Proxy latency grading drives BOTH the hero value colour and the top-right
-     capsule.  Four tiers, aligned to the site-wide status palette:
-       <=0 (no node / probe failed)  -> off    (neutral, "未启用")
-       1–80 ms                       -> good   (theme SECONDARY, healthy link)
-       81–150 ms                     -> warn   (amber, degraded)
-       >150 ms                       -> alert  (red, timeout / effectively down)
-     A "timeout/disconnect" is conveyed by a failed probe landing at 0; when a
-     measure does arrive it is tiered by threshold so the capsule and the ms
-     value always agree on severity. */
-  function proxyGrade(s) {
-    const v = Number(s && s.proxyLatency);
-    if (!isFinite(v) || v <= 0) return { cls: 'off', ms: 0 };
-    const ms = Math.round(v);
-    if (ms <= 80) return { cls: 'good', ms };
-    if (ms <= 150) return { cls: 'warn', ms };
-    return { cls: 'alert', ms };
+  /* System load grading drives BOTH the hero value colour and the top-right
+     capsule.  load1 is compared against the CPU core count so the thresholds
+     stay meaningful on 1-core and 8-core boxes alike:
+       ratio < 0.7  -> good   (emerald hero + theme SECONDARY capsule)
+       0.7 .. 1.0   -> warn   (amber, elevated)
+       > 1.0        -> alert  (red, overloaded)
+     Data is the native OpenWrt load average (ubus system info / procfs), so
+     the card works on any clean firmware with no proxy app installed. */
+  function loadParts(s) {
+    const l = (s && s.load) || {};
+    const n = v => { const x = Number(v); return isFinite(x) && x >= 0 ? x : 0; };
+    const cores = Number(s && s.hw && s.hw.cores) || Number(s && s.board && s.board.cores) || 2;
+    return { l1: n(l.load1), l5: n(l.load5), l15: n(l.load15), cores: cores };
   }
-  function proxyStateLabel(s) {
-    const c = proxyGrade(s).cls;
-    return c === 'off' ? F._('未检测到节点')
-         : c === 'warn' ? F._('节点延迟偏高')
-         : c === 'alert' ? F._('节点超时 · 请检查代理')
-         : F._('节点正常 · 丢包 0%');
+  function loadGrade(s) {
+    const p = loadParts(s);
+    const ratio = p.l1 / (p.cores || 2);
+    if (ratio > 1) return { cls: 'alert', v: p.l1 };
+    if (ratio >= 0.7) return { cls: 'warn', v: p.l1 };
+    return { cls: 'good', v: p.l1 };
+  }
+  function loadStateLabel(s) {
+    const c = loadGrade(s).cls;
+    return c === 'alert' ? F._('高负载')
+         : c === 'warn' ? F._('负载偏高')
+         : F._('运行流畅');
+  }
+  function loadSubLine(s) {
+    const p = loadParts(s);
+    return F.fmt(F._('5m: %s · 15m: %s · %d 核'), p.l5.toFixed(2), p.l15.toFixed(2), p.cores);
   }
   /* Full-cone style label for the NAT hero value. */
   function natConeEn(wan) {
@@ -445,22 +448,14 @@
         second = foot(F.fmt(F._('%s · UPnP %s'), natType(wan), F._(upnpOn ? '开启' : '关闭')));
         break;
       }
-      case 'proxy': {
-        const g = proxyGrade(s);
-        first = mk('', 'mono proxy-' + g.cls);
-        if (g.cls === 'off') {
-          first.lastChild.appendChild(document.createTextNode(F._('代理未启用')));
-        } else {
-          /* Keep the translated "延迟: %s ms" template intact, but split at the
-             colon so only the caption is neutral ink — the numeric latency
-             keeps its severity-tier colour (emerald / amber / red). */
-          const full = F.fmt(F._('延迟: %s ms'), g.ms);
-          const ci = full.search(/[:：]/);
-          const label = ci > 0 ? full.slice(0, ci + 1) : full;
-          first.lastChild.appendChild(F.el('span', 'kpi-proxy-label', label));
-          first.lastChild.appendChild(document.createTextNode(full.slice(label.length)));
-        }
-        second = foot(proxyStateLabel(s));
+      case 'load': {
+        const g = loadGrade(s);
+        first = mk('', 'mono load-' + g.cls);
+        /* Caption "负载:" stays neutral ink; only the numeric average carries
+           the severity tier (emerald / amber / red). */
+        first.lastChild.appendChild(F.el('span', 'kpi-load-label', F._('负载:') + ' '));
+        first.lastChild.appendChild(document.createTextNode(g.v.toFixed(2)));
+        second = foot(loadSubLine(s));
         break;
       }
       default:
@@ -480,10 +475,10 @@
     const mid = F.el('div', 'kpi-d-mid');
     const bot = F.el('div', 'kpi-d-bottom');
     /* badgeTone drives the top-right capsule skin. Healthy/online states use
-       'live' (theme secondary, same capsule as 在线/节点正常/已连接); degraded
-       uses 'warn' (amber), timeout 'alert' (red). Live telemetry badges (实时
-       CPU temp / memory usage %) and the WAN protocol badge (PPPOE) also use
-       'live' so the whole strip speaks one secondary-tinted colour language. */
+       'live' (theme secondary, same capsule as 在线/已连接); degraded uses
+       'warn' (amber), overload 'alert' (red). Live telemetry badges (实时 CPU
+       temp / memory usage %), the WAN protocol badge (PPPOE) and a low system
+       load also use 'live' so the strip speaks one secondary-tinted language. */
     let cat = '', badge = null, badgeTone = '', main, extra = null, tail = null, detailBandBadges = null;
 
     switch (id) {
@@ -572,18 +567,14 @@
         main = F.el('span', 'kpi-d-main sm ' + natGrade(wan), `${natConeEn(wan)} (${natType(wan)})`);
         bot.textContent = F.fmt(F._('UPnP 已开启 · 映射 %d 条'), (s.conntrack || []).length || 12);
         break;
-      case 'proxy': {
-        const g = proxyGrade(s);
-        /* Capsule text + tone follow the same severity tier as the ms value. */
-        cat = F._('代理延迟');
-        badge = g.cls === 'off' ? F._('未启用')
-              : g.cls === 'warn' ? F._('延迟偏高')
-              : g.cls === 'alert' ? F._('超时') : F._('节点正常');
-        badgeTone = g.cls === 'good' ? 'live' : (g.cls === 'warn' || g.cls === 'alert') ? g.cls : '';
-        main = F.el('span', 'kpi-d-main mono proxy-' + g.cls, g.cls === 'off' ? F._('未启用') : `${g.ms} ms`);
-        bot.textContent = g.cls === 'off' ? F._('未检测到代理节点')
-                        : g.cls === 'alert' ? F._('节点超时 · 请检查代理')
-                        : F._('节点延迟 · 丢包 0%');
+      case 'load': {
+        const g = loadGrade(s);
+        /* Capsule text + tone and the hero ink share one severity tier. */
+        cat = F._('系统负载');
+        badge = loadStateLabel(s);
+        badgeTone = g.cls === 'good' ? 'live' : g.cls;
+        main = F.el('span', 'kpi-d-main mono load-' + g.cls, g.v.toFixed(2));
+        bot.textContent = loadSubLine(s);
         break;
       }
       default:

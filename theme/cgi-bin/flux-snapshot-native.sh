@@ -120,6 +120,19 @@ RELEASE=$(printf '%s' "$BOARD" | jq -r '.release.description // .release.version
 HOSTNAME=$(printf '%s' "$BOARD" | jq -r '.hostname // "OpenWrt"' 2>/dev/null)
 CORES=$(grep -c processor /proc/cpuinfo 2>/dev/null); [ -z "$CORES" ] && CORES=2
 
+# ---- system load averages (native, zero extra probe) ---------------------
+# ubus "system info" reports load as fixed-point integers scaled by 65536.
+# Fall back to /proc/loadavg on firmwares whose ubus omits the load array.
+LOAD1=$(printf '%s' "$SYS" | jq -r 'if (.load|type)=="array" and (.load|length)>=1 then ((.load[0]|tonumber)/65536) else empty end' 2>/dev/null)
+LOAD5=$(printf '%s' "$SYS" | jq -r 'if (.load|type)=="array" and (.load|length)>=2 then ((.load[1]|tonumber)/65536) else empty end' 2>/dev/null)
+LOAD15=$(printf '%s' "$SYS" | jq -r 'if (.load|type)=="array" and (.load|length)>=3 then ((.load[2]|tonumber)/65536) else empty end' 2>/dev/null)
+if [ -z "$LOAD1" ] || [ -z "$LOAD5" ] || [ -z "$LOAD15" ]; then
+	read -r LOAD1 LOAD5 LOAD15 _ < /proc/loadavg 2>/dev/null
+fi
+case "$LOAD1" in ''|*[!0-9.]*) LOAD1=0 ;; esac
+case "$LOAD5" in ''|*[!0-9.]*) LOAD5=0 ;; esac
+case "$LOAD15" in ''|*[!0-9.]*) LOAD15=0 ;; esac
+
 # cpu percent: delta of /proc/stat idle vs total.
 # Cache holds: <epoch> <total> <idle> <last_pct>.  The dashboard polls ~1s, so:
 #   - a wider (>=2s) gate made the 1s sample always fall through -> CPU stuck 0;
@@ -900,6 +913,9 @@ jq -n -c \
 	--argjson uptime "${UPTIME:-0}" \
 	--argjson cores "$CORES" \
 	--argjson cpu "$CPU_PCT" \
+	--argjson load1 "$LOAD1" \
+	--argjson load5 "$LOAD5" \
+	--argjson load15 "$LOAD15" \
 	--argjson temp "$TEMP" \
 	--arg model "$MODEL" \
 	--arg release "$RELEASE" \
@@ -940,6 +956,7 @@ jq -n -c \
 		uptime: ($uptime | floor),
 		cpu_cores: $cores,
 		cpu_percent: $cpu,
+		load: { load1: $load1, load5: $load5, load15: $load15 },
 		temperature: $temp,
 		board: { model: $model, release: $release, hostname: $hostname },
 		settings: { brand_title: $brand, interfaces: $ifaces },

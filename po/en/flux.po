@@ -255,12 +255,6 @@ msgstr "Today"
 msgid "今日流量"
 msgstr "Today's Traffic"
 
-msgid "代理延迟"
-msgstr "Proxy Latency"
-
-msgid "代理未启用"
-msgstr "Proxy disabled"
-
 msgid "仪表盘"
 msgstr "Dashboard"
 
@@ -528,9 +522,6 @@ msgstr "Apply Palette"
 msgid "底噪 %s dBm"
 msgstr "Noise floor %s dBm"
 
-msgid "延迟: %s ms"
-msgstr "Latency: %s ms"
-
 msgid "当前为 DHCP / 静态 IP 内网环境，非 CGNAT"
 msgstr "Currently DHCP / static IP on a private network, not CGNAT"
 
@@ -711,20 +702,11 @@ msgstr "Unsaved"
 msgid "未保存的更改 · 点击「保存配置」写入 /etc/config/dhcp"
 msgstr "Unsaved changes · click 'Save Configuration' to write to /etc/config/dhcp"
 
-msgid "未启用"
-msgstr "Not enabled"
-
 msgid "未启用静态租约（当前为动态分配）"
 msgstr "Static lease off (currently dynamic)"
 
 msgid "未找到匹配的终端设备"
 msgstr "No matching device found"
-
-msgid "未检测到代理节点"
-msgstr "No proxy node detected"
-
-msgid "未检测到节点"
-msgstr "No node detected"
 
 msgid "未知协议"
 msgstr "Unknown protocol"
@@ -1020,24 +1002,6 @@ msgstr "Relaxed"
 msgid "色相"
 msgstr "Hue"
 
-msgid "节点延迟 · 丢包 0%"
-msgstr "Node latency · 0% packet loss"
-
-msgid "节点正常"
-msgstr "Node OK"
-
-msgid "节点正常 · 丢包 0%"
-msgstr "Node OK · 0% packet loss"
-
-msgid "延迟偏高"
-msgstr "High latency"
-
-msgid "节点延迟偏高"
-msgstr "Node latency elevated"
-
-msgid "节点超时 · 请检查代理"
-msgstr "Node timeout · check proxy"
-
 msgid "荧光青柠"
 msgstr "Fluorescent Lime"
 
@@ -1269,3 +1233,21 @@ msgstr "Hide password"
 
 msgid "超时"
 msgstr "Timeout"
+
+msgid "系统负载"
+msgstr "System load"
+
+msgid "运行流畅"
+msgstr "Running smooth"
+
+msgid "负载偏高"
+msgstr "High load"
+
+msgid "高负载"
+msgstr "Overloaded"
+
+msgid "负载:"
+msgstr "Load:"
+
+msgid "5m: %s · 15m: %s · %d 核"
+msgstr "5m: %s · 15m: %s · %d cores"

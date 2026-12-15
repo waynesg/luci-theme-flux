@@ -991,7 +991,7 @@ html[data-mode="dark"] { --kpi-title-ink: #94A3B8; }
   background: var(--badge-bg); color: var(--badge-fg); border: 1px solid var(--badge-line);
 }
 /* Semantic top-bar capsules. 'live' is the healthy/online state and uses the
-   theme-secondary tinted skin, shared by 在线 / 节点正常 / PPPoE / 已连接 /
+   theme-secondary tinted skin, shared by 在线 / 运行流畅 / PPPoE / 已连接 /
    实时 / 内存占用率 — the whole strip and detail cards speak one colour
    language. Only genuinely static, non-status attributes keep the neutral
    matte skin. */
@@ -1064,10 +1064,10 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 /* --- Status colours for the extended ten-card set --------------------- */
 /* The FIRST card is the core health signal: its "100% 健康" keyword and live
    dot stay a fixed emerald (--ok: #059669 day / #34d399 dark) so "fully
-   healthy" reads instantly on both white and dark surfaces. The proxy hero
-   value shares that emerald in the healthy tier, giving a two-layer contrast
-   against the secondary-tinted "节点正常" capsule beside it. Degraded/timeout
-   proxy use the amber warn / red alert tokens. */
+   healthy" reads instantly on both white and dark surfaces. The system-load
+   hero value shares that emerald in the healthy tier, giving a two-layer
+   contrast against the secondary-tinted "运行流畅" capsule beside it. Elevated
+   load uses the amber warn token, overload the red alert token. */
 /* The first card's headline stays cold white; only the live dot and the
    "100% 健康" keyword carry the emerald healthy ink. */
 .kpi-d-main.ok, .kpi-c-primary.is-ok .kpi-c-strong { color: var(--ink); }
@@ -1103,16 +1103,15 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 .kpi-c-primary.nat-sym  .kpi-c-strong, .kpi-d-main.nat-sym  { color: #EF4444; }
 .kpi-c-primary.nat-plain .kpi-c-strong, .kpi-d-main.nat-plain { color: var(--text-primary); }
 .kpi-d-main.nat-full, .kpi-d-main.nat-plain, .kpi-d-main.nat-sym { font-size: 15px; font-weight: 700; }
-/* Proxy hero value: healthy (<50 ms) returns to the core emerald signal,
-   contrasting the secondary-tinted "节点正常" capsule beside it; degraded =
-   amber, timeout = red, disabled = faint. */
-.proxy-good  { color: var(--ok) !important; }
-.proxy-warn  { color: var(--pill-warn-fg) !important; }
-.proxy-alert { color: var(--pill-alert-fg) !important; }
-.proxy-off   { color: var(--faint) !important; }
-/* Compact proxy caption: "延迟:" is a neutral label (core white in dark mode),
-   only the numeric latency inherits the tier colour above. */
-.kpi-c-primary .kpi-proxy-label { color: var(--ink) !important; }
+/* System-load hero value: a low load (ratio < 0.7) returns to the core emerald
+   signal, contrasting the secondary-tinted "运行流畅" capsule beside it;
+   elevated = amber, overloaded = red. */
+.load-good  { color: var(--ok) !important; }
+.load-warn  { color: var(--pill-warn-fg) !important; }
+.load-alert { color: var(--pill-alert-fg) !important; }
+/* Compact load caption: "负载:" is a neutral label (core white in dark mode),
+   only the numeric average inherits the tier colour above. */
+.kpi-c-primary .kpi-load-label { color: var(--ink) !important; }
 /* Long hero values (memory pair, NAT cone) must clip rather than wrap when
    five or six cards share one row. */
 .mem-value, .conns-value, .nat-full, .nat-plain, .nat-sym { letter-spacing: -.02em; }
@@ -1161,7 +1160,7 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 }
 .fl-public-ip { font-weight: 650; white-space: nowrap; letter-spacing: -.02em; color: var(--text-primary); }
 /* CGNAT egress badge — compact micro-tag flush left of the IP. It now shares
-   the theme-secondary tinted capsule palette with PPPoE / 在线 / 节点正常, so
+   the theme-secondary tinted capsule palette with PPPoE / 在线 / 运行流畅, so
    the WAN topology tags and the health pills speak one colour language. */
 .fl-cgnat-badge {
   flex: none; display: inline-flex; align-items: center;

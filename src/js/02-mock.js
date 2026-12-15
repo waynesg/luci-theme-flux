@@ -77,7 +77,7 @@
     hw: { cpu: 4.2, memUsed: 766, memTotal: 4896, diskUsed: 1.2, diskTotal: 4.8, temp: 33.6 },
     traffic: { rx: [], tx: [], peakRx: 128.4 * 1048576, peakTx: 52.1 * 1048576 },
     clients: seedClients(),
-    proxyLatency: 21,
+    load: { load1: 0.32, load5: 0.28, load15: 0.25 },
     /* v3.9.141 — wireless capability payload.  Default OFF so the mock
        preview keeps the exact wired-only layout; the live adapter receives
        the same shape from /cgi-bin/flux-api.  enableWirelessDemo() below
@@ -124,7 +124,9 @@
     data.tx = drift(data.tx, 2 * 1048576, 0.2 * 1048576, 60 * 1048576);
     data.conns = Math.round(drift(data.conns, 12, 120, 900));
     data.wan.latency = Math.max(1, Math.round(drift(data.wan.latency, 2, 1, 40)));
-    data.proxyLatency = Math.round(drift(data.proxyLatency, 6, 5, 180));
+    data.load.load1 = +drift(data.load.load1, 0.12, 0.02, 5.2).toFixed(2);
+    data.load.load5 = +drift(data.load.load5, 0.08, 0.02, 4.6).toFixed(2);
+    data.load.load15 = +drift(data.load.load15, 0.05, 0.02, 4.2).toFixed(2);
     data.hw.cpu = +drift(data.hw.cpu, 2.4, 0.4, 62).toFixed(1);
     data.hw.temp = +drift(data.hw.temp, .5, 28, 78).toFixed(1);
     data.hw.memUsed = +drift(data.hw.memUsed, 4, 600, 4400).toFixed(0);

@@ -88,27 +88,6 @@ fi
 
 NOW=$(date +%s)
 
-# Real proxy latency (ms): read the selected/best node delay from the local
-# OpenClash controller, cached for 10s so the 1s dashboard poll stays cheap.
-PROXY_LATENCY=0
-PCACHE=/tmp/flux-proxy-latency
-if [ -f "$PCACHE" ]; then
-    read _pts _pval < "$PCACHE" 2>/dev/null
-    if [ -n "$_pts" ] && [ $((NOW - _pts)) -lt 10 ]; then PROXY_LATENCY=${_pval:-0}; fi
-fi
-if [ "$PROXY_LATENCY" = "0" ]; then
-    OC_YAML=$(grep -rl '^external-controller:' /etc/openclash/*.yaml 2>/dev/null | head -1)
-    if [ -n "$OC_YAML" ]; then
-        OC_SECRET=$(sed -n 's/^secret:[[:space:]]*//p' "$OC_YAML" | head -1)
-        OC_JSON=$(curl -s -m 2 -H "Authorization: Bearer $OC_SECRET" http://127.0.0.1:9090/proxies 2>/dev/null)
-        if [ -n "$OC_JSON" ]; then
-            PV=$(printf '%s' "$OC_JSON" | jq -r '[.proxies | to_entries[] | .value.history[-1].delay // empty] | map(select(. > 0)) | min // 0' 2>/dev/null)
-            case "$PV" in ''|*[!0-9]*) PROXY_LATENCY=0 ;; *) PROXY_LATENCY=$PV ;; esac
-        fi
-    fi
-    printf '%s %s\n' "$NOW" "$PROXY_LATENCY" > "$PCACHE" 2>/dev/null
-fi
-
 # v3.9.141 — wireless radios + association table. The probe returns
 # {hasWireless:false,radios:[],assoc:{}} fast on wired-only boxes, so the
 # snapshot shape simply gains an inert field and the wired UI is untouched.
@@ -121,7 +100,7 @@ fi
 # hard-coded private subnet, which showed one site's network at another).
 LAN_IP=$(ubus call network.interface.lan status 2>/dev/null | jq -r '.["ipv4-address"][0].address // ""' 2>/dev/null)
 
-printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson proxyLatency "$PROXY_LATENCY" --argjson wireless "$_WIRELESS" --arg lanip "$LAN_IP" ' 
+printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS" --arg lanip "$LAN_IP" ' 
   def num: if . == null then 0 elif (type=="number") then . elif (type=="string") then (tonumber? // 0) else 0 end;
   def ver_of: (. // "") | split(" ") | (.[1] // "") | split("-") | .[0];
   . as $s
@@ -199,6 +178,11 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson proxyLatency "$PROXY_
           }
         ]
       ),
+      load: {
+        load1: (($s.load.load1 // 0) | num),
+        load5: (($s.load.load5 // 0) | num),
+        load15: (($s.load.load15 // 0) | num)
+      },
       hw: {
         cpu: ($s.cpu_percent // 0),
         memUsed: (((($mem.total // 0) - ($mem.available // 0)) / 1048576) | floor),
@@ -248,7 +232,6 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson proxyLatency "$PROXY_
           )
         ]
       ),
-      proxyLatency: $proxyLatency,
       historyDays: $historyDays,
       historySince: $historySince,
       ctAcct: $ctAcct,

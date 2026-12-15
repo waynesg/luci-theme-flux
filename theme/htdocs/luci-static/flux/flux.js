@@ -265,7 +265,7 @@ window.Flux.fmt = function (tpl) {
     'kpi-wan': '<circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18"/>',
     'kpi-nat': '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 10h6l-2-2M15 14H9l2 2"/>',
     'kpi-mem': '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11v2M10.5 11v2M14 11v2M17.5 11v2M6 17v2M10 17v2M14 17v2M18 17v2"/>',
-    'kpi-proxy': '<path d="M12 14l3.5-3.5"/><path d="M4.6 17a9 9 0 1 1 14.8 0"/><circle cx="12" cy="14" r="1.5"/>'
+    'kpi-load': '<path d="M3 12h3l2-5 3 10 2.5-7 2 4h5.5"/>'
   };
 
   /* Back-compat aliases: earlier builds saved these names.  Do NOT alias the
@@ -1112,7 +1112,7 @@ window.Flux.fmt = function (tpl) {
     hw: { cpu: 4.2, memUsed: 766, memTotal: 4896, diskUsed: 1.2, diskTotal: 4.8, temp: 33.6 },
     traffic: { rx: [], tx: [], peakRx: 128.4 * 1048576, peakTx: 52.1 * 1048576 },
     clients: seedClients(),
-    proxyLatency: 21,
+    load: { load1: 0.32, load5: 0.28, load15: 0.25 },
     /* v3.9.141 — wireless capability payload.  Default OFF so the mock
        preview keeps the exact wired-only layout; the live adapter receives
        the same shape from /cgi-bin/flux-api.  enableWirelessDemo() below
@@ -1159,7 +1159,9 @@ window.Flux.fmt = function (tpl) {
     data.tx = drift(data.tx, 2 * 1048576, 0.2 * 1048576, 60 * 1048576);
     data.conns = Math.round(drift(data.conns, 12, 120, 900));
     data.wan.latency = Math.max(1, Math.round(drift(data.wan.latency, 2, 1, 40)));
-    data.proxyLatency = Math.round(drift(data.proxyLatency, 6, 5, 180));
+    data.load.load1 = +drift(data.load.load1, 0.12, 0.02, 5.2).toFixed(2);
+    data.load.load5 = +drift(data.load.load5, 0.08, 0.02, 4.6).toFixed(2);
+    data.load.load15 = +drift(data.load.load15, 0.05, 0.02, 4.2).toFixed(2);
     data.hw.cpu = +drift(data.hw.cpu, 2.4, 0.4, 62).toFixed(1);
     data.hw.temp = +drift(data.hw.temp, .5, 28, 78).toFixed(1);
     data.hw.memUsed = +drift(data.hw.memUsed, 4, 600, 4400).toFixed(0);
@@ -1957,7 +1959,7 @@ window.Flux.fmt = function (tpl) {
     { id: 'mem',     name: '内存占用', source: 'mem',     defaultOn: true },
     { id: 'wan',     name: 'WAN 信息', source: 'wan',     defaultOn: true },
     { id: 'nat',     name: 'NAT 类型', source: 'nat',     defaultOn: true },
-    { id: 'proxy',   name: '代理延迟', source: 'proxy',   defaultOn: true }
+    { id: 'load',    name: '系统负载', source: 'load',    defaultOn: true }
   ];
   F.CARD_DEFS = CARD_DEFS;
   F.cardName = function (id) {
@@ -1986,7 +1988,7 @@ window.Flux.fmt = function (tpl) {
       if (c.order.indexOf(d.id) < 0) { c.order.push(d.id); c.on[d.id] = d.defaultOn; }
     });
     /* v1 -> v2 migration: the strip expanded from 8 to 10 cards.  A saved v1
-       layout had temp/proxy/mem off or absent; open all ten so the dual-row
+       layout had temp/load/mem off or absent; open all ten so the dual-row
        grid shows up immediately after an upgrade, while keeping the user's
        saved card order.  Persist the migration once. */
     if (c.v !== 2) {
@@ -2171,10 +2173,6 @@ window.Flux.fmt = function (tpl) {
     });
     return wrap;
   }
-  function proxyVal(s) {
-    const v = Number(s && s.proxyLatency);
-    return isFinite(v) && v > 0 ? Math.round(v) + ' ms' : F._('未启用');
-  }
   function hasTemp(s) {
     const v = Number(s && s.hw && s.hw.temp);
     return isFinite(v) && v > 0;
@@ -2212,29 +2210,36 @@ window.Flux.fmt = function (tpl) {
     if (!isFinite(mb) || mb <= 0) return '0 MB';
     return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
   }
-  /* Proxy latency grading drives BOTH the hero value colour and the top-right
-     capsule.  Four tiers, aligned to the site-wide status palette:
-       <=0 (no node / probe failed)  -> off    (neutral, "未启用")
-       1–80 ms                       -> good   (theme SECONDARY, healthy link)
-       81–150 ms                     -> warn   (amber, degraded)
-       >150 ms                       -> alert  (red, timeout / effectively down)
-     A "timeout/disconnect" is conveyed by a failed probe landing at 0; when a
-     measure does arrive it is tiered by threshold so the capsule and the ms
-     value always agree on severity. */
-  function proxyGrade(s) {
-    const v = Number(s && s.proxyLatency);
-    if (!isFinite(v) || v <= 0) return { cls: 'off', ms: 0 };
-    const ms = Math.round(v);
-    if (ms <= 80) return { cls: 'good', ms };
-    if (ms <= 150) return { cls: 'warn', ms };
-    return { cls: 'alert', ms };
+  /* System load grading drives BOTH the hero value colour and the top-right
+     capsule.  load1 is compared against the CPU core count so the thresholds
+     stay meaningful on 1-core and 8-core boxes alike:
+       ratio < 0.7  -> good   (emerald hero + theme SECONDARY capsule)
+       0.7 .. 1.0   -> warn   (amber, elevated)
+       > 1.0        -> alert  (red, overloaded)
+     Data is the native OpenWrt load average (ubus system info / procfs), so
+     the card works on any clean firmware with no proxy app installed. */
+  function loadParts(s) {
+    const l = (s && s.load) || {};
+    const n = v => { const x = Number(v); return isFinite(x) && x >= 0 ? x : 0; };
+    const cores = Number(s && s.hw && s.hw.cores) || Number(s && s.board && s.board.cores) || 2;
+    return { l1: n(l.load1), l5: n(l.load5), l15: n(l.load15), cores: cores };
   }
-  function proxyStateLabel(s) {
-    const c = proxyGrade(s).cls;
-    return c === 'off' ? F._('未检测到节点')
-         : c === 'warn' ? F._('节点延迟偏高')
-         : c === 'alert' ? F._('节点超时 · 请检查代理')
-         : F._('节点正常 · 丢包 0%');
+  function loadGrade(s) {
+    const p = loadParts(s);
+    const ratio = p.l1 / (p.cores || 2);
+    if (ratio > 1) return { cls: 'alert', v: p.l1 };
+    if (ratio >= 0.7) return { cls: 'warn', v: p.l1 };
+    return { cls: 'good', v: p.l1 };
+  }
+  function loadStateLabel(s) {
+    const c = loadGrade(s).cls;
+    return c === 'alert' ? F._('高负载')
+         : c === 'warn' ? F._('负载偏高')
+         : F._('运行流畅');
+  }
+  function loadSubLine(s) {
+    const p = loadParts(s);
+    return F.fmt(F._('5m: %s · 15m: %s · %d 核'), p.l5.toFixed(2), p.l15.toFixed(2), p.cores);
   }
   /* Full-cone style label for the NAT hero value. */
   function natConeEn(wan) {
@@ -2379,22 +2384,14 @@ window.Flux.fmt = function (tpl) {
         second = foot(F.fmt(F._('%s · UPnP %s'), natType(wan), F._(upnpOn ? '开启' : '关闭')));
         break;
       }
-      case 'proxy': {
-        const g = proxyGrade(s);
-        first = mk('', 'mono proxy-' + g.cls);
-        if (g.cls === 'off') {
-          first.lastChild.appendChild(document.createTextNode(F._('代理未启用')));
-        } else {
-          /* Keep the translated "延迟: %s ms" template intact, but split at the
-             colon so only the caption is neutral ink — the numeric latency
-             keeps its severity-tier colour (emerald / amber / red). */
-          const full = F.fmt(F._('延迟: %s ms'), g.ms);
-          const ci = full.search(/[:：]/);
-          const label = ci > 0 ? full.slice(0, ci + 1) : full;
-          first.lastChild.appendChild(F.el('span', 'kpi-proxy-label', label));
-          first.lastChild.appendChild(document.createTextNode(full.slice(label.length)));
-        }
-        second = foot(proxyStateLabel(s));
+      case 'load': {
+        const g = loadGrade(s);
+        first = mk('', 'mono load-' + g.cls);
+        /* Caption "负载:" stays neutral ink; only the numeric average carries
+           the severity tier (emerald / amber / red). */
+        first.lastChild.appendChild(F.el('span', 'kpi-load-label', F._('负载:') + ' '));
+        first.lastChild.appendChild(document.createTextNode(g.v.toFixed(2)));
+        second = foot(loadSubLine(s));
         break;
       }
       default:
@@ -2414,10 +2411,10 @@ window.Flux.fmt = function (tpl) {
     const mid = F.el('div', 'kpi-d-mid');
     const bot = F.el('div', 'kpi-d-bottom');
     /* badgeTone drives the top-right capsule skin. Healthy/online states use
-       'live' (theme secondary, same capsule as 在线/节点正常/已连接); degraded
-       uses 'warn' (amber), timeout 'alert' (red). Live telemetry badges (实时
-       CPU temp / memory usage %) and the WAN protocol badge (PPPOE) also use
-       'live' so the whole strip speaks one secondary-tinted colour language. */
+       'live' (theme secondary, same capsule as 在线/已连接); degraded uses
+       'warn' (amber), overload 'alert' (red). Live telemetry badges (实时 CPU
+       temp / memory usage %), the WAN protocol badge (PPPOE) and a low system
+       load also use 'live' so the strip speaks one secondary-tinted language. */
     let cat = '', badge = null, badgeTone = '', main, extra = null, tail = null, detailBandBadges = null;
 
     switch (id) {
@@ -2506,18 +2503,14 @@ window.Flux.fmt = function (tpl) {
         main = F.el('span', 'kpi-d-main sm ' + natGrade(wan), `${natConeEn(wan)} (${natType(wan)})`);
         bot.textContent = F.fmt(F._('UPnP 已开启 · 映射 %d 条'), (s.conntrack || []).length || 12);
         break;
-      case 'proxy': {
-        const g = proxyGrade(s);
-        /* Capsule text + tone follow the same severity tier as the ms value. */
-        cat = F._('代理延迟');
-        badge = g.cls === 'off' ? F._('未启用')
-              : g.cls === 'warn' ? F._('延迟偏高')
-              : g.cls === 'alert' ? F._('超时') : F._('节点正常');
-        badgeTone = g.cls === 'good' ? 'live' : (g.cls === 'warn' || g.cls === 'alert') ? g.cls : '';
-        main = F.el('span', 'kpi-d-main mono proxy-' + g.cls, g.cls === 'off' ? F._('未启用') : `${g.ms} ms`);
-        bot.textContent = g.cls === 'off' ? F._('未检测到代理节点')
-                        : g.cls === 'alert' ? F._('节点超时 · 请检查代理')
-                        : F._('节点延迟 · 丢包 0%');
+      case 'load': {
+        const g = loadGrade(s);
+        /* Capsule text + tone and the hero ink share one severity tier. */
+        cat = F._('系统负载');
+        badge = loadStateLabel(s);
+        badgeTone = g.cls === 'good' ? 'live' : g.cls;
+        main = F.el('span', 'kpi-d-main mono load-' + g.cls, g.v.toFixed(2));
+        bot.textContent = loadSubLine(s);
         break;
       }
       default:
@@ -5450,7 +5443,7 @@ window.Flux.fmt = function (tpl) {
   var UCI_CARD_IDS = {
     network: 'online', devices: 'clients', rx: 'rx', tx: 'tx',
     conns: 'conns', cpu_temp: 'temp', wan: 'wan', nat: 'nat',
-    memory: 'mem', proxy: 'proxy'
+    memory: 'mem', system_load: 'load'
   };
   var CARD_UCI_IDS = {};
   Object.keys(UCI_CARD_IDS).forEach(function (k) { CARD_UCI_IDS[UCI_CARD_IDS[k]] = k; });

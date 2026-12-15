@@ -252,12 +252,6 @@ msgstr ""
 msgid "今日流量"
 msgstr ""
 
-msgid "代理延迟"
-msgstr ""
-
-msgid "代理未启用"
-msgstr ""
-
 msgid "仪表盘"
 msgstr ""
 
@@ -525,9 +519,6 @@ msgstr ""
 msgid "底噪 %s dBm"
 msgstr ""
 
-msgid "延迟: %s ms"
-msgstr ""
-
 msgid "当前为 DHCP / 静态 IP 内网环境，非 CGNAT"
 msgstr ""
 
@@ -708,19 +699,10 @@ msgstr ""
 msgid "未保存的更改 · 点击「保存配置」写入 /etc/config/dhcp"
 msgstr ""
 
-msgid "未启用"
-msgstr ""
-
 msgid "未启用静态租约（当前为动态分配）"
 msgstr ""
 
 msgid "未找到匹配的终端设备"
-msgstr ""
-
-msgid "未检测到代理节点"
-msgstr ""
-
-msgid "未检测到节点"
 msgstr ""
 
 msgid "未知协议"
@@ -1017,24 +999,6 @@ msgstr ""
 msgid "色相"
 msgstr ""
 
-msgid "节点延迟 · 丢包 0%"
-msgstr ""
-
-msgid "节点正常"
-msgstr ""
-
-msgid "节点正常 · 丢包 0%"
-msgstr ""
-
-msgid "延迟偏高"
-msgstr ""
-
-msgid "节点延迟偏高"
-msgstr ""
-
-msgid "节点超时 · 请检查代理"
-msgstr ""
-
 msgid "荧光青柠"
 msgstr ""
 
@@ -1265,4 +1229,22 @@ msgid "隐藏密码"
 msgstr ""
 
 msgid "超时"
+msgstr ""
+
+msgid "系统负载"
+msgstr ""
+
+msgid "运行流畅"
+msgstr ""
+
+msgid "负载偏高"
+msgstr ""
+
+msgid "高负载"
+msgstr ""
+
+msgid "负载:"
+msgstr ""
+
+msgid "5m: %s · 15m: %s · %d 核"
 msgstr ""

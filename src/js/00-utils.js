@@ -264,7 +264,7 @@ window.Flux.fmt = function (tpl) {
     'kpi-wan': '<circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18"/>',
     'kpi-nat': '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 10h6l-2-2M15 14H9l2 2"/>',
     'kpi-mem': '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11v2M10.5 11v2M14 11v2M17.5 11v2M6 17v2M10 17v2M14 17v2M18 17v2"/>',
-    'kpi-proxy': '<path d="M12 14l3.5-3.5"/><path d="M4.6 17a9 9 0 1 1 14.8 0"/><circle cx="12" cy="14" r="1.5"/>'
+    'kpi-load': '<path d="M3 12h3l2-5 3 10 2.5-7 2 4h5.5"/>'
   };
 
   /* Back-compat aliases: earlier builds saved these names.  Do NOT alias the
