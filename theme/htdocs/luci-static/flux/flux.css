@@ -723,6 +723,15 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-panel + .fl-panel {
     position: relative; inset: auto;
     max-height: 416px;
   }
+  /* Single-column flow has no equal-height baseline: drop the desktop row
+     quantiser/snap so cards keep their natural two-line height. */
+  .fl-clients .fl-tbody.is-fitted { scroll-snap-type: none; }
+  .fl-clients .fl-tbody.is-fitted > .fl-tr,
+  .fl-clients .fl-tbody.is-fitted > .fl-client-divider,
+  .fl-clients .fl-tbody.is-fitted > .fl-client-tip {
+    height: auto !important; min-height: 0 !important; scroll-snap-align: none;
+  }
+  .fl-clients .fl-tbody.is-fitted > .fl-client-tip { margin: 10px 8px 4px; }
 }
 @media (max-width: 820px) {
   /* The rail keeps its fixed width at every viewport: no collapsed/hidden
@@ -1369,14 +1378,47 @@ html[data-mode="dark"] .fl-dns-pill:hover, html[data-mode="dark"] .fl-copy-pill:
 }
 /* Relative shell: flexes to the leftover height but has zero intrinsic size. */
 .fl-client-scroll-shell { position: relative; flex: 1; min-height: 0; }
-/* Absolute list: fills the shell, scrolls internally, never sizes the grid. */
+/* Absolute list: fills the shell, scrolls internally, never sizes the grid.
+   The scrollport stops 12px above the card border (its own bottom safe area)
+   AND carries a 12px content gutter.  With the JS row fitter this makes
+   clientHeight === N * rowHeight exactly, so every snap position ends on a
+   whole row, with a permanent 12px breathing gap to the card border. */
 .fl-clients .fl-tbody {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0 0 12px 0;
   overflow-y: auto; overflow-x: hidden;
-  overscroll-behavior: auto; scrollbar-width: thin;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(71, 85, 105, .42) transparent;
+  padding-bottom: 12px;
 }
 .fl-clients .fl-tbody::-webkit-scrollbar { width: 6px; }
-.fl-clients .fl-tbody::-webkit-scrollbar-thumb { background: var(--grid-line-strong); border-radius: 999px; }
+.fl-clients .fl-tbody::-webkit-scrollbar-track { background: transparent; }
+.fl-clients .fl-tbody::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, .42);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+html[data-mode="dark"] .fl-clients .fl-tbody { scrollbar-color: rgba(148, 163, 184, .32) transparent; }
+html[data-mode="dark"] .fl-clients .fl-tbody::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .32); }
+/* Fitted mode (desktop equal-height row only): every slot in the scroll
+   stream is exactly one quantised row, so scroll snapping can only ever land
+   on a full row. --fl-client-row-fit is computed from the REAL leftover
+   height by fitClientRows(); it tracks density/font-scale/theme changes. */
+.fl-clients .fl-tbody.is-fitted { scroll-snap-type: y mandatory; }
+.fl-clients .fl-tbody.is-fitted > .fl-tr,
+.fl-clients .fl-tbody.is-fitted > .fl-client-divider,
+.fl-clients .fl-tbody.is-fitted > .fl-client-tip {
+  height: var(--fl-client-row-fit, auto);
+  min-height: var(--fl-client-row-fit, auto);
+  box-sizing: border-box;
+  /* Both edges are snap points: because rows are contiguous they share the
+     same grid, but the LAST row's edge gives the browser a legal resting
+     spot exactly one screen above the 12px content gutter. */
+  scroll-snap-align: start end;
+}
+.fl-clients .fl-tbody.is-fitted > .fl-client-tip { margin: 0 8px; }
 .fl-table { width: 100%; }
 .fl-tr {
   display: grid;
@@ -3577,6 +3619,15 @@ html[data-flux-density="compact"] #maincontent .cbi-section { margin-bottom: 12p
     height: auto !important; max-height: none !important;
     overflow: visible !important;
   }
+  /* The desktop integer-row fitter must never leak into the flowing phone
+     list; otherwise two-line cards would be squashed to one quantised row. */
+  .fl-clients .fl-tbody.is-fitted { scroll-snap-type: none; }
+  .fl-clients .fl-tbody.is-fitted > .fl-tr,
+  .fl-clients .fl-tbody.is-fitted > .fl-client-divider,
+  .fl-clients .fl-tbody.is-fitted > .fl-client-tip {
+    height: auto !important; min-height: 0 !important; scroll-snap-align: none;
+  }
+  .fl-clients .fl-tbody.is-fitted > .fl-client-tip { margin: 10px 8px 4px; }
   .fl-clients .fl-table { flex: none !important; height: auto !important; }
   .fl-clients .fl-th { display: none !important; }
   .fl-client-row {

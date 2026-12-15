@@ -3350,6 +3350,16 @@ window.Flux.fmt = function (tpl) {
   let searchQuery = '';
   let searchBox = null, searchInput = null, searchClear = null, searchBtn = null;
 
+  /* Desktop equal-height fitter.  The clients card borrows its height from
+     the hardware card, so the leftover scroll viewport is rarely an exact
+     multiple of a row.  Without quantising, the last device is sliced in
+     half by the card border.  The CSS scrollport already reserves 12px above
+     the border; we spread that exact viewport over an integer number of rows
+     and keep a further 12px content gutter.  Mandatory snap then makes every
+     resting position show whole rows only, with a permanent bottom gap. */
+  const CLIENT_BOTTOM_GAP = 12;
+  let fitCount = -1, fitViewport = -1, fitEnv = '', fitRO = null;
+
   /* v3.9.159 — per-row DOM reuse.  A live tick fires every second; the old
      renderTable blew away `tbody.innerHTML` and rebuilt every row (device
      icon SVG, access capsule, two sparkline SVGs, rates, totals).  On a busy
@@ -3623,6 +3633,90 @@ window.Flux.fmt = function (tpl) {
       (Number(b.since) || 0) - (Number(a.since) || 0));
   }
 
+  /* Quantise the desktop list so clientHeight === N * rowHeight + 12px.
+     Called only when the viewport or the slot count changes — never on every
+     1s tick.  `position:absolute` is the desktop equal-height signal; the
+     single-column/mobile layout deliberately falls back to natural flow. */
+  function fitClientRows() {
+    if (!tbody) return;
+    const probe = tbody.querySelector('.fl-client-row');
+    const desktop = getComputedStyle(tbody).position === 'absolute';
+    const root = document.documentElement;
+    const env = [root.getAttribute('data-flux-scale'),
+                 root.getAttribute('data-flux-density'),
+                 root.getAttribute('data-mode')].join('|');
+    if (!desktop || !probe) {
+      if (tbody.classList.contains('is-fitted') || tbody.style.getPropertyValue('--fl-client-row-fit')) {
+        tbody.classList.remove('is-fitted');
+        tbody.style.removeProperty('--fl-client-row-fit');
+      }
+      fitCount = tbody.children.length;
+      fitViewport = tbody.clientHeight;
+      fitEnv = env;
+      return;
+    }
+
+    const viewport = tbody.clientHeight;
+    const count = tbody.children.length;
+    if (count === fitCount && viewport === fitViewport && env === fitEnv &&
+        tbody.classList.contains('is-fitted')) return;
+    fitCount = count;
+    fitViewport = viewport;
+    fitEnv = env;
+
+    /* Measure the NATURAL height with the override temporarily lifted, then
+       restore it.  Density / font-scale changes are therefore picked up from
+       the live DOM instead of being hard-coded here. */
+    const prev = tbody.style.getPropertyValue('--fl-client-row-fit');
+    tbody.style.removeProperty('--fl-client-row-fit');
+    const natural = probe.getBoundingClientRect().height;
+    if (prev) tbody.style.setProperty('--fl-client-row-fit', prev);
+    if (!natural || !isFinite(natural)) return;
+
+    /* CSS already lifted the scrollport bottom by CLIENT_BOTTOM_GAP via
+       `inset: 0 0 12px 0`; clientHeight is therefore the exact row canvas. */
+    const usable = viewport;
+    if (usable <= 0) return;
+    const rows = Math.max(1, Math.round(usable / natural));
+    const rowH = usable / rows;
+    if (!isFinite(rowH) || rowH < 24) return;
+
+    tbody.style.setProperty('--fl-client-row-fit', rowH.toFixed(3) + 'px');
+    tbody.classList.add('is-fitted');
+
+    alignFittedScroll();
+  }
+
+  /* Native smooth scrolling is left alone; only AFTER the gesture settles do
+     we park the scrollport on the row grid.  At the very bottom the 12px
+     content gutter would otherwise leave the viewport 12px off-grid, which
+     shows a sliver of the previous row at the top. */
+  function alignFittedScroll() {
+    if (!tbody || !tbody.classList.contains('is-fitted')) return;
+    const rowH = parseFloat(tbody.style.getPropertyValue('--fl-client-row-fit'));
+    if (!rowH || !isFinite(rowH)) return;
+    const max = tbody.scrollHeight - tbody.clientHeight;
+    let target = Math.round(tbody.scrollTop / rowH) * rowH;
+    if (target > max) target = Math.floor(max / rowH) * rowH;
+    if (Math.abs(target - tbody.scrollTop) <= 0.5) return;
+    const behavior = tbody.style.scrollBehavior;
+    tbody.style.scrollBehavior = 'auto';
+    tbody.scrollTop = target;
+    tbody.style.scrollBehavior = behavior;
+  }
+
+  function bindClientFit() {
+    if (fitRO || !tbody) return;
+    tbody.addEventListener('scrollend', alignFittedScroll);
+    if (typeof ResizeObserver === 'function') {
+      fitRO = new ResizeObserver(() => fitClientRows());
+      fitRO.observe(tbody);
+      if (tbody.parentElement) fitRO.observe(tbody.parentElement);
+    } else {
+      window.addEventListener('resize', fitClientRows);
+    }
+  }
+
   function renderTable() {
     if (!tbody) return;
     const s = F.snapshot();
@@ -3706,6 +3800,7 @@ window.Flux.fmt = function (tpl) {
       } else {
         tbody.appendChild(F.el('div', 'fl-empty', F._('暂无设备')));
       }
+      fitClientRows();
       return;
     }
 
@@ -3754,6 +3849,7 @@ window.Flux.fmt = function (tpl) {
     rowCache.forEach((entry, key) => {
       if (!wanted.has(key)) { if (entry.el.parentNode) entry.el.parentNode.removeChild(entry.el); rowCache.delete(key); }
     });
+    fitClientRows();
   }
 
   /* Compact separator row above the backfilled offline devices.  Reuses a
@@ -4469,8 +4565,14 @@ window.Flux.fmt = function (tpl) {
     renderTable();
   }
 
-  F.initClients = function (mount) { mount.appendChild(clientPanel()); bindSearchShortcut(); renderTable(); };
+  F.initClients = function (mount) {
+    mount.appendChild(clientPanel());
+    bindSearchShortcut();
+    bindClientFit();
+    renderTable();
+  };
   F.renderClients = renderTable;
+  F.fitClients = fitClientRows;   // exposed for console/QA verification
 })(window.Flux);
 
 

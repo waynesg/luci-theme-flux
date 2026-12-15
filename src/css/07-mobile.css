@@ -344,6 +344,15 @@
     height: auto !important; max-height: none !important;
     overflow: visible !important;
   }
+  /* The desktop integer-row fitter must never leak into the flowing phone
+     list; otherwise two-line cards would be squashed to one quantised row. */
+  .fl-clients .fl-tbody.is-fitted { scroll-snap-type: none; }
+  .fl-clients .fl-tbody.is-fitted > .fl-tr,
+  .fl-clients .fl-tbody.is-fitted > .fl-client-divider,
+  .fl-clients .fl-tbody.is-fitted > .fl-client-tip {
+    height: auto !important; min-height: 0 !important; scroll-snap-align: none;
+  }
+  .fl-clients .fl-tbody.is-fitted > .fl-client-tip { margin: 10px 8px 4px; }
   .fl-clients .fl-table { flex: none !important; height: auto !important; }
   .fl-clients .fl-th { display: none !important; }
   .fl-client-row {

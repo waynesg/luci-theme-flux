@@ -347,6 +347,15 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-panel + .fl-panel {
     position: relative; inset: auto;
     max-height: 416px;
   }
+  /* Single-column flow has no equal-height baseline: drop the desktop row
+     quantiser/snap so cards keep their natural two-line height. */
+  .fl-clients .fl-tbody.is-fitted { scroll-snap-type: none; }
+  .fl-clients .fl-tbody.is-fitted > .fl-tr,
+  .fl-clients .fl-tbody.is-fitted > .fl-client-divider,
+  .fl-clients .fl-tbody.is-fitted > .fl-client-tip {
+    height: auto !important; min-height: 0 !important; scroll-snap-align: none;
+  }
+  .fl-clients .fl-tbody.is-fitted > .fl-client-tip { margin: 10px 8px 4px; }
 }
 @media (max-width: 820px) {
   /* The rail keeps its fixed width at every viewport: no collapsed/hidden
