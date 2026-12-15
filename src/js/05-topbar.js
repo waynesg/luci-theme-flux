@@ -480,11 +480,10 @@
     const mid = F.el('div', 'kpi-d-mid');
     const bot = F.el('div', 'kpi-d-bottom');
     /* badgeTone drives the top-right capsule skin. Healthy/online states use
-       'live' (theme secondary, same capsule as PPPoE/已连接); degraded uses
-       'warn' (amber), timeout 'alert' (red). Live telemetry badges (实时 CPU
-       temp / memory usage %) also use 'live' so they match the online pills.
-       Only the static protocol badge (PPPOE) leaves it empty and keeps the
-       neutral matte capsule, aligned with the CGNAT tag below. */
+       'live' (theme secondary, same capsule as 在线/节点正常/已连接); degraded
+       uses 'warn' (amber), timeout 'alert' (red). Live telemetry badges (实时
+       CPU temp / memory usage %) and the WAN protocol badge (PPPOE) also use
+       'live' so the whole strip speaks one secondary-tinted colour language. */
     let cat = '', badge = null, badgeTone = '', main, extra = null, tail = null, detailBandBadges = null;
 
     switch (id) {
@@ -560,7 +559,7 @@
       }
       case 'netinfo':
       case 'wan':
-        cat = F._('WAN 信息'); badge = `${wan.proto}`;
+        cat = F._('WAN 信息'); badge = `${wan.proto}`; badgeTone = 'live';
         /* Privacy mode: redact the WAN IP and gateway, keep the label/proto
            legible. Full values stay in title for hover/copy. */
         main = F.el('span', 'kpi-d-main mono sm fl-private', wan.ip || '—');

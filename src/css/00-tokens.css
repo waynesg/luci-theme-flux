@@ -168,7 +168,7 @@
        ok      emerald — connected / healthy
        warn    amber   — degraded (latency 50–150 ms)
        alert   red     — genuine fault (latency >150 ms / timeout)
-       neutral matte   — informational / inactive (CGNAT, standby, counts)
+       neutral matte   — informational / inactive (standby, counts, no-egress)
      Mirrors the global "在线 · 100% 健康" emerald ink. */
   --pill-ok-bg: rgba(16, 185, 129, 0.10);
   --pill-ok-fg: #059669;
