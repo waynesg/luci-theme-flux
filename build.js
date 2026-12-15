@@ -114,7 +114,7 @@ if (fs.existsSync(fontSrc)) {
 
 /* CGI bridges shipped by the theme.  The deploy script installs these into
  * /www/cgi-bin; keeping them in dist makes the package self-contained. */
-for (const f of ['flux-api', 'flux-settings', 'flux-client', 'flux-snapshot-native.sh']) {
+for (const f of ['flux-api', 'flux-wireless', 'flux-settings', 'flux-client', 'flux-snapshot-native.sh']) {
   const p = path.join(ROOT, 'theme', 'cgi-bin', f);
   if (fs.existsSync(p)) write(path.join(OUT, 'cgi-bin', f), read(p));
 }

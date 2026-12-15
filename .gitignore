@@ -39,3 +39,9 @@ luci-indexcache*
 luci-modulecache/
 *.pyc
 __pycache__/
+
+# Dev-only artifacts — useful locally, never shipped in the package.
+# Screenshot archive (20 MB) and one-off legacy deploy helpers.
+docs/
+deploy-login.sh
+scripts/30_luci-theme-flux
