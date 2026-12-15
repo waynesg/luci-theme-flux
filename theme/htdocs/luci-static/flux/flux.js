@@ -1251,6 +1251,11 @@ window.Flux.fmt = function (tpl) {
       if (F.toast) F.toast(F._('模拟模式：别名仅保存在本地'));
       return { ok: true, localOnly: true };
     },
+    /* Mock has no router-side store: report no server profiles so the sync
+       simply keeps the localStorage cache (same behaviour as an offline box). */
+    async getClientProfiles() { return { ok: true, clients: {}, localOnly: true }; },
+    async saveClientProfiles(items) { return { ok: true, saved: (items || []).length, localOnly: true }; },
+    async deleteClientProfile(mac, field) { return { ok: true, removed: true, localOnly: true }; },
     async reboot() { F.toast(F._('模拟模式：重启指令已忽略')); }
   };
 })(window.Flux);
@@ -1521,6 +1526,47 @@ window.Flux.fmt = function (tpl) {
             method: 'POST', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'icon', mac, icon })
+          });
+          const j = res.ok ? await res.json() : null;
+          return j && j.ok ? j : { ok: false, localOnly: true };
+        } catch (e) { return { ok: false, localOnly: true }; }
+      },
+      /* Full {mac:{name,icon}} custom-identity map from /etc/config/flux.
+         Called once at dashboard init so a fresh browser recovers the router-
+         side aliases/icons; failure degrades to the localStorage cache. */
+      async getClientProfiles() {
+        try {
+          const res = await fetch('/cgi-bin/flux-client?t=' + Date.now(), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'get' })
+          });
+          const j = res.ok ? await res.json() : null;
+          return j && j.ok && j.clients ? { ok: true, clients: j.clients }
+                                        : { ok: false, clients: {} };
+        } catch (e) { return { ok: false, clients: {} }; }
+      },
+      /* Bulk upsert for the one-time localStorage -> UCI migration. */
+      async saveClientProfiles(items) {
+        if (!Array.isArray(items) || !items.length) return { ok: true, saved: 0 };
+        try {
+          const res = await fetch('/cgi-bin/flux-client?t=' + Date.now(), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'batch', items })
+          });
+          const j = res.ok ? await res.json() : null;
+          return j && j.ok ? j : { ok: false, saved: 0 };
+        } catch (e) { return { ok: false, saved: 0 }; }
+      },
+      /* Clear one client's alias / icon in UCI (reset path). */
+      async deleteClientProfile(mac, field) {
+        if (!mac) return { ok: false };
+        try {
+          const res = await fetch('/cgi-bin/flux-client?t=' + Date.now(), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'remove', mac, field: field || '' })
           });
           const j = res.ok ? await res.json() : null;
           return j && j.ok ? j : { ok: false, localOnly: true };
@@ -3069,6 +3115,9 @@ window.Flux.fmt = function (tpl) {
 
   const KEY = 'flux_client_profiles';
   const EVENT = 'flux:clientprofiles';
+  /* One-shot migration flag: once the browser's legacy localStorage profiles
+     have been pushed to the router, don't re-send them on every load. */
+  const MIGRATED_KEY = 'flux_client_profiles_migrated';
   /* 26 physical-form outlines grouped into five picker categories.  The
      picker is a two-layer control: an underline tab bar (categories) above a
      4-column tile grid (icons).  Every icon name here resolves in F.icon(). */
@@ -3323,7 +3372,83 @@ window.Flux.fmt = function (tpl) {
       if (!writeAll(all)) return false;
       document.dispatchEvent(new CustomEvent(EVENT, { detail: { mac: key, profile: all[key] } }));
       return true;
-    }
+    },
+
+    /* ---- router-side persistence (/etc/config/flux via flux-client CGI) --
+       UCI is authoritative; localStorage is only the first-paint cache.  These
+       helpers bridge both directions so a custom alias/icon follows the MAC
+       across browsers, devices, cache clears and firmware upgrades.  Every
+       call degrades gracefully to "local only" on mock/offline boxes. */
+
+    /* Pull the full {mac:{name,icon}} map from the router and merge it INTO
+       localStorage with UCI winning on conflict.  Returns the merged map. */
+    syncFromServer: async function () {
+      const ad = F.data();
+      if (!ad || typeof ad.getClientProfiles !== 'function') return readAll();
+      let remote = {};
+      try {
+        const res = await ad.getClientProfiles();
+        if (res && res.ok && res.clients) remote = res.clients;
+      } catch (e) { /* offline / mock: keep the local cache */ }
+      const local = readAll();
+      let changed = false;
+      Object.keys(remote).forEach(function (rawMac) {
+        const key = macKey(rawMac);
+        if (!key) return;
+        const r = remote[rawMac] || {};
+        const prev = local[key] && typeof local[key] === 'object' ? local[key] : {};
+        const next = Object.assign({}, prev);
+        if (typeof r.name === 'string' && r.name.length) { next.alias = r.name; }
+        else if (Object.prototype.hasOwnProperty.call(r, 'name')) { delete next.alias; }
+        if (typeof r.icon === 'string' && r.icon.length) { next.icon = r.icon; }
+        else if (Object.prototype.hasOwnProperty.call(r, 'icon')) { delete next.icon; }
+        if (JSON.stringify(prev) !== JSON.stringify(next)) { local[key] = next; changed = true; }
+      });
+      if (changed) {
+        writeAll(local);
+        document.dispatchEvent(new CustomEvent(EVENT, { detail: { bulk: true } }));
+      }
+      /* Make the live snapshot reflect server aliases/icons immediately, so
+         even before a re-render F.Profiles.get() resolves the right values. */
+      return local;
+    },
+
+    /* One-time migration: for every legacy localStorage profile whose MAC has
+       no record on the router yet, push {name,icon} up via the batch endpoint.
+       Guarded by a flag so it runs once per browser; safe to re-run manually. */
+    migrateLocalToServer: async function (force) {
+      try { if (!force && localStorage.getItem(MIGRATED_KEY) === '1') return { ok: true, migrated: 0 }; }
+      catch (e) { return { ok: false, migrated: 0 }; }
+      const ad = F.data();
+      if (!ad || typeof ad.getClientProfiles !== 'function' || typeof ad.saveClientProfiles !== 'function')
+        return { ok: false, migrated: 0 };
+      let remote = {};
+      try {
+        const res = await ad.getClientProfiles();
+        if (res && res.ok && res.clients) remote = res.clients;
+        else if (res && !res.ok) return { ok: false, migrated: 0 }; // offline: retry next load
+      } catch (e) { return { ok: false, migrated: 0 }; }
+      const local = readAll();
+      const items = [];
+      Object.keys(local).forEach(function (key) {
+        const p = local[key] || {};
+        if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(key)) return; // only real MACs
+        // "UCI has no record for this MAC" -> migrate the whole local entry.
+        if (Object.prototype.hasOwnProperty.call(remote, key) ||
+            Object.prototype.hasOwnProperty.call(remote, key.toUpperCase())) return;
+        const item = { mac: key };
+        if (typeof p.alias === 'string' && p.alias.length) item.name = p.alias;
+        if (typeof p.icon === 'string' && p.icon.length) item.icon = p.icon;
+        if (!item.name && !item.icon) return;
+        items.push(item);
+      });
+      if (items.length) {
+        try { await ad.saveClientProfiles(items); } catch (e) { return { ok: false, migrated: 0 }; }
+      }
+      try { localStorage.setItem(MIGRATED_KEY, '1'); } catch (e) {}
+      return { ok: true, migrated: items.length };
+    },
+
     /* Hostname writes no longer live here: the DHCP card is the single
        source and posts directly through F.data().saveDhcpLease(). */
   };
@@ -4094,15 +4219,22 @@ window.Flux.fmt = function (tpl) {
       editor.toggle(false);
 
       // Mirror the chosen icon into /etc/config/flux so it survives a cache
-      // clear and follows the MAC across browsers / firmware upgrades.
-      if (selected !== profile.icon && F.data().setIcon) {
+      // clear and follows the MAC across browsers / firmware upgrades.  Write
+      // it unconditionally (the CGI upsert is idempotent) so an icon chosen in
+      // an older session is never left out of sync with the local profile.
+      if (selected && F.data().setIcon) {
         Promise.resolve(F.data().setIcon(c.mac, selected)).catch(() => {});
       }
 
       // Persist the custom alias into /etc/config/flux (survives browser
-      // cache clears and is shared across devices on the same router).
-      if (alias && F.data().setAlias) {
-        Promise.resolve(F.data().setAlias(c.mac, alias)).catch(() => {});
+      // cache clears and is shared across devices on the same router).  An
+      // emptied field must DELETE the router-side name too, otherwise the
+      // stale UCI alias would reappear after a cache clear / on another browser.
+      const ad = F.data();
+      if (alias && ad.setAlias) {
+        Promise.resolve(ad.setAlias(c.mac, alias)).catch(() => {});
+      } else if (!alias && ad.deleteClientProfile) {
+        Promise.resolve(ad.deleteClientProfile(c.mac, 'name')).catch(() => {});
       }
       F.toast && F.toast(F._('设备标识已保存'));
     };
@@ -5085,6 +5217,21 @@ window.Flux.fmt = function (tpl) {
      exact same cards render in both contexts. */
   F.mountDashboard = async function (mount) {
     await F.initData();
+
+    /* Router-side client identity (/etc/config/flux) is authoritative.  Before
+       the first render: push any legacy localStorage profiles up once, then
+       pull the router map back into localStorage (UCI wins) so a fresh browser
+       recovers every custom alias/icon.  Both are best-effort and degrade to
+       the local cache on mock / offline boxes. */
+    if (F.Profiles) {
+      if (typeof F.Profiles.migrateLocalToServer === 'function') {
+        try { await F.Profiles.migrateLocalToServer(); } catch (e) {}
+      }
+      if (typeof F.Profiles.syncFromServer === 'function') {
+        try { await F.Profiles.syncFromServer(); } catch (e) {}
+      }
+    }
+
     mount.innerHTML = '';
 
     F.initTopbar(mount);

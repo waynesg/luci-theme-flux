@@ -267,6 +267,47 @@
           return j && j.ok ? j : { ok: false, localOnly: true };
         } catch (e) { return { ok: false, localOnly: true }; }
       },
+      /* Full {mac:{name,icon}} custom-identity map from /etc/config/flux.
+         Called once at dashboard init so a fresh browser recovers the router-
+         side aliases/icons; failure degrades to the localStorage cache. */
+      async getClientProfiles() {
+        try {
+          const res = await fetch('/cgi-bin/flux-client?t=' + Date.now(), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'get' })
+          });
+          const j = res.ok ? await res.json() : null;
+          return j && j.ok && j.clients ? { ok: true, clients: j.clients }
+                                        : { ok: false, clients: {} };
+        } catch (e) { return { ok: false, clients: {} }; }
+      },
+      /* Bulk upsert for the one-time localStorage -> UCI migration. */
+      async saveClientProfiles(items) {
+        if (!Array.isArray(items) || !items.length) return { ok: true, saved: 0 };
+        try {
+          const res = await fetch('/cgi-bin/flux-client?t=' + Date.now(), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'batch', items })
+          });
+          const j = res.ok ? await res.json() : null;
+          return j && j.ok ? j : { ok: false, saved: 0 };
+        } catch (e) { return { ok: false, saved: 0 }; }
+      },
+      /* Clear one client's alias / icon in UCI (reset path). */
+      async deleteClientProfile(mac, field) {
+        if (!mac) return { ok: false };
+        try {
+          const res = await fetch('/cgi-bin/flux-client?t=' + Date.now(), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'remove', mac, field: field || '' })
+          });
+          const j = res.ok ? await res.json() : null;
+          return j && j.ok ? j : { ok: false, localOnly: true };
+        } catch (e) { return { ok: false, localOnly: true }; }
+      },
       async reboot() {
         if (F.toast) F.toast(F._('真机模式：为安全起见，请从「系统」页面重启路由器'));
       }

@@ -753,15 +753,22 @@
       editor.toggle(false);
 
       // Mirror the chosen icon into /etc/config/flux so it survives a cache
-      // clear and follows the MAC across browsers / firmware upgrades.
-      if (selected !== profile.icon && F.data().setIcon) {
+      // clear and follows the MAC across browsers / firmware upgrades.  Write
+      // it unconditionally (the CGI upsert is idempotent) so an icon chosen in
+      // an older session is never left out of sync with the local profile.
+      if (selected && F.data().setIcon) {
         Promise.resolve(F.data().setIcon(c.mac, selected)).catch(() => {});
       }
 
       // Persist the custom alias into /etc/config/flux (survives browser
-      // cache clears and is shared across devices on the same router).
-      if (alias && F.data().setAlias) {
-        Promise.resolve(F.data().setAlias(c.mac, alias)).catch(() => {});
+      // cache clears and is shared across devices on the same router).  An
+      // emptied field must DELETE the router-side name too, otherwise the
+      // stale UCI alias would reappear after a cache clear / on another browser.
+      const ad = F.data();
+      if (alias && ad.setAlias) {
+        Promise.resolve(ad.setAlias(c.mac, alias)).catch(() => {});
+      } else if (!alias && ad.deleteClientProfile) {
+        Promise.resolve(ad.deleteClientProfile(c.mac, 'name')).catch(() => {});
       }
       F.toast && F.toast(F._('设备标识已保存'));
     };

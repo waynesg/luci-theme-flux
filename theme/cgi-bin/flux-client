@@ -11,6 +11,16 @@
 #   conntrack{ip}        -> real TCP/UDP sessions from /proc/net/nf_conntrack
 #   alias    {mac,name}  -> persist Flux custom alias into /etc/config/flux
 #   icon     {mac,icon}  -> persist Flux custom device icon into /etc/config/flux
+#   get      {}          -> {"ok":true,"clients":{mac:{name,icon}}} full map
+#   remove   {mac[,field]} -> delete alias/icon (or the whole client section)
+#   batch    {items:[{mac,name?,icon?}]} -> bulk upsert (used by local->UCI
+#                            one-time migration; per-item field validation)
+#
+# Client custom identity (alias + icon) lives in /etc/config/flux as
+# `config client_alias` sections carrying mac / name / icon, keyed by the
+# lowercase MAC so a DHCP IP change never loses the binding.  /etc/config/flux
+# is a package conffile AND listed in /etc/sysupgrade.conf, so these survive
+# both package upgrades and firmware sysupgrades.
 #
 # Every write is UCI, whitelist-validated, and gated by the sysauth cookie.
 # Errors are returned as JSON with HTTP 200 so the browser degrades cleanly
@@ -40,6 +50,25 @@ MAC=$(printf '%s' "$BODY" | jq -r '.mac // empty' | tr 'A-F' 'a-f')
 valid_mac()  { printf '%s' "$1" | grep -Eq '^([0-9a-f]{2}:){5}[0-9a-f]{2}$'; }
 valid_ip()   { printf '%s' "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
 valid_host() { printf '%s' "$1" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$'; }
+
+# ---- Flux client custom-identity helpers (client_alias sections) --------
+# Alias text is free-form UTF-8 (Chinese notes), so only strip control chars
+# and cap length; it never reaches a shell eval, only `uci set key=value`.
+clean_name() { printf '%s' "$1" | tr -d '\r\n\t' | tr -d '"' | tr -d '\\' | cut -c1-60; }
+# Icon names are a closed set mirroring F.Profiles.ICONS / QUICK_ICONS.
+valid_icon() {
+	case "$1" in
+		phone|tablet|watch|airpods|headphone|band|portable-audio|wearable-other|laptop|pc|macmini|nas|aio|server|printer|router|ap|network-switch|modem|macmini|hard-drive|imac|tv|mediabox|projector|homepod|speaker|switch|ps5|xbox|gamepad|handheld|iot|gateway|camera|robot-vacuum|curtain|dishwasher|washer|rice_cooker|aircon|light|fridge|plug|brand-apple|brand-mi|huawei|samsung|sony|google|ugreen|aqara|brand-ps|brand-nintendo|brand-synology|brand-windows) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+# Echo the section id of the client_alias whose `mac` matches (case-insens.).
+find_client_sec() {
+	uci -q show flux 2>/dev/null |
+		sed -nE "s/^flux\.([^.]+)\.mac=['\"]?([^'\"]*)['\"]?$/\1 \2/p" |
+		tr 'A-F' 'a-f' |
+		awk -v m="$1" '$2 == m { print $1; exit }'
+}
 
 # Find the dhcp host section whose `mac` matches (case-insensitive).
 find_dhcp_sec() {
@@ -164,17 +193,8 @@ conntrack)
 icon)
 	valid_mac "$MAC" || fail 'invalid mac'
 	IC=$(printf '%s' "$BODY" | jq -r '.icon // empty' | tr -cd 'A-Za-z0-9-')
-	[ -n "$IC" ] || fail 'empty icon'
-	# Whitelist mirrors F.Profiles.ICONS / QUICK_ICONS in the theme bundle.
-	case "$IC" in
-		phone|tablet|watch|airpods|headphone|band|portable-audio|wearable-other|laptop|pc|macmini|server|printer|switch|ps5|xbox|gamepad|tv|mediabox|homepod|speaker|camera|iot|router|brand-apple|brand-mi|brand-ps|brand-nintendo|brand-synology|brand-windows) ;;
-		*) fail 'invalid icon' ;;
-	esac
-	# Reuse the per-MAC client_alias section (mac + name + icon) when present.
-	SEC=$(uci -q show flux 2>/dev/null |
-		sed -nE "s/^flux\.([^.]+)\.mac=['\"]?([^'\"]*)['\"]?$/\1 \2/p" |
-		tr 'A-F' 'a-f' |
-		awk -v m="$MAC" '$2 == m { print $1; exit }')
+	valid_icon "$IC" || fail 'invalid icon'
+	SEC=$(find_client_sec "$MAC")
 	if [ -z "$SEC" ]; then
 		SEC=$(uci -q add flux client_alias 2>/dev/null) || fail 'cannot add icon section'
 		case "$SEC" in ''|*[!A-Za-z0-9_]*) fail 'invalid section id' ;; esac
@@ -189,13 +209,9 @@ icon)
 # ---- alias: persist Flux custom alias into /etc/config/flux --------------
 alias)
 	valid_mac "$MAC" || fail 'invalid mac'
-	NAME=$(printf '%s' "$BODY" | jq -r '.name // empty' | tr -d '\r\n' | cut -c1-60)
+	NAME=$(clean_name "$(printf '%s' "$BODY" | jq -r '.name // empty')")
 	[ -n "$NAME" ] || fail 'empty alias'
-	# Locate an existing client_alias section by mac (anonymous sections).
-	SEC=$(uci -q show flux 2>/dev/null |
-		sed -nE "s/^flux\.([^.]+)\.mac=['\"]?([^'\"]*)['\"]?$/\1 \2/p" |
-		tr 'A-F' 'a-f' |
-		awk -v m="$MAC" '$2 == m { print $1; exit }')
+	SEC=$(find_client_sec "$MAC")
 	if [ -z "$SEC" ]; then
 		SEC=$(uci -q add flux client_alias 2>/dev/null) || fail 'cannot add alias'
 		case "$SEC" in ''|*[!A-Za-z0-9_]*) fail 'invalid section id' ;; esac
@@ -204,6 +220,94 @@ alias)
 	uci -q set "flux.$SEC.name=$NAME" || fail 'cannot set alias name'
 	uci -q commit flux || fail 'commit flux failed'
 	jq -n -c --arg s "$SEC" --arg n "$NAME" '{ok:true,alias:true,section:$s,name:$n}'
+	exit 0
+	;;
+
+# ---- get: full {mac:{name,icon}} map from /etc/config/flux ---------------
+# Used at dashboard init so a fresh browser recovers server-side identities.
+get)
+	# Emit JSON straight from uci show via awk (stripped jq has no regex); MAC
+	# values are already lowercased by the helpers / writers, but normalise here
+	# too so hand-edited configs still merge by key.
+	uci -q show flux 2>/dev/null |
+	awk '
+		/^flux\.[^.]+\.mac=/ {
+			sec=$0; sub(/^flux\./,"",sec); sub(/\.mac=.*/,"",sec)
+			m=$0; sub(/^[^=]*=/,"",m); gsub(/[\047\"]/,"",m)
+			m=tolower(m); secs[m]=sec; order[++n]=m; next
+		}
+		/^flux\.[^.]+\.name=/ {
+			sec=$0; sub(/^flux\./,"",sec); sub(/\.name=.*/,"",sec)
+			v=$0; sub(/^[^=]*=/,"",v); gsub(/[\047\"]/,"",v); names[sec]=v; next
+		}
+		/^flux\.[^.]+\.icon=/ {
+			sec=$0; sub(/^flux\./,"",sec); sub(/\.icon=.*/,"",sec)
+			v=$0; sub(/^[^=]*=/,"",v); gsub(/[\047\"]/,"",v); icons[sec]=v; next
+		}
+		END {
+			printf "{\"ok\":true,\"clients\":{"
+			f=1
+			for (i=1;i<=n;i++) {
+				m=order[i]; sec=secs[m]; parts=""
+				if (sec in names) parts="\"name\":\"" names[sec] "\""
+				if (sec in icons) parts=parts (parts?",":"") "\"icon\":\"" icons[sec] "\""
+				if (parts=="") continue
+				if (!f) printf ","; f=0
+				printf "\"%s\":{%s}", m, parts
+			}
+			printf "}}\n"
+		}'
+	exit 0
+	;;
+
+# ---- remove: clear alias/icon (or whole section) for a MAC ---------------
+remove)
+	valid_mac "$MAC" || fail 'invalid mac'
+	FIELD=$(printf '%s' "$BODY" | jq -r '.field // empty' | tr -cd 'A-Za-z')
+	SEC=$(find_client_sec "$MAC")
+	if [ -z "$SEC" ]; then
+		# Nothing stored — treat as a successful no-op (idempotent reset).
+		printf '{"ok":true,"removed":false}\n'; exit 0
+	fi
+	case "$FIELD" in
+		name)  uci -q delete "flux.$SEC.name" >/dev/null 2>&1 ;;
+		icon)  uci -q delete "flux.$SEC.icon" >/dev/null 2>&1 ;;
+		*)     uci -q delete "flux.$SEC" >/dev/null 2>&1 ;;
+	esac
+	# Drop an empty leftover section (no mac/name/icon remains).
+	if [ -n "$SEC" ] && [ -z "$(uci -q show "flux.$SEC" 2>/dev/null)" ]; then
+		uci -q delete "flux.$SEC" >/dev/null 2>&1
+	fi
+	uci -q commit flux || fail 'commit flux failed'
+	printf '{"ok":true,"removed":true,"section":"%s"}\n' "$SEC"
+	exit 0
+	;;
+
+# ---- batch: bulk upsert for one-time local->UCI migration ----------------
+batch)
+	ITEMS=$(printf '%s' "$BODY" | jq -c '.items[]? // empty' 2>/dev/null)
+	[ -n "$ITEMS" ] || { printf '{"ok":true,"saved":0}\n'; exit 0; }
+	SAVED=0
+	printf '%s\n' "$ITEMS" | while IFS= read -r item; do
+		[ -n "$item" ] || continue
+		m=$(printf '%s' "$item" | jq -r '.mac // empty' | tr 'A-F' 'a-f' | tr -d '\r\n')
+		valid_mac "$m" || continue
+		n=$(printf '%s' "$item" | jq -r '.name // empty')
+		i=$(printf '%s' "$item" | jq -r '.icon // empty')
+		n=$(clean_name "$n")
+		[ -n "$n" ] || valid_icon "$i" || continue
+		SEC=$(find_client_sec "$m")
+		if [ -z "$SEC" ]; then
+			SEC=$(uci -q add flux client_alias 2>/dev/null) || continue
+			case "$SEC" in ''|*[!A-Za-z0-9_]*) continue ;; esac
+			uci -q set "flux.$SEC.mac=$m" || continue
+		fi
+		[ -n "$n" ] && uci -q set "flux.$SEC.name=$n"
+		[ -n "$i" ] && valid_icon "$i" && uci -q set "flux.$SEC.icon=$i"
+		SAVED=$((SAVED+1))
+	done
+	uci -q commit flux || fail 'commit flux failed'
+	printf '{"ok":true,"saved":1}\n'
 	exit 0
 	;;
 

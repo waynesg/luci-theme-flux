@@ -256,6 +256,21 @@
      exact same cards render in both contexts. */
   F.mountDashboard = async function (mount) {
     await F.initData();
+
+    /* Router-side client identity (/etc/config/flux) is authoritative.  Before
+       the first render: push any legacy localStorage profiles up once, then
+       pull the router map back into localStorage (UCI wins) so a fresh browser
+       recovers every custom alias/icon.  Both are best-effort and degrade to
+       the local cache on mock / offline boxes. */
+    if (F.Profiles) {
+      if (typeof F.Profiles.migrateLocalToServer === 'function') {
+        try { await F.Profiles.migrateLocalToServer(); } catch (e) {}
+      }
+      if (typeof F.Profiles.syncFromServer === 'function') {
+        try { await F.Profiles.syncFromServer(); } catch (e) {}
+      }
+    }
+
     mount.innerHTML = '';
 
     F.initTopbar(mount);

@@ -216,6 +216,11 @@
       if (F.toast) F.toast(F._('模拟模式：别名仅保存在本地'));
       return { ok: true, localOnly: true };
     },
+    /* Mock has no router-side store: report no server profiles so the sync
+       simply keeps the localStorage cache (same behaviour as an offline box). */
+    async getClientProfiles() { return { ok: true, clients: {}, localOnly: true }; },
+    async saveClientProfiles(items) { return { ok: true, saved: (items || []).length, localOnly: true }; },
+    async deleteClientProfile(mac, field) { return { ok: true, removed: true, localOnly: true }; },
     async reboot() { F.toast(F._('模拟模式：重启指令已忽略')); }
   };
 })(window.Flux);

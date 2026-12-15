@@ -12,6 +12,9 @@
 
   const KEY = 'flux_client_profiles';
   const EVENT = 'flux:clientprofiles';
+  /* One-shot migration flag: once the browser's legacy localStorage profiles
+     have been pushed to the router, don't re-send them on every load. */
+  const MIGRATED_KEY = 'flux_client_profiles_migrated';
   /* 26 physical-form outlines grouped into five picker categories.  The
      picker is a two-layer control: an underline tab bar (categories) above a
      4-column tile grid (icons).  Every icon name here resolves in F.icon(). */
@@ -266,7 +269,83 @@
       if (!writeAll(all)) return false;
       document.dispatchEvent(new CustomEvent(EVENT, { detail: { mac: key, profile: all[key] } }));
       return true;
-    }
+    },
+
+    /* ---- router-side persistence (/etc/config/flux via flux-client CGI) --
+       UCI is authoritative; localStorage is only the first-paint cache.  These
+       helpers bridge both directions so a custom alias/icon follows the MAC
+       across browsers, devices, cache clears and firmware upgrades.  Every
+       call degrades gracefully to "local only" on mock/offline boxes. */
+
+    /* Pull the full {mac:{name,icon}} map from the router and merge it INTO
+       localStorage with UCI winning on conflict.  Returns the merged map. */
+    syncFromServer: async function () {
+      const ad = F.data();
+      if (!ad || typeof ad.getClientProfiles !== 'function') return readAll();
+      let remote = {};
+      try {
+        const res = await ad.getClientProfiles();
+        if (res && res.ok && res.clients) remote = res.clients;
+      } catch (e) { /* offline / mock: keep the local cache */ }
+      const local = readAll();
+      let changed = false;
+      Object.keys(remote).forEach(function (rawMac) {
+        const key = macKey(rawMac);
+        if (!key) return;
+        const r = remote[rawMac] || {};
+        const prev = local[key] && typeof local[key] === 'object' ? local[key] : {};
+        const next = Object.assign({}, prev);
+        if (typeof r.name === 'string' && r.name.length) { next.alias = r.name; }
+        else if (Object.prototype.hasOwnProperty.call(r, 'name')) { delete next.alias; }
+        if (typeof r.icon === 'string' && r.icon.length) { next.icon = r.icon; }
+        else if (Object.prototype.hasOwnProperty.call(r, 'icon')) { delete next.icon; }
+        if (JSON.stringify(prev) !== JSON.stringify(next)) { local[key] = next; changed = true; }
+      });
+      if (changed) {
+        writeAll(local);
+        document.dispatchEvent(new CustomEvent(EVENT, { detail: { bulk: true } }));
+      }
+      /* Make the live snapshot reflect server aliases/icons immediately, so
+         even before a re-render F.Profiles.get() resolves the right values. */
+      return local;
+    },
+
+    /* One-time migration: for every legacy localStorage profile whose MAC has
+       no record on the router yet, push {name,icon} up via the batch endpoint.
+       Guarded by a flag so it runs once per browser; safe to re-run manually. */
+    migrateLocalToServer: async function (force) {
+      try { if (!force && localStorage.getItem(MIGRATED_KEY) === '1') return { ok: true, migrated: 0 }; }
+      catch (e) { return { ok: false, migrated: 0 }; }
+      const ad = F.data();
+      if (!ad || typeof ad.getClientProfiles !== 'function' || typeof ad.saveClientProfiles !== 'function')
+        return { ok: false, migrated: 0 };
+      let remote = {};
+      try {
+        const res = await ad.getClientProfiles();
+        if (res && res.ok && res.clients) remote = res.clients;
+        else if (res && !res.ok) return { ok: false, migrated: 0 }; // offline: retry next load
+      } catch (e) { return { ok: false, migrated: 0 }; }
+      const local = readAll();
+      const items = [];
+      Object.keys(local).forEach(function (key) {
+        const p = local[key] || {};
+        if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(key)) return; // only real MACs
+        // "UCI has no record for this MAC" -> migrate the whole local entry.
+        if (Object.prototype.hasOwnProperty.call(remote, key) ||
+            Object.prototype.hasOwnProperty.call(remote, key.toUpperCase())) return;
+        const item = { mac: key };
+        if (typeof p.alias === 'string' && p.alias.length) item.name = p.alias;
+        if (typeof p.icon === 'string' && p.icon.length) item.icon = p.icon;
+        if (!item.name && !item.icon) return;
+        items.push(item);
+      });
+      if (items.length) {
+        try { await ad.saveClientProfiles(items); } catch (e) { return { ok: false, migrated: 0 }; }
+      }
+      try { localStorage.setItem(MIGRATED_KEY, '1'); } catch (e) {}
+      return { ok: true, migrated: items.length };
+    },
+
     /* Hostname writes no longer live here: the DHCP card is the single
        source and posts directly through F.data().saveDhcpLease(). */
   };

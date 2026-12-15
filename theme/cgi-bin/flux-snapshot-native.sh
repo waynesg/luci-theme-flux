@@ -379,19 +379,24 @@ TMPFIRST="${FIRSTF}.$$"
 # then the neighbor IPv4, else MAC / empty IP.
 OFFF=/tmp/flux-offline-clients
 : > "$OFFF"
-# Custom device icon per MAC, written by the drawer picker into
-# /etc/config/flux (client_alias section carrying mac + icon).  Keys are
-# lowercased to match the awk client loop's `lm` variable.
+# Custom device identity per MAC, written by the drawer picker into
+# /etc/config/flux (client_alias section carrying mac + name + icon).  Keys are
+# lowercased to match the awk client loop's `lm` variable.  Both maps are read
+# back so the router is the authoritative store: a fresh browser / cleared
+# localStorage still recovers alias + icon from the snapshot alone.
 ICONF=/tmp/flux-client-icons
-: > "$ICONF"
+ALIASF=/tmp/flux-client-aliases
+: > "$ICONF"; : > "$ALIASF"
 uci -q show flux 2>/dev/null |
 	sed -nE "s/^flux\.([^.]+)\.mac=['\"]?([^'\"]*)['\"]?$/\1 \2/p" |
 	tr 'A-F' 'a-f' |
 	while read _isec _imac; do
 		_iicon=$(uci -q get "flux.$_isec.icon" 2>/dev/null)
 		[ -n "$_iicon" ] && printf '%s\t%s\n' "$_imac" "$_iicon" >> "$ICONF"
+		_iname=$(uci -q get "flux.$_isec.name" 2>/dev/null)
+		[ -n "$_iname" ] && printf '%s\t%s\n' "$_imac" "$_iname" >> "$ALIASF"
 	done
-CLIENTS_JSON=$(awk -v mf="${MACF}.u" -v nhf="$NEIGH_IPF" -v wf="$WIFIF" -v wd="$WIDETAIL" -v sf="$STATICF" -v offout="$OFFF" -v ipmap="$IPMAP" -v portf="$PORTSPD" -v connf="$CONNIPF" -v firstf="$FIRSTF" -v firstout="$TMPFIRST" -v iconf="$ICONF" -v now="$now" '
+CLIENTS_JSON=$(awk -v mf="${MACF}.u" -v nhf="$NEIGH_IPF" -v wf="$WIFIF" -v wd="$WIDETAIL" -v sf="$STATICF" -v offout="$OFFF" -v ipmap="$IPMAP" -v portf="$PORTSPD" -v connf="$CONNIPF" -v firstf="$FIRSTF" -v firstout="$TMPFIRST" -v iconf="$ICONF" -v aliasf="$ALIASF" -v now="$now" '
   function lamac(m, y) {
     # Locally-administered MACs (low nibble 2/3/6/7/A/B/E/F) are almost always
     # phone privacy/randomized Wi-Fi addresses.  Exclude common virtual OUIs.
@@ -411,7 +416,8 @@ CLIENTS_JSON=$(awk -v mf="${MACF}.u" -v nhf="$NEIGH_IPF" -v wf="$WIFIF" -v wd="$
     return 0;
   }
   # Display-name priority (higher first):
-  #   1) Flux custom alias — applied in the frontend (F.Profiles), not here.
+  #   1) Flux custom alias from /etc/config/flux client_alias (aliases[] by
+  #      lowercase MAC) — authoritative, survives browser/cache changes.
   #   2) /etc/config/dhcp static lease `name`  (sm[] by MAC, sn[] by IP)
   #   3) /tmp/dhcp.leases dynamic lease name  (nm[])
   #   4) bare MAC fallback
@@ -421,6 +427,8 @@ CLIENTS_JSON=$(awk -v mf="${MACF}.u" -v nhf="$NEIGH_IPF" -v wf="$WIFIF" -v wd="$
     return "";
   }
   function displayName(m, ip) {
+    lm=tolower(m);
+    if (lm in aliases && aliases[lm]!="") return aliases[lm];
     v=staticName(m, ip);
     if (v=="") v=nm[m];
     if (v=="" || v=="*") v=m;
@@ -434,10 +442,14 @@ CLIENTS_JSON=$(awk -v mf="${MACF}.u" -v nhf="$NEIGH_IPF" -v wf="$WIFIF" -v wd="$
       else if (sa[1]=="I" && sa[2]!="") sn[sa[2]]=sa[3];
       else if (sa[1]=="P" && sa[2]!="") sip[sa[2]]=sa[3];
     }
-    # UCI-persisted custom icons (MAC -> icon name from /etc/config/flux).
+    # UCI-persisted custom icons + aliases (MAC -> value from /etc/config/flux).
     while((getline il < iconf)>0){
       split(il, ia, "\t");
       if (ia[1] ~ /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/) icons[ia[1]]=ia[2]
+    }
+    while((getline al < aliasf)>0){
+      split(al, aa, "\t");
+      if (aa[1] ~ /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/) aliases[aa[1]]=aa[2]
     }
     while((getline line < mf)>0){ if(line ~ /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/) { on[line]=1; live[line]=1 } }
     while((getline nl < nhf)>0){
@@ -490,10 +502,13 @@ CLIENTS_JSON=$(awk -v mf="${MACF}.u" -v nhf="$NEIGH_IPF" -v wf="$WIFIF" -v wd="$
       if (ip=="" && nip[m]!="") ip=nip[m];
       if (ip=="" && m in sip) ip=sip[m];
       name=displayName(m, ip);
+      # Device-type detection must use the raw lease/hostname, never a Chinese
+      # alias (which would break the keyword matchers hardwired()/wlname()).
+      rawnm=staticName(m, ip); if (rawnm=="") rawnm=nm[m]; if (rawnm=="" || rawnm=="*") rawnm=m;
       st=((m in sm) || (ip!="" && (ip in sn))) ? "true" : "false";
       gsub(/"/,"\\\"",name);
       if (n++) printf ",";
-      wl=(wifi[m]!="" || (!hardwired(name,m) && (lamac(m) || wlname(name) || !local_wlan)));
+      wl=(wifi[m]!="" || (!hardwired(rawnm,m) && (lamac(m) || wlname(rawnm) || !local_wlan)));
       dev=(wifi[m]!="" ? wifi[m] : (wl ? "wlan0" : "br-lan"));
       acc=(wl ? "无线" : "有线");
       if (ip != "") printf "%s %s\n", ip, tolower(m) > ipmap;
@@ -525,10 +540,11 @@ CLIENTS_JSON=$(awk -v mf="${MACF}.u" -v nhf="$NEIGH_IPF" -v wf="$WIFIF" -v wd="$
       ip=ipm[m];
       if (ip=="" && m in sip) ip=sip[m];
       name=displayName(m, ip);
+      rawnm=staticName(m, ip); if (rawnm=="") rawnm=nm[m]; if (rawnm=="" || rawnm=="*") rawnm=m;
       st=((m in sm) || (ip!="" && (ip in sn))) ? "true" : "false";
       gsub(/"/,"\\\"",name);
       if (offn++) printf "," > offout;
-      wl=(wifi[m]!="" || (!hardwired(name,m) && (lamac(m) || wlname(name) || !local_wlan)));
+      wl=(wifi[m]!="" || (!hardwired(rawnm,m) && (lamac(m) || wlname(rawnm) || !local_wlan)));
       dev=(wifi[m]!="" ? wifi[m] : (wl ? "wlan0" : "br-lan"));
       acc=(wl ? "无线" : "有线");
       lm=tolower(m);
