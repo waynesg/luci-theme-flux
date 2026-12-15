@@ -2212,14 +2212,29 @@ window.Flux.fmt = function (tpl) {
     if (!isFinite(mb) || mb <= 0) return '0 MB';
     return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
   }
-  /* Proxy latency grading: green when healthy, amber when degraded. */
+  /* Proxy latency grading drives BOTH the hero value colour and the top-right
+     capsule.  Four tiers, aligned to the site-wide status palette:
+       <=0 (no node / probe failed)  -> off    (neutral, "未启用")
+       1–80 ms                       -> good   (theme SECONDARY, healthy link)
+       81–150 ms                     -> warn   (amber, degraded)
+       >150 ms                       -> alert  (red, timeout / effectively down)
+     A "timeout/disconnect" is conveyed by a failed probe landing at 0; when a
+     measure does arrive it is tiered by threshold so the capsule and the ms
+     value always agree on severity. */
   function proxyGrade(s) {
     const v = Number(s && s.proxyLatency);
     if (!isFinite(v) || v <= 0) return { cls: 'off', ms: 0 };
-    return { cls: v <= 80 ? 'good' : 'warn', ms: Math.round(v) };
+    const ms = Math.round(v);
+    if (ms <= 80) return { cls: 'good', ms };
+    if (ms <= 150) return { cls: 'warn', ms };
+    return { cls: 'alert', ms };
   }
   function proxyStateLabel(s) {
-    return proxyGrade(s).cls === 'off' ? F._('未检测到节点') : F._('节点正常 · 丢包 0%');
+    const c = proxyGrade(s).cls;
+    return c === 'off' ? F._('未检测到节点')
+         : c === 'warn' ? F._('节点延迟偏高')
+         : c === 'alert' ? F._('节点超时 · 请检查代理')
+         : F._('节点正常 · 丢包 0%');
   }
   /* Full-cone style label for the NAT hero value. */
   function natConeEn(wan) {
@@ -2386,7 +2401,11 @@ window.Flux.fmt = function (tpl) {
     const top = F.el('div', 'kpi-d-top');
     const mid = F.el('div', 'kpi-d-mid');
     const bot = F.el('div', 'kpi-d-bottom');
-    let cat = '', badge = null, main, extra = null, tail = null, detailBandBadges = null;
+    /* badgeTone drives the top-right capsule skin. Healthy/online states use
+       'live' (theme secondary, same capsule as PPPoE/已连接); degraded uses
+       'warn' (amber), timeout 'alert' (red). Static attribute badges (实时 /
+       PPPOE / 9.4%) leave it empty and keep the neutral matte capsule. */
+    let cat = '', badge = null, badgeTone = '', main, extra = null, tail = null, detailBandBadges = null;
 
     switch (id) {
       case 'online': {
@@ -2406,7 +2425,8 @@ window.Flux.fmt = function (tpl) {
         break;
       }
       case 'clients':
-        cat = F._('设备在线'); badge = F._('● 在线');
+        /* Online device count is a healthy live state -> secondary capsule. */
+        cat = F._('设备在线'); badge = F._('● 在线'); badgeTone = 'live';
         main = F.el('span', 'kpi-d-main', F.fmt(F._('%d 台设备在线'), cl.total));
         main.appendChild(F.el('span', 'kpi-d-wave', '〽'));
         bot.textContent = F.fmt(F._('%d 台有线 · %d 台无线'), cl.lan, cl.wifi);
@@ -2473,9 +2493,16 @@ window.Flux.fmt = function (tpl) {
         break;
       case 'proxy': {
         const g = proxyGrade(s);
-        cat = F._('代理延迟'); badge = g.cls === 'off' ? F._('未启用') : F._('节点正常');
+        /* Capsule text + tone follow the same severity tier as the ms value. */
+        cat = F._('代理延迟');
+        badge = g.cls === 'off' ? F._('未启用')
+              : g.cls === 'warn' ? F._('延迟偏高')
+              : g.cls === 'alert' ? F._('超时') : F._('节点正常');
+        badgeTone = g.cls === 'good' ? 'live' : (g.cls === 'warn' || g.cls === 'alert') ? g.cls : '';
         main = F.el('span', 'kpi-d-main mono proxy-' + g.cls, g.cls === 'off' ? F._('未启用') : `${g.ms} ms`);
-        bot.textContent = g.cls === 'off' ? F._('未检测到代理节点') : F._("节点延迟 · 丢包 0%");
+        bot.textContent = g.cls === 'off' ? F._('未检测到代理节点')
+                        : g.cls === 'alert' ? F._('节点超时 · 请检查代理')
+                        : F._('节点延迟 · 丢包 0%');
         break;
       }
       default:
@@ -2488,7 +2515,7 @@ window.Flux.fmt = function (tpl) {
     const catWrap = F.el('span', 'kpi-d-cat');
     F.add(catWrap, [kpiIco(id), F.el('span', 'kpi-d-cat-text', cat)]);
     top.appendChild(catWrap);
-    if (badge) top.appendChild(F.el('span', 'kpi-d-badge', badge));
+    if (badge) top.appendChild(F.el('span', 'kpi-d-badge' + (badgeTone ? ' badge-' + badgeTone : ''), badge));
     if (detailBandBadges) top.appendChild(detailBandBadges);
     mid.appendChild(main);
     if (extra) mid.appendChild(extra);

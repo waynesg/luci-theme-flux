@@ -1026,6 +1026,15 @@ msgstr ""
 msgid "节点正常 · 丢包 0%"
 msgstr ""
 
+msgid "延迟偏高"
+msgstr ""
+
+msgid "节点延迟偏高"
+msgstr ""
+
+msgid "节点超时 · 请检查代理"
+msgstr ""
+
 msgid "荧光青柠"
 msgstr ""
 

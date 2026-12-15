@@ -1029,6 +1029,15 @@ msgstr "Node OK"
 msgid "节点正常 · 丢包 0%"
 msgstr "Node OK · 0% packet loss"
 
+msgid "延迟偏高"
+msgstr "High latency"
+
+msgid "节点延迟偏高"
+msgstr "Node latency elevated"
+
+msgid "节点超时 · 请检查代理"
+msgstr "Node timeout · check proxy"
+
 msgid "荧光青柠"
 msgstr "Fluorescent Lime"
 
