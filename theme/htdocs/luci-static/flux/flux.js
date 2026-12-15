@@ -2203,6 +2203,31 @@ window.Flux.fmt = function (tpl) {
     return F.icon('kpi-' + id, 'kpi-ico', '1.75', 14);
   }
 
+  /* Privacy-aware formatter: fills a %s/%d template like F.fmt, but wraps the
+     args at positions in privIdx (0-based) in .fl-private spans so the privacy
+     layer blurs only sensitive fields. Non-sensitive text stays legible and
+     the full unredacted value remains in each span's title for hover/copy. */
+  function fmtPrivate(tpl, args, privIdx) {
+    const frag = document.createDocumentFragment();
+    let ai = 0;
+    String(tpl).split(/(%[sd])/).forEach(seg => {
+      if (seg === '%s' || seg === '%d') {
+        const val = args[ai] == null ? '' : String(args[ai]);
+        if (privIdx && privIdx.indexOf(ai) !== -1) {
+          const sp = F.el('span', 'fl-private', val);
+          sp.title = val;
+          frag.appendChild(sp);
+        } else {
+          frag.appendChild(document.createTextNode(val));
+        }
+        ai++;
+      } else if (seg) {
+        frag.appendChild(document.createTextNode(seg));
+      }
+    });
+    return frag;
+  }
+
   /* ---------- Style A: compact — merged title/value + one info row ------ */
   function buildCompact(card, id, s) {
     const wan = s.wan || {}, cl = clientCounts(s), hw = s.hw || {};
@@ -2276,8 +2301,13 @@ window.Flux.fmt = function (tpl) {
       }
       case 'netinfo':
       case 'wan':
-        first = mk(`WAN: ${wan.ip}`, 'mono');
-        second = foot(F.fmt(F._('%s · 网关 %s'), wan.proto, wan.gateway));
+        /* Privacy mode: redact the WAN IP and gateway inline, keep "WAN:"/proto
+           legible. Full values stay in title for hover/copy. */
+        first = mk('WAN: ', 'mono');
+        first.lastChild.appendChild(F.el('span', 'fl-private', wan.ip || '—'));
+        first.title = wan.ip || '';
+        second = foot('');
+        second.appendChild(fmtPrivate(F._('%s · 网关 %s'), [wan.proto, wan.gateway], [1]));
         break;
       case 'nat': {
         /* v3.9.176 — short hero + non-redundant foot.  The shield icon already
@@ -2383,8 +2413,12 @@ window.Flux.fmt = function (tpl) {
       case 'netinfo':
       case 'wan':
         cat = F._('WAN 信息'); badge = `${wan.proto}`;
-        main = F.el('span', 'kpi-d-main mono sm', wan.ip);
-        bot.textContent = F.fmt(F._('网关: %s · IPv6 已就绪'), wan.gateway);
+        /* Privacy mode: redact the WAN IP and gateway, keep the label/proto
+           legible. Full values stay in title for hover/copy. */
+        main = F.el('span', 'kpi-d-main mono sm fl-private', wan.ip || '—');
+        main.title = wan.ip || '';
+        bot.appendChild(fmtPrivate(F._('网关: %s · IPv6 已就绪'), [wan.gateway], [0]));
+        bot.title = wan.gateway || '';
         break;
       case 'nat':
         cat = F._('NAT 类型');
