@@ -15,7 +15,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-
 msgid "%d 台有线 · %d 台无线"
 msgstr "%d wired · %d wireless"
 
@@ -264,9 +263,6 @@ msgstr "Dashboard & Card Layout"
 msgid "仪表盘遥测轮询间隔"
 msgstr "Dashboard telemetry poll interval"
 
-msgid "便携音频"
-msgstr "Portable Audio"
-
 msgid "保存中…"
 msgstr "Saving…"
 
@@ -317,9 +313,6 @@ msgstr "Memory Usage"
 
 msgid "内网地址 · 无公网 IP"
 msgstr "Private address · no public IP"
-
-msgid "冰箱"
-msgstr "Refrigerator"
 
 msgid "分钟前活跃"
 msgstr " min ago"
@@ -588,9 +581,6 @@ msgstr "Projector"
 msgid "拓扑节点连线"
 msgstr "Topology Mesh"
 
-msgid "掌机 / 便携游戏机"
-msgstr "Handheld"
-
 msgid "接入方式"
 msgstr "Connection Type"
 
@@ -770,9 +760,6 @@ msgstr "Permanent (Infinite)"
 
 msgid "洗碗机"
 msgstr "Dishwasher"
-
-msgid "洗衣机"
-msgstr "Washer"
 
 msgid "活跃连接: %d 条"
 msgstr "Active connections: %d"
@@ -991,10 +978,10 @@ msgid "自定义显示名称（备注名）"
 msgstr "Custom display name (note)"
 
 msgid "自定义设备标识"
-msgstr "Custom device identity"
+msgstr "Custom Device Identity"
 
 msgid "自定义设备类型图标与名称显示"
-msgstr "Custom device type icon and name display"
+msgstr "Customize device type icon and display name"
 
 msgid "舒适"
 msgstr "Relaxed"
@@ -1185,9 +1172,6 @@ msgstr "On"
 msgid "%s · UPnP %s"
 msgstr "%s · UPnP %s"
 
-msgid "Custom Device Identity"
-msgstr "Custom Device Identity"
-
 msgid "AirPods"
 msgstr "AirPods"
 
@@ -1246,8 +1230,17 @@ msgstr "High load"
 msgid "高负载"
 msgstr "Overloaded"
 
-msgid "负载:"
-msgstr "Load:"
-
 msgid "5m: %s · 15m: %s · %d 核"
 msgstr "5m: %s · 15m: %s · %d cores"
+
+msgid "插座"
+msgstr "Smart Plug"
+
+msgid "HomePod"
+msgstr "HomePod"
+
+msgid "智能头显"
+msgstr "Smart Headset"
+
+msgid "掌机"
+msgstr "Handheld"

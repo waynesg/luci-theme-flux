@@ -14,7 +14,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-
 msgid "%d 台有线 · %d 台无线"
 msgstr ""
 
@@ -261,9 +260,6 @@ msgstr ""
 msgid "仪表盘遥测轮询间隔"
 msgstr ""
 
-msgid "便携音频"
-msgstr ""
-
 msgid "保存中…"
 msgstr ""
 
@@ -313,9 +309,6 @@ msgid "内存占用"
 msgstr ""
 
 msgid "内网地址 · 无公网 IP"
-msgstr ""
-
-msgid "冰箱"
 msgstr ""
 
 msgid "分钟前活跃"
@@ -585,9 +578,6 @@ msgstr ""
 msgid "拓扑节点连线"
 msgstr ""
 
-msgid "掌机 / 便携游戏机"
-msgstr ""
-
 msgid "接入方式"
 msgstr ""
 
@@ -766,9 +756,6 @@ msgid "永久 (Infinite)"
 msgstr ""
 
 msgid "洗碗机"
-msgstr ""
-
-msgid "洗衣机"
 msgstr ""
 
 msgid "活跃连接: %d 条"
@@ -1182,9 +1169,6 @@ msgstr ""
 msgid "%s · UPnP %s"
 msgstr ""
 
-msgid "Custom Device Identity"
-msgstr ""
-
 msgid "AirPods"
 msgstr ""
 
@@ -1243,8 +1227,17 @@ msgstr ""
 msgid "高负载"
 msgstr ""
 
-msgid "负载:"
+msgid "5m: %s · 15m: %s · %d 核"
 msgstr ""
 
-msgid "5m: %s · 15m: %s · %d 核"
+msgid "插座"
+msgstr ""
+
+msgid "HomePod"
+msgstr ""
+
+msgid "智能头显"
+msgstr ""
+
+msgid "掌机"
 msgstr ""

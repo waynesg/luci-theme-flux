@@ -138,6 +138,9 @@ window.Flux.fmt = function (tpl) {
     watch: '<rect x="6.5" y="6.5" width="11" height="11" rx="3"/><path d="M9 6.5V3.5a1.2 1.2 0 0 1 1.2-1.2h3.6A1.2 1.2 0 0 1 15 3.5v3"/><path d="M9 17.5v3a1.2 1.2 0 0 0 1.2 1.2h3.6a1.2 1.2 0 0 0 1.2-1.2v-3"/><path d="M17.5 10v4"/><path d="M12 9.5V12l1.6 1.1"/>',
     airpods: '<rect x="6" y="2.8" width="3.8" height="6.6" rx="1.9"/><path d="M7.9 9.4l.7 7.4"/><rect x="14.2" y="2.8" width="3.8" height="6.6" rx="1.9"/><path d="M16.1 9.4l-.7 7.4"/><path d="M7 7h1.8M15.2 7h1.8"/>',
     homepod: '<circle cx="12" cy="12" r="8.4"/><ellipse cx="12" cy="8.8" rx="4" ry="1.5"/><path d="M5.5 15.2a8 8 0 0 0 13 0"/>',
+    /* Full-size HomePod: tall fabric cylinder with the ring top touch surface,
+       deliberately distinct from the round/pill homepod (mini) glyph above. */
+    'homepod-pro': '<ellipse cx="12" cy="6.6" rx="4.6" ry="2.2"/><ellipse cx="12" cy="6.6" rx="2.6" ry="1.1"/><path d="M7.4 6.6v9.6a4.6 2.2 0 0 0 9.2 0V6.6"/>',
     appletv: '<rect x="2.6" y="8.6" width="11.6" height="7" rx="1.8"/><path d="M5.4 12h1.8"/><rect x="16.4" y="3.8" width="4.4" height="16.4" rx="2.2"/><circle cx="18.6" cy="7" r=".7" fill="currentColor" stroke="none"/><circle cx="18.6" cy="10.2" r=".7" fill="currentColor" stroke="none"/><path d="M18.6 13.4v3.4"/>',
     /* --- Xiaomi ------------------------------------------------------ */
     'mi-phone': '<rect x="6.5" y="2.2" width="11" height="19.6" rx="2.2"/><circle cx="12" cy="4.3" r=".9"/><path d="M10 20.3h4"/>',
@@ -217,6 +220,9 @@ window.Flux.fmt = function (tpl) {
     /* --- extra wearables (extend the 5-icon 随身穿戴 grid to 8) -------- */
     band: '<rect x="8" y="7.4" width="8" height="9.2" rx="2.4"/><path d="M9.2 7.4V4.3a1.2 1.2 0 0 1 1.2-1.2h3.2a1.2 1.2 0 0 1 1.2 1.2v3.1"/><path d="M9.2 16.6v3.1a1.2 1.2 0 0 0 1.2 1.2h3.2a1.2 1.2 0 0 0 1.2-1.2v-3.1"/><path d="M10.4 12h3.2"/>',
     'portable-audio': '<rect x="5" y="3.8" width="14" height="16.4" rx="3"/><circle cx="12" cy="10.4" r="3"/><circle cx="12" cy="10.4" r=".9" fill="currentColor" stroke="none"/><path d="M9 16.6h6"/>',
+    /* AR/VR headset — twin-lens visor outline with a head strap, Lucide
+       `glasses`/MR-glasses lineage.  Replaces the retired portable-audio tile. */
+    'ar-vr': '<path d="M3.6 8.6h16.8a1.6 1.6 0 0 1 1.6 1.6v4.2a4 4 0 0 1-4 4h-2.6a2.4 2.4 0 0 1-2.2-1.4l-.6-1.3a1.4 1.4 0 0 0-2.4 0l-.6 1.3a2.4 2.4 0 0 1-2.2 1.4H6a4 4 0 0 1-4-4v-4.2a1.6 1.6 0 0 1 1.6-1.6z"/><path d="M9.2 12.6h5.6"/>',
     'wearable-other': '<ellipse cx="12" cy="12" rx="6.4" ry="8" transform="rotate(-35 12 12)"/><ellipse cx="12" cy="12" rx="2.5" ry="3.5" transform="rotate(-35 12 12)"/>',
 
     chevron: '<path d="M9 6l6 6-6 6"/>',
@@ -251,6 +257,9 @@ window.Flux.fmt = function (tpl) {
     cast: '<path d="M2 16a6 6 0 0 1 6 6M2 12a10 10 0 0 1 10 10"/><path d="M2 20h.01"/><path d="M6 5H20a2 2 0 0 1 2 2v12"/>',
     shuffle: '<path d="M17 3l4 4-4 4M17 21l4-4-4-4"/><path d="M3 7h4c5 0 5 10 10 10h4M3 17h4c1.5 0 2.5-.8 3.3-2M14 9c.8-1.2 1.8-2 3-2h4"/>',
     unplug: '<path d="M9 3v6M15 3v6"/><path d="M7 9h10v3a5 5 0 0 1-10 0z"/><path d="M12 17v4"/>',
+    /* Smart plug / socket — clean GB three-hole outline: rounded faceplate,
+       two angled power slots + a vertical earth slot (Lucide `plug` lineage). */
+    plug: '<rect x="4.4" y="2.6" width="15.2" height="18.8" rx="2.6"/><path d="M9.2 8.6l-1.2 2.2M12.4 7.4v2.6M14.8 8.6l1.2 2.2"/><circle cx="12" cy="17.4" r=".8" fill="currentColor" stroke="none"/>',
     'cloud-upload': '<path d="M17 18a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 .5 7"/><path d="M12 12v8M9 15l3-3 3 3"/>',
     /* --- KPI strip prefix icons (inline 14px, detail/compact shared) -----
        Each maps 1:1 to a dashboard status card id.  Consumed via
@@ -412,16 +421,23 @@ window.Flux.fmt = function (tpl) {
          Order matters: `blind`/`shade` precede camera/tv, `light` precedes
          generic IoT, `dishwasher`/`washer` precede no competing generic. ***/
     [/窗帘|curtain|shade|blind|dooya|杜亚|aqara[-\s]?curtain/, 'curtain'],
+    [/插座|智能插座|排插|smart[-\s]?plug|outlet|socket|(^|[^a-z])plug([^a-z]|$)/, 'plug'],
     [/洗碗机|dishwasher|viomi[-\s]?dw|midea[-\s]?dw|siemens[-\s]?dw/, 'dishwasher'],
-    [/洗衣机|烘干机|洗烘|washer|washing|dryer|laundry/, 'washer'],
+    /* washer / fridge retired from the picker: their keywords now fall through
+       to the generic IoT chip.  Legacy saved profiles still render (the SVG
+       outlines are kept in P), so no existing client loses its icon. */
     [/电饭煲|电饭锅|rice[-\s]?cooker|ih[-\s]?cooker|(^|[^a-z])cooker([^a-z]|$)|(^|[^a-z])rice([^a-z]|$)/, 'rice_cooker'],
     /*** v3.9.162 brands — Aqara hub BEFORE generic light/iot (yeelight/lumi) ***/
     [/aqara|lumi|mijia|米家|yeelight|tuya|涂鸦|(^|[^a-z])aqara([^a-z]|$)/, 'aqara'],
     [/灯|台灯|吸顶灯|灯带|筒灯|射灯|philips[-\s]?hue|wled|(^|[^a-z])light([^a-z]|$)|(^|[^a-z])lamp([^a-z]|$)|(^|[^a-z])bulb([^a-z]|$)/, 'light'],
-    [/冰箱|冷柜|fridge|refrigerator|freezer/, 'fridge'],
     /*** wearables & dedicated audio ***/
     [/airpods?|tws/, 'airpods'],
+    /* Standard HomePod (cylinder) wins over the mini when a size/model token
+       is present; bare "homepod" still resolves to the mini glyph. */
+    [/homepod[-\s]?(pro|studio|tower|full|2|gen2)|home[-\s]?pod[-\s]?(pro|studio|tower)/, 'homepod-pro'],
     [/homepod|home[-\s]?pod/, 'homepod'],
+    /* Smart headset (AR/VR) — specific models/vendors before generic vr/ar tokens. */
+    [/vision[-\s]?pro|apple[-\s]?vision|quest|[0-9]?pico|xreal|rokid|nreal|magic[-\s]?leap|(^|[^a-z])vr([^a-z]|$)|(^|[^a-z])ar([^a-z]|$)|智能头显|头显|智能眼镜|ar[-\s]?眼镜/, 'ar-vr'],
     /* 手环 gets its own slim band outline; watch stays the round-face one. */
     [/手环|fitness[-\s]?band|(^|[^a-z])band([^a-z]|$)/, 'band'],
     [/watch|手表/, 'watch'],

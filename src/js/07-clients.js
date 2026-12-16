@@ -667,7 +667,10 @@
        from the previous iteration is intentionally gone — the effect design
        uses a clean heading and a two-layer tab/tile control only. */
     const titleBlock = F.el('div', 'fl-profile-title-block');
-    titleBlock.appendChild(F.el('div', 'fl-profile-title', F._('Custom Device Identity')));
+    /* Use a Chinese msgid so the zh fallback renders Chinese even before the
+       LuCI translator is installed; the en catalog maps it back to
+       "Custom Device Identity".  (A bare English msgid leaked through in zh.) */
+    titleBlock.appendChild(F.el('div', 'fl-profile-title', F._('自定义设备标识')));
     titleBlock.appendChild(F.el('div', 'fl-profile-subtitle', F._('自定义设备类型图标与名称显示')));
     editor.appendChild(titleBlock);
 

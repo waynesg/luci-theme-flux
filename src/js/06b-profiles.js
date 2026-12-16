@@ -54,11 +54,13 @@
     { name: 'imac',            label: 'Mac',      group: F._('个人终端') },
     { name: 'watch',           label: F._('手表'),     group: F._('个人终端') },
     { name: 'headphone',       label: F._('耳机'),     group: F._('个人终端') },
+    { name: 'ar-vr',           label: F._('智能头显'), group: F._('个人终端') },
     /* 影音与游戏 */
     { name: 'tv',              label: F._('智能电视'), group: F._('影音与游戏') },
     { name: 'mediabox',        label: F._('电视盒子'), group: F._('影音与游戏') },
     { name: 'projector',       label: F._('投影仪'),   group: F._('影音与游戏') },
     { name: 'speaker',         label: F._('智能音箱'), group: F._('影音与游戏') },
+    { name: 'homepod-pro',     label: 'HomePod',   group: F._('影音与游戏') },
     /* Display labels use the brand name (Nintendo / PlayStation) to cover
        the whole console family; internal `name` stays `switch`/`ps5` so
        saved profiles and auto-detection remain compatible. */
@@ -72,11 +74,9 @@
     { name: 'robot-vacuum',    label: F._('扫地机'),   group: F._('全屋智能') },
     { name: 'curtain',         label: F._('窗帘'),     group: F._('全屋智能') },
     { name: 'dishwasher',      label: F._('洗碗机'),   group: F._('全屋智能') },
-    { name: 'washer',          label: F._('洗衣机'),   group: F._('全屋智能') },
     { name: 'rice_cooker',     label: F._('电饭煲'),   group: F._('全屋智能') },
     { name: 'aircon',          label: F._('空调'),     group: F._('全屋智能') },
     { name: 'light',           label: F._('灯具'),     group: F._('全屋智能') },
-    { name: 'fridge',          label: F._('冰箱'),     group: F._('全屋智能') },
     { name: 'plug',            label: F._('智能插座'), group: F._('全屋智能') },
     { name: 'printer',         label: F._('打印机'),   group: F._('全屋智能') }
   ];
@@ -89,7 +89,7 @@
     { name: 'airpods',        label: 'AirPods',    cat: 'wear' },
     { name: 'headphone',      label: F._('头戴耳机'),   cat: 'wear' },
     { name: 'band',           label: F._('智能手环'),   cat: 'wear' },
-    { name: 'portable-audio', label: F._('便携音频'),   cat: 'wear' },
+    { name: 'ar-vr',          label: F._('智能头显'),   cat: 'wear' },
     { name: 'wearable-other', label: F._('其他穿戴'),   cat: 'wear' },
     /* 电脑与存储 — 8 tiles, 4-column grid (2 full rows).
        v3.9.170: retired `storage` (磁盘阵列) and moved `router` (路由器 / AP)
@@ -109,19 +109,21 @@
     { name: 'switch',    label: F._('Nintendo'),    cat: 'game' },
     { name: 'ps5',       label: F._('PlayStation'), cat: 'game' },
     { name: 'xbox',      label: 'Xbox',        cat: 'game' },
-    { name: 'handheld',  label: F._('掌机 / 便携游戏机'), cat: 'game' },
-    /* 影音家居 */
+    { name: 'handheld',  label: F._('掌机'), cat: 'game' },
+    /* 影音家居 — 12 tiles, 4-column grid (3 full rows).  Full-size HomePod
+       sits immediately after the mini so the two cylinders/circles read as a
+       pair; washer/fridge were retired and replaced by plug + HomePod. */
     { name: 'tv',        label: F._('智能电视'),   cat: 'media' },
     { name: 'mediabox',  label: F._('电视盒子'),   cat: 'media' },
-    { name: 'homepod',   label: 'HomePod mini', cat: 'media' },
+    { name: 'homepod',      label: 'HomePod mini', cat: 'media' },
+    { name: 'homepod-pro',  label: 'HomePod',      cat: 'media' },
     { name: 'speaker',   label: F._('智能音箱'),   cat: 'media' },
     { name: 'camera',    label: F._('摄像头'),     cat: 'media' },
     { name: 'curtain',      label: F._('窗帘'),     cat: 'media' },
     { name: 'dishwasher',   label: F._('洗碗机'),   cat: 'media' },
-    { name: 'washer',       label: F._('洗衣机'),   cat: 'media' },
     { name: 'rice_cooker',  label: F._('电饭煲'),   cat: 'media' },
     { name: 'light',        label: F._('灯具'),     cat: 'media' },
-    { name: 'fridge',       label: F._('冰箱'),     cat: 'media' },
+    { name: 'plug',         label: F._('插座'),     cat: 'media' },
     { name: 'iot',       label: F._('智能家居'),   cat: 'media' },
     /* 品牌 — exactly 8 core brands, 4-column grid (2 full rows).
        Row 1: Apple / Xiaomi / Huawei / Samsung (square/round badges).

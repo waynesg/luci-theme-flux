@@ -20,10 +20,10 @@
     { id: 'tx',      name: '实时上传', source: 'tx',      defaultOn: true },
     { id: 'conns',   name: '连接数',   source: 'conns',   defaultOn: true },
     { id: 'temp',    name: 'CPU 温度', source: 'temp',    defaultOn: true },
-    { id: 'mem',     name: '内存占用', source: 'mem',     defaultOn: true },
-    { id: 'wan',     name: 'WAN 信息', source: 'wan',     defaultOn: true },
     { id: 'nat',     name: 'NAT 类型', source: 'nat',     defaultOn: true },
-    { id: 'load',    name: '系统负载', source: 'load',    defaultOn: true }
+    { id: 'wan',     name: 'WAN 信息', source: 'wan',     defaultOn: true },
+    { id: 'load',    name: '系统负载', source: 'load',    defaultOn: true },
+    { id: 'mem',     name: '内存占用', source: 'mem',     defaultOn: true }
   ];
   F.CARD_DEFS = CARD_DEFS;
   F.cardName = function (id) {
@@ -451,9 +451,9 @@
       case 'load': {
         const g = loadGrade(s);
         first = mk('', 'mono load-' + g.cls);
-        /* Caption "负载:" stays neutral ink; only the numeric average carries
-           the severity tier (emerald / amber / red). */
-        first.lastChild.appendChild(F.el('span', 'kpi-load-label', F._('负载:') + ' '));
+        /* Caption "系统负载:" stays neutral ink; only the numeric average
+           carries the severity tier (emerald / amber / red). */
+        first.lastChild.appendChild(F.el('span', 'kpi-load-label', F._('系统负载') + ': '));
         first.lastChild.appendChild(document.createTextNode(g.v.toFixed(2)));
         second = foot(loadSubLine(s));
         break;

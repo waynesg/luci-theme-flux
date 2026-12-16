@@ -50,8 +50,9 @@ if [ -f "$STAGE/cgi-bin/flux-client" ]; then
   chmod 755 /www/cgi-bin/flux-client
   log "installed /www/cgi-bin/flux-client"
 fi
-# Telemetry bridge: publishes a real OpenClash proxy latency instead of a
-# hardcoded 0 so the "代理延迟" KPI card shows live data.
+# Telemetry bridge: publishes native OpenWrt load averages (ubus system info
+# / procfs) so the "系统负载" KPI card works on a clean firmware with no
+# proxy app installed.
 if [ -f "$STAGE/cgi-bin/flux-api" ]; then
   cp -f "$STAGE/cgi-bin/flux-api" /www/cgi-bin/flux-api
   chmod 755 /www/cgi-bin/flux-api
@@ -71,7 +72,7 @@ config theme 'global'
 	option secondary_color '#4F46E5'
 	option hostname_font 'silkscreen'
 	option card_style 'compact'
-	option kpi_cards 'network,devices,rx,tx,conns,cpu_temp,wan,nat,memory,proxy'
+	option kpi_cards 'network,devices,rx,tx,conns,cpu_temp,nat,wan,system_load,memory'
 FLUXCFG
   fi
   log "created /etc/config/flux (config theme 'global')"
