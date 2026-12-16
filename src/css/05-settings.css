@@ -201,7 +201,8 @@ html[data-mode="dark"] .fl-set-seg > button { color: #94a3b8; }
 .fl-set-seg > button:hover { color: var(--ink); }
 .fl-set-seg > button.is-active {
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
   border: none !important; box-shadow: none !important;
   font-weight: 600;
 }
@@ -338,7 +339,8 @@ html[data-mode="dark"] .fl-set-hex-dot { box-shadow: 0 0 0 1px var(--border-stro
   background: #fff; border-radius: 50%; transition: transform .16s;
 }
 .fl-set-switch input:checked + i { background: var(--theme-primary); }
-.fl-set-switch input:checked + i::after { transform: translateX(16px); }
+/* Knob follows the contrast ink (see .fl-switch in 04-overlays.css). */
+.fl-set-switch input:checked + i::after { transform: translateX(16px); background: var(--accent-fg); }
 
 /* ---- 01 appearance section: compact stacked blocks --------------------- */
 .fl-set-title-13 strong { font-size: 13px !important; font-weight: 500; }
@@ -431,8 +433,12 @@ html[data-mode="dark"] .fl-set-hex-dot { box-shadow: 0 0 0 1px var(--border-stro
 .fl-set-card-cb::after {
   content: ''; width: 12px; height: 12px; flex: none;
   position: static; /* defeat LuCI's global position:relative on ::after */
-  border: 0; box-shadow: none; background-color: transparent;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  border: 0; box-shadow: none;
+  /* Paint the check with --accent-fg via a luminance mask so it stays legible
+     on both bright (dark ink) and deep (white ink) accent fills. */
+  background-color: var(--accent-fg);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23000000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23000000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   opacity: 0;
 }
 .fl-set-card-cb:checked { background: var(--theme-primary); border-color: var(--theme-primary); }
@@ -637,7 +643,8 @@ html[data-mode="dark"] .fl-set-font-btn {
 .fl-set-font-btn.is-active {
   border-color: var(--theme-primary) !important;
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
 }
 /* The generic dark rule above has higher specificity than .is-active, so
    without this mirror the selected card keeps the dark surface and looks
@@ -645,7 +652,8 @@ html[data-mode="dark"] .fl-set-font-btn {
 html[data-mode="dark"] .fl-set-font-btn.is-active {
   border-color: var(--theme-primary) !important;
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
 }
 /* Title + subtitle share one font-size and line-height so the six cards are
    metrically identical; only weight / opacity differ, never the box. */

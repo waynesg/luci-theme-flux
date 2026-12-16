@@ -27,6 +27,28 @@ window.Flux.fmt = function (tpl) {
     return v == null ? '' : String(v);
   });
 };
+/* Dynamic contrast ink for solid accent fills.  Perceived luminance uses the
+   Rec. 601 luma Y = .299R + .587G + .114B (0-255).  Y >= 150 -> dark ink on a
+   bright fill; below that -> white ink plus a faint shadow for crispness.
+   Returns null for anything that is not a #rgb/#rrggbb literal so callers can
+   skip (e.g. color-mix() or a CSS variable). */
+window.Flux.accentContrast = function (hex) {
+  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(hex == null ? '' : hex).trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  const r = parseInt(h.slice(0, 2), 16),
+        g = parseInt(h.slice(2, 4), 16),
+        b = parseInt(h.slice(4, 6), 16);
+  const Y = 0.299 * r + 0.587 * g + 0.114 * b;
+  const dark = Y >= 150;
+  return {
+    Y: Y,
+    dark: dark,
+    fg: dark ? '#0b0e14' : '#ffffff',
+    shadow: dark ? 'none' : '0 1px 1px rgba(0, 0, 0, .2)'
+  };
+};
 
 (function (F) {
   'use strict';
@@ -875,6 +897,11 @@ window.Flux.fmt = function (tpl) {
     const root = document.documentElement.style;
     root.setProperty('--theme-primary', primary);
     root.setProperty('--theme-secondary', secondary);
+    var ink = F.accentContrast ? F.accentContrast(primary) : null;
+    if (ink) {
+      root.setProperty('--accent-fg', ink.fg);
+      root.setProperty('--accent-shadow', ink.shadow);
+    }
     document.dispatchEvent(new CustomEvent('flux:themechange', { detail: { mode, preset: state.preset, primary, secondary } }));
   }
   F.applyTheme = apply;
@@ -5614,6 +5641,14 @@ window.Flux.fmt = function (tpl) {
     if (F.KPI && F.KPI.style() !== cfg.cardStyle) F.KPI.set(cfg.cardStyle);
     root.style.setProperty('--theme-primary', cur[0]);
     root.style.setProperty('--theme-secondary', cur[1]);
+    /* Dynamic contrast ink for every solid accent fill.  Recompute from the
+       ACTIVE primary so a deep-red/blue/violet preset gets white text/icons
+       instead of the old fixed dark ink. */
+    var ink = F.accentContrast ? F.accentContrast(cur[0]) : null;
+    if (ink) {
+      root.style.setProperty('--accent-fg', ink.fg);
+      root.style.setProperty('--accent-shadow', ink.shadow);
+    }
     root.style.setProperty('--theme-primary-light', L[0]);
     root.style.setProperty('--theme-secondary-light', L[1]);
     root.style.setProperty('--theme-primary-dark', D[0]);

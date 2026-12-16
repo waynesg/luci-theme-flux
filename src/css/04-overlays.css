@@ -36,7 +36,8 @@
   background: #fff; border-radius: 50%; transition: transform .16s;
 }
 .fl-switch input:checked + i { background: var(--theme-primary); }
-.fl-switch input:checked + i::after { transform: translateX(15px); }
+/* Knob follows the contrast ink: dark knob on a light fill, white on deep. */
+.fl-switch input:checked + i::after { transform: translateX(15px); background: var(--accent-fg); }
 .fl-switch.fl-sm { width: 30px; height: 17px; }
 .fl-switch.fl-sm i::after { width: 13px; height: 13px; }
 .fl-switch.fl-sm input:checked + i::after { transform: translateX(13px); }
@@ -329,7 +330,7 @@ html[data-mode="dark"] .fl-ip-switch-text { color: #94A3B8; }
   transition: transform .18s; pointer-events: none;
 }
 .fl-ip-switch.is-on { background: var(--theme-primary); }
-.fl-ip-switch.is-on .fl-ip-switch-knob { transform: translateX(16px); }
+.fl-ip-switch.is-on .fl-ip-switch-knob { transform: translateX(16px); background: var(--accent-fg); }
 /* Live UCI state chip beside the switch — mirrors the footer status text. */
 .fl-dhcp-state {
   font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap;
@@ -506,7 +507,8 @@ html[data-mode="dark"] .fl-profile-icon:not(.is-active):hover > span { color: #F
 .fl-profile-icon.is-active::after {
   content: '✓'; position: absolute; top: 3px; right: 3px;
   width: 12px; height: 12px; border-radius: 50%;
-  background: var(--theme-primary); color: var(--on-primary);
+  background: var(--theme-primary); color: var(--accent-fg);
+  text-shadow: var(--accent-shadow);
   font-size: 8px; line-height: 12px; font-weight: 700; text-align: center;
 }
 .fl-profile-fields { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }

@@ -251,6 +251,14 @@
     if (F.KPI && F.KPI.style() !== cfg.cardStyle) F.KPI.set(cfg.cardStyle);
     root.style.setProperty('--theme-primary', cur[0]);
     root.style.setProperty('--theme-secondary', cur[1]);
+    /* Dynamic contrast ink for every solid accent fill.  Recompute from the
+       ACTIVE primary so a deep-red/blue/violet preset gets white text/icons
+       instead of the old fixed dark ink. */
+    var ink = F.accentContrast ? F.accentContrast(cur[0]) : null;
+    if (ink) {
+      root.style.setProperty('--accent-fg', ink.fg);
+      root.style.setProperty('--accent-shadow', ink.shadow);
+    }
     root.style.setProperty('--theme-primary-light', L[0]);
     root.style.setProperty('--theme-secondary-light', L[1]);
     root.style.setProperty('--theme-primary-dark', D[0]);

@@ -272,7 +272,8 @@ body.flux-luci .cbi-button-positive,
 body.flux-luci .btn.primary {
   border-color: var(--theme-primary);
   background: var(--theme-primary);
-  color: var(--on-primary);
+  color: var(--accent-fg);
+  text-shadow: var(--accent-shadow);
 }
 body.flux-luci .cbi-button-apply:hover,
 body.flux-luci .cbi-button-save:hover,
@@ -396,7 +397,7 @@ body.flux-luci .cbi-tabmenu > li > a {
 }
 body.flux-luci .cbi-tabmenu > li > a:hover { background: var(--hover); color: var(--ink); }
 body.flux-luci .cbi-tabmenu > li.tactive > a,
-body.flux-luci .cbi-tabmenu > li.active > a { background: var(--theme-primary); color: var(--on-primary); }
+body.flux-luci .cbi-tabmenu > li.active > a { background: var(--theme-primary); color: var(--accent-fg); text-shadow: var(--accent-shadow); }
 body.flux-luci .cbi-tabcontainer > li { list-style: none; }
 body.flux-luci .cbi-tabcontainer > li[style*="display: none"] { display: none; }
 

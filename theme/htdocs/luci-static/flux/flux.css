@@ -220,7 +220,14 @@
   --primary-soft: color-mix(in srgb, var(--theme-primary) 12%, transparent);
   --primary-soft-2: color-mix(in srgb, var(--theme-primary) 22%, transparent);
   --secondary-soft: color-mix(in srgb, var(--theme-secondary) 12%, transparent);
-  --on-primary: #ffffff;
+  /* Dynamic contrast ink for solid accent fills. JS recomputes these from the
+     live --theme-primary luminance (Y = .299R+.587G+.114B): Y>=150 -> dark ink,
+     else white ink + a faint shadow. These values are the first-paint fallback
+     for the default cyan theme (mid luminance -> white ink). */
+  --accent-fg: #ffffff;
+  --accent-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  /* Legacy alias kept for third-party rules; follows the dynamic contrast ink. */
+  --on-primary: var(--accent-fg);
   /* Hardware resource bars stay on the theme accent for a unified card.
      Only a genuine overload (value >=85 % / temp >=80 °C) tints the numeric
      value and shows a discreet marker, using this single alert red. */
@@ -337,11 +344,13 @@ html[data-mode="dark"] {
      a red-orange theme. --accent resolves to --theme-primary at use time. */
   --rate-rx: var(--accent);
   --rate-tx: var(--theme-secondary);
-  /* Solid high-saturation accent fills must carry DARK ink in night mode —
-     white text on bright cyan/amber washes out. Applies to active nav tile,
-     active time/segment toggles, online stat capsule, solid primary buttons.
-     font-weight:600 is set on those components. */
-  --on-primary: #061018;
+  /* Dynamic contrast ink (see light block): JS recomputes --accent-fg from the
+     live --theme-primary luminance in EVERY mode. No more fixed dark ink — a
+     deep red/blue/violet preset now gets white ink automatically. These fallbacks
+     match the default night cyan (#06b6d4, Y≈133 -> white ink). */
+  --accent-fg: #ffffff;
+  --accent-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  --on-primary: var(--accent-fg);
   --shadow-pop: 0 18px 48px rgba(2, 6, 23, 0.6), 0 2px 8px rgba(2, 6, 23, 0.45);
 }
 
@@ -474,14 +483,15 @@ html[data-mode="dark"] input:-webkit-autofill:active {
    8px rounded tile. font-weight:600 keeps the label crisp on bright accent. */
 .fl-nav-item.is-active {
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important; font-weight: 600;
+  color: var(--accent-fg) !important; font-weight: 600;
+  text-shadow: var(--accent-shadow);
   /* Square off the right corners and drop the right margin so the active
      tile ends exactly on the sidebar hairline; the canvas then needs only
      its own 12–16px gutter, with no black rail in between. */
   border-radius: 8px 0 0 8px; box-shadow: none;
   margin: 2px 0 2px 10px; padding: 8px 12px;
 }
-.fl-nav-item.is-active svg { color: var(--on-primary) !important; }
+.fl-nav-item.is-active svg { color: var(--accent-fg) !important; }
 
 /* ---------- main / header ---------- */
 .fl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -510,7 +520,7 @@ html[data-mode="dark"] input:-webkit-autofill:active {
   transition: background .14s, color .14s;
 }
 .fl-mode-btn svg { width: 15px; height: 15px; }
-.fl-mode-btn.is-active { background: var(--theme-primary); color: var(--on-primary); }
+.fl-mode-btn.is-active { background: var(--theme-primary); color: var(--accent-fg); text-shadow: var(--accent-shadow); }
 .fl-mode-btn:hover:not(.is-active) { background: var(--hover); color: var(--ink); }
 
 /* LuCI's global button padding would collapse these icon-only buttons
@@ -774,7 +784,7 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-panel + .fl-panel {
 }
 .fl-btn svg { width: 14px; height: 14px; }
 .fl-btn:hover { filter: brightness(1.06); }
-.fl-btn-primary { background: var(--theme-primary); color: var(--on-primary); border-color: var(--theme-primary); }
+.fl-btn-primary { background: var(--theme-primary); color: var(--accent-fg); border-color: var(--theme-primary); text-shadow: var(--accent-shadow); }
 .fl-btn-outline { background: var(--surface); color: var(--theme-primary); border-color: color-mix(in srgb, var(--theme-primary) 45%, transparent); }
 .fl-btn-ghost { background: var(--surface-2); color: var(--muted); border-color: var(--grid-line); }
 .fl-btn-add { background: transparent; color: var(--theme-primary); border: 1px dashed color-mix(in srgb, var(--theme-primary) 45%, transparent); width: 100%; margin-top: 10px; }
@@ -804,7 +814,8 @@ html[data-mode="dark"] .fl-chip:hover {
    the default state stays a restrained neutral hairline. */
 .fl-chip.is-on {
   background: var(--theme-primary); border-color: var(--theme-primary);
-  color: var(--on-primary);
+  color: var(--accent-fg);
+  text-shadow: var(--accent-shadow);
 }
 
 /* Segmented controls: ONE hairline on the group, none on the items. */
@@ -821,7 +832,8 @@ html[data-mode="dark"] .fl-chip:hover {
 }
 .fl-seg:hover { color: var(--ink); }
 .fl-seg.is-active {
-  background: var(--theme-primary) !important; color: var(--on-primary) !important;
+  background: var(--theme-primary) !important; color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
   border: none !important; box-shadow: none !important; font-weight: 600;
 }
 html[data-mode="dark"] .fl-segment {
@@ -1289,7 +1301,8 @@ html[data-mode="dark"] .fl-dns-pill:hover, html[data-mode="dark"] .fl-copy-pill:
 .fl-iface-filter:focus-visible { outline: 2px solid var(--theme-primary); outline-offset: 2px; }
 /* Active filter state: solid primary so "仅看在线" reads at a glance. */
 .fl-iface-filter.is-filtered {
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
   background: var(--theme-primary) !important;
   border-color: var(--theme-primary) !important;
 }
@@ -2054,7 +2067,8 @@ html[data-mode="dark"] .fl-area-svg .fl-line.tx {
   background: #fff; border-radius: 50%; transition: transform .16s;
 }
 .fl-switch input:checked + i { background: var(--theme-primary); }
-.fl-switch input:checked + i::after { transform: translateX(15px); }
+/* Knob follows the contrast ink: dark knob on a light fill, white on deep. */
+.fl-switch input:checked + i::after { transform: translateX(15px); background: var(--accent-fg); }
 .fl-switch.fl-sm { width: 30px; height: 17px; }
 .fl-switch.fl-sm i::after { width: 13px; height: 13px; }
 .fl-switch.fl-sm input:checked + i::after { transform: translateX(13px); }
@@ -2347,7 +2361,7 @@ html[data-mode="dark"] .fl-ip-switch-text { color: #94A3B8; }
   transition: transform .18s; pointer-events: none;
 }
 .fl-ip-switch.is-on { background: var(--theme-primary); }
-.fl-ip-switch.is-on .fl-ip-switch-knob { transform: translateX(16px); }
+.fl-ip-switch.is-on .fl-ip-switch-knob { transform: translateX(16px); background: var(--accent-fg); }
 /* Live UCI state chip beside the switch — mirrors the footer status text. */
 .fl-dhcp-state {
   font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap;
@@ -2524,7 +2538,8 @@ html[data-mode="dark"] .fl-profile-icon:not(.is-active):hover > span { color: #F
 .fl-profile-icon.is-active::after {
   content: '✓'; position: absolute; top: 3px; right: 3px;
   width: 12px; height: 12px; border-radius: 50%;
-  background: var(--theme-primary); color: var(--on-primary);
+  background: var(--theme-primary); color: var(--accent-fg);
+  text-shadow: var(--accent-shadow);
   font-size: 8px; line-height: 12px; font-weight: 700; text-align: center;
 }
 .fl-profile-fields { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
@@ -2813,7 +2828,8 @@ html[data-mode="dark"] .fl-set-seg > button { color: #94a3b8; }
 .fl-set-seg > button:hover { color: var(--ink); }
 .fl-set-seg > button.is-active {
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
   border: none !important; box-shadow: none !important;
   font-weight: 600;
 }
@@ -2950,7 +2966,8 @@ html[data-mode="dark"] .fl-set-hex-dot { box-shadow: 0 0 0 1px var(--border-stro
   background: #fff; border-radius: 50%; transition: transform .16s;
 }
 .fl-set-switch input:checked + i { background: var(--theme-primary); }
-.fl-set-switch input:checked + i::after { transform: translateX(16px); }
+/* Knob follows the contrast ink (see .fl-switch in 04-overlays.css). */
+.fl-set-switch input:checked + i::after { transform: translateX(16px); background: var(--accent-fg); }
 
 /* ---- 01 appearance section: compact stacked blocks --------------------- */
 .fl-set-title-13 strong { font-size: 13px !important; font-weight: 500; }
@@ -3043,8 +3060,12 @@ html[data-mode="dark"] .fl-set-hex-dot { box-shadow: 0 0 0 1px var(--border-stro
 .fl-set-card-cb::after {
   content: ''; width: 12px; height: 12px; flex: none;
   position: static; /* defeat LuCI's global position:relative on ::after */
-  border: 0; box-shadow: none; background-color: transparent;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  border: 0; box-shadow: none;
+  /* Paint the check with --accent-fg via a luminance mask so it stays legible
+     on both bright (dark ink) and deep (white ink) accent fills. */
+  background-color: var(--accent-fg);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23000000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23000000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   opacity: 0;
 }
 .fl-set-card-cb:checked { background: var(--theme-primary); border-color: var(--theme-primary); }
@@ -3249,7 +3270,8 @@ html[data-mode="dark"] .fl-set-font-btn {
 .fl-set-font-btn.is-active {
   border-color: var(--theme-primary) !important;
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
 }
 /* The generic dark rule above has higher specificity than .is-active, so
    without this mirror the selected card keeps the dark surface and looks
@@ -3257,7 +3279,8 @@ html[data-mode="dark"] .fl-set-font-btn {
 html[data-mode="dark"] .fl-set-font-btn.is-active {
   border-color: var(--theme-primary) !important;
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
 }
 /* Title + subtitle share one font-size and line-height so the six cards are
    metrically identical; only weight / opacity differ, never the box. */

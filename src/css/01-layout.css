@@ -81,14 +81,15 @@
    8px rounded tile. font-weight:600 keeps the label crisp on bright accent. */
 .fl-nav-item.is-active {
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important; font-weight: 600;
+  color: var(--accent-fg) !important; font-weight: 600;
+  text-shadow: var(--accent-shadow);
   /* Square off the right corners and drop the right margin so the active
      tile ends exactly on the sidebar hairline; the canvas then needs only
      its own 12–16px gutter, with no black rail in between. */
   border-radius: 8px 0 0 8px; box-shadow: none;
   margin: 2px 0 2px 10px; padding: 8px 12px;
 }
-.fl-nav-item.is-active svg { color: var(--on-primary) !important; }
+.fl-nav-item.is-active svg { color: var(--accent-fg) !important; }
 
 /* ---------- main / header ---------- */
 .fl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -117,7 +118,7 @@
   transition: background .14s, color .14s;
 }
 .fl-mode-btn svg { width: 15px; height: 15px; }
-.fl-mode-btn.is-active { background: var(--theme-primary); color: var(--on-primary); }
+.fl-mode-btn.is-active { background: var(--theme-primary); color: var(--accent-fg); text-shadow: var(--accent-shadow); }
 .fl-mode-btn:hover:not(.is-active) { background: var(--hover); color: var(--ink); }
 
 /* LuCI's global button padding would collapse these icon-only buttons

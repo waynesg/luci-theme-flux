@@ -219,7 +219,14 @@
   --primary-soft: color-mix(in srgb, var(--theme-primary) 12%, transparent);
   --primary-soft-2: color-mix(in srgb, var(--theme-primary) 22%, transparent);
   --secondary-soft: color-mix(in srgb, var(--theme-secondary) 12%, transparent);
-  --on-primary: #ffffff;
+  /* Dynamic contrast ink for solid accent fills. JS recomputes these from the
+     live --theme-primary luminance (Y = .299R+.587G+.114B): Y>=150 -> dark ink,
+     else white ink + a faint shadow. These values are the first-paint fallback
+     for the default cyan theme (mid luminance -> white ink). */
+  --accent-fg: #ffffff;
+  --accent-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  /* Legacy alias kept for third-party rules; follows the dynamic contrast ink. */
+  --on-primary: var(--accent-fg);
   /* Hardware resource bars stay on the theme accent for a unified card.
      Only a genuine overload (value >=85 % / temp >=80 °C) tints the numeric
      value and shows a discreet marker, using this single alert red. */
@@ -336,11 +343,13 @@ html[data-mode="dark"] {
      a red-orange theme. --accent resolves to --theme-primary at use time. */
   --rate-rx: var(--accent);
   --rate-tx: var(--theme-secondary);
-  /* Solid high-saturation accent fills must carry DARK ink in night mode —
-     white text on bright cyan/amber washes out. Applies to active nav tile,
-     active time/segment toggles, online stat capsule, solid primary buttons.
-     font-weight:600 is set on those components. */
-  --on-primary: #061018;
+  /* Dynamic contrast ink (see light block): JS recomputes --accent-fg from the
+     live --theme-primary luminance in EVERY mode. No more fixed dark ink — a
+     deep red/blue/violet preset now gets white ink automatically. These fallbacks
+     match the default night cyan (#06b6d4, Y≈133 -> white ink). */
+  --accent-fg: #ffffff;
+  --accent-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  --on-primary: var(--accent-fg);
   --shadow-pop: 0 18px 48px rgba(2, 6, 23, 0.6), 0 2px 8px rgba(2, 6, 23, 0.45);
 }
 

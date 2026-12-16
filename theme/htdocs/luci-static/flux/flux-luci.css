@@ -91,7 +91,8 @@ body.flux-luci .fl-nav-item {
 body.flux-luci .fl-nav-item:hover { background: var(--hover); color: var(--ink); }
 body.flux-luci .fl-nav-item.is-active {
   background: var(--theme-primary) !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
   font-weight: 600;
   border-radius: 8px 0 0 8px !important;
   box-shadow: none;
@@ -100,7 +101,7 @@ body.flux-luci .fl-nav-item.is-active {
   margin: 2px 0 2px 10px !important; padding: 8px 12px;
 }
 body.flux-luci .fl-nav-item svg { width: 15px; height: 15px; flex: none; }
-body.flux-luci .fl-nav-item.is-active svg { color: var(--on-primary) !important; }
+body.flux-luci .fl-nav-item.is-active svg { color: var(--accent-fg) !important; }
 
 /* sidebar bottom stays clean — logout is in the top bar only */
 body.flux-luci .fl-sidebar-foot { display: none; }
@@ -212,7 +213,8 @@ body.flux-luci .cbi-button-save,
 body.flux-luci .btn.primary,
 body.flux-luci .cbi-button-add {
   background: var(--theme-primary);   /* flat primary, no gradient */
-  color: var(--on-primary);
+  color: var(--accent-fg);
+  text-shadow: var(--accent-shadow);
   border-color: var(--theme-primary);
 }
 
@@ -720,7 +722,8 @@ body.flux-luci .cbi-button-add,
 body.flux-luci .btn.primary {
   background: var(--theme-primary) !important;
   background-image: none !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
   border-color: var(--theme-primary) !important;
 }
 
@@ -1113,8 +1116,11 @@ body.flux-luci .fl-set-drawer .fl-set-card-cb::after {
   content: '' !important;
   width: 12px !important; height: 12px !important; flex: none !important;
   position: static !important; /* defeat LuCI's global position:relative ::after */
-  border: 0 !important; box-shadow: none !important; background-color: transparent !important;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat !important;
+  border: 0 !important; box-shadow: none !important;
+  /* Luminance-masked check follows --accent-fg (src/css/05-settings.css). */
+  background-color: var(--accent-fg) !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23000000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat !important;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.25L6.5 11.75L13 3.75' fill='none' stroke='%23000000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat !important;
   transform: none !important;
   opacity: 0 !important;
 }
@@ -1332,11 +1338,13 @@ html:not([data-mode="dark"]) body.flux-luci .fl-set-seg > button.is-active {
   background: var(--theme-primary) !important;
   background-image: none !important;
   border-color: transparent !important;
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
 }
 /* Dark-mode set-segment active tile: same dark-ink treatment as .fl-seg. */
 html[data-mode="dark"] body.flux-luci .fl-set-seg > button.is-active {
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
 }
 html[data-mode="dark"] body.flux-luci .fl-seg.is-active {
   border-color: transparent !important;
@@ -1766,7 +1774,8 @@ body.flux-luci .fl-iface-filter {
   box-shadow: none !important;
 }
 body.flux-luci .fl-iface-filter.is-filtered {
-  color: var(--on-primary) !important;
+  color: var(--accent-fg) !important;
+  text-shadow: var(--accent-shadow);
   background: var(--theme-primary) !important;
   border-color: var(--theme-primary) !important;
 }

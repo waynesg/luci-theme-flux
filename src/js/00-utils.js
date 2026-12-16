@@ -26,6 +26,28 @@ window.Flux.fmt = function (tpl) {
     return v == null ? '' : String(v);
   });
 };
+/* Dynamic contrast ink for solid accent fills.  Perceived luminance uses the
+   Rec. 601 luma Y = .299R + .587G + .114B (0-255).  Y >= 150 -> dark ink on a
+   bright fill; below that -> white ink plus a faint shadow for crispness.
+   Returns null for anything that is not a #rgb/#rrggbb literal so callers can
+   skip (e.g. color-mix() or a CSS variable). */
+window.Flux.accentContrast = function (hex) {
+  const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(hex == null ? '' : hex).trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  const r = parseInt(h.slice(0, 2), 16),
+        g = parseInt(h.slice(2, 4), 16),
+        b = parseInt(h.slice(4, 6), 16);
+  const Y = 0.299 * r + 0.587 * g + 0.114 * b;
+  const dark = Y >= 150;
+  return {
+    Y: Y,
+    dark: dark,
+    fg: dark ? '#0b0e14' : '#ffffff',
+    shadow: dark ? 'none' : '0 1px 1px rgba(0, 0, 0, .2)'
+  };
+};
 
 (function (F) {
   'use strict';

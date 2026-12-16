@@ -190,6 +190,19 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 			root.setAttribute('data-mode', mode);
 			root.style.setProperty('--theme-primary', pair[0]);
 			root.style.setProperty('--theme-secondary', pair[1]);
+			/* Dynamic contrast ink — mirrors F.accentContrast() in flux.js. The
+			   login page has no bundle, so compute it inline: Rec.601 luma,
+			   dark ink at Y>=150 else white + faint shadow. */
+			try {
+				var _hm = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(pair[0] || '').trim());
+				if (_hm) {
+					var _h = _hm[1];
+					if (_h.length === 3) _h = _h[0]+_h[0]+_h[1]+_h[1]+_h[2]+_h[2];
+					var _Y = 0.299*parseInt(_h.slice(0,2),16) + 0.587*parseInt(_h.slice(2,4),16) + 0.114*parseInt(_h.slice(4,6),16);
+					root.style.setProperty('--accent-fg', _Y >= 150 ? '#0b0e14' : '#ffffff');
+					root.style.setProperty('--accent-shadow', _Y >= 150 ? 'none' : '0 1px 1px rgba(0, 0, 0, .2)');
+				}
+			} catch (e) {}
 			/* Empty stack ("当前") removes the var so .fx-host keeps its native
 			   monospace; any other font applies to both surfaces uniformly. */
 			var hfStack = HOST_FONTS[hostFont] || '';

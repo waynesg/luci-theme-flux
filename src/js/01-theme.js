@@ -90,6 +90,11 @@
     const root = document.documentElement.style;
     root.setProperty('--theme-primary', primary);
     root.setProperty('--theme-secondary', secondary);
+    var ink = F.accentContrast ? F.accentContrast(primary) : null;
+    if (ink) {
+      root.setProperty('--accent-fg', ink.fg);
+      root.setProperty('--accent-shadow', ink.shadow);
+    }
     document.dispatchEvent(new CustomEvent('flux:themechange', { detail: { mode, preset: state.preset, primary, secondary } }));
   }
   F.applyTheme = apply;
