@@ -754,29 +754,110 @@ body.flux-luci ul.tabs > li {
 }
 body.flux-luci ul.cbi-tabmenu > li > a,
 body.flux-luci ul.tabs > li > a {
-  display: block !important;
+  display: inline-flex !important;
+  align-items: center !important;
   font-size: 13px !important;
   font-weight: 500 !important;
   padding: 5px 14px !important;
-  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
   line-height: 1.4 !important;
   white-space: nowrap !important;
+  transition: background .14s, color .14s, border-color .14s;
 }
 body.flux-luci ul.cbi-tabmenu > li.active,
 body.flux-luci ul.cbi-tabmenu > li.cbi-tab,
 body.flux-luci ul.tabs > li.active {
-  background: var(--primary-soft) !important;
+  background: transparent !important;
 }
 body.flux-luci ul.cbi-tabmenu > li.active > a,
 body.flux-luci ul.cbi-tabmenu > li.cbi-tab > a,
 body.flux-luci ul.tabs > li.active > a {
   color: var(--theme-primary) !important;
-  background: transparent !important;
+  background: var(--primary-soft) !important;
+  border-color: var(--theme-primary) !important;
+  font-weight: 700 !important;
 }
-/* no underline bar, no 999px pills anywhere in the tab row */
+/* no underline bar in the tab row */
 body.flux-luci ul.cbi-tabmenu > li.active:after,
 body.flux-luci ul.cbi-tabmenu > li.cbi-tab:after,
 body.flux-luci ul.tabs > li.active:after { display: none !important; }
+
+/* ============================================================
+   Native CBI state machine — restored with original CSS
+   ------------------------------------------------------------
+   Flux's header intentionally does not load LuCI's cascade.css,
+   so the show/hide states of stock CBI widgets must be supplied
+   here.  Every rule below is authored for this theme and uses
+   only flux tokens; no third-party theme selectors are copied.
+
+   1) Tab content: only the container flagged data-tab-active="true"
+      is visible; every other [data-tab][data-tab-title] is hidden.
+   ============================================================ */
+body.flux-luci [data-tab][data-tab-title] { display: none !important; }
+body.flux-luci [data-tab][data-tab-title][data-tab-active="true"] { display: block !important; }
+body.flux-luci .cbi-tabcontainer > div[data-tab]:not([data-tab-active="true"]),
+body.flux-luci .cbi-tabcontainer > li[data-tab]:not([data-tab-active="true"]),
+body.flux-luci [data-tab][data-tab-active="false"] { display: none !important; }
+
+/* 2) Composite save button (UIComboButton = .cbi-dropdown.cbi-button).
+      It is a .cbi-dropdown too, so the dropdown rules in flux-widgets.css
+      already govern its collapsed label / floating ul.dropdown states.
+      Here we only pin the button chrome: standard action-bar height and
+      radius, and right-aligned float so its menu cannot overflow the page. */
+body.flux-luci .cbi-dropdown.cbi-button {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 30px !important;
+  height: 30px !important;
+  border-radius: var(--radius-sm) !important;
+}
+body.flux-luci .cbi-dropdown.cbi-button[open] > ul.dropdown {
+  right: 0 !important;
+  left: auto !important;
+}
+body.flux-luci .cbi-dropdown.cbi-button[open] > ul.dropdown > li:hover { background: var(--hover) !important; }
+
+/* 3) Standalone .cbi-button-dropdown wrapper (used by some CBI pages):
+      its child <ul> menu is closed by default and floats when [open]. */
+body.flux-luci .cbi-button-dropdown {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  min-height: 30px !important;
+  height: 30px !important;
+  border-radius: var(--radius-sm) !important;
+}
+body.flux-luci .cbi-button-dropdown > ul { display: none; list-style: none; }
+body.flux-luci .cbi-button-dropdown[open] > ul {
+  display: block !important;
+  position: absolute !important;
+  z-index: 1000 !important;
+  top: calc(100% + 4px) !important;
+  right: 0 !important;
+  left: auto !important;
+  min-width: 100%;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0 !important;
+  padding: 4px !important;
+  border: 1px solid var(--grid-line) !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow-pop) !important;
+}
+body.flux-luci .cbi-button-dropdown > ul > li {
+  display: flex !important;
+  align-items: center;
+  padding: 6px 10px !important;
+  border-radius: 6px;
+  color: var(--ink) !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.flux-luci .cbi-button-dropdown[open] > ul > li:hover { background: var(--hover) !important; }
 
 /* ============================================================
    v3.5 — ROOT-LEVEL FIX for EVERY non-dashboard page
