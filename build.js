@@ -107,13 +107,21 @@ for (const f of ['login.css', 'login.js', 'flux-logo.svg',
 }
 
 /* Offline brand fonts — copied byte-for-byte into the dist package so the
-   @font-face URLs resolve in a clean install with no CDN dependency. */
+   @font-face URLs resolve in a clean install with no CDN dependency.
+   Accept all common webfont formats; a future .ttf/.otf must not be silently
+   dropped just because the original filter only knew about WOFF/WOFF2. */
+const FONT_RE = /\.(woff2?|ttf|otf|eot)$/i;
 const fontSrc = path.join(loginThemeStatic, 'fonts');
 if (fs.existsSync(fontSrc)) {
-  for (const f of fs.readdirSync(fontSrc)) {
-    if (!/\.woff2?$/i.test(f)) continue;
+  const fontFiles = fs.readdirSync(fontSrc).filter((f) => FONT_RE.test(f));
+  for (const f of fontFiles) {
     write(path.join(staticBase, 'fonts', f), fs.readFileSync(path.join(fontSrc, f)));
   }
+  const missing = fontFiles.filter((f) => !fs.existsSync(path.join(staticBase, 'fonts', f)));
+  if (missing.length) {
+    throw new Error('Fonts were not staged into dist: ' + missing.join(', '));
+  }
+  console.log('Staged ' + fontFiles.length + ' font file(s): ' + fontFiles.join(', '));
 }
 
 /* CGI bridges shipped by the theme.  The deploy script installs these into
@@ -412,6 +420,14 @@ LUCI_PKGARCH:=all
 # Catalogs shipped prebuilt in root/usr/lib/lua/luci/i18n/ are installed too.
 PO = flux
 
+# Static resources / fonts: luci.mk's default Package/$(PKG_NAME)/install
+# copies PKG_BUILD_DIR/htdocs/* recursively into $(1)$(HTDOCS) with \`cp -pR\`,
+# so htdocs/luci-static/flux/fonts/* lands in $(1)/www/luci-static/flux/fonts/
+# with its directory structure and 0644 permissions intact. Do NOT redefine
+# Package/luci-theme-flux/install here: luci.mk evaluates BuildPackage at
+# include time, and an override would replace its UCI-defaults, luasrc/ucode,
+# template and root-file installation. build.js verifies that every font in
+# theme/htdocs/luci-static/flux/fonts/ is staged into dist before packaging.
 define Package/luci-theme-flux/conffiles
 /etc/config/flux
 endef
