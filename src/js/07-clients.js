@@ -617,9 +617,12 @@
   }
 
   /* ---------- drawer ---------- */
-  function copyPill(text, label) {
+  function copyPill(text, label, priv) {
     const b = F.el('button', 'fl-copy-pill mono', ''); b.type = 'button';
-    b.appendChild(F.el('span', '', (label ? label + ' ' : '') + text));
+    /* Privacy mode: tag ONLY the value text so the copy glyph stays crisp and
+       the underlying value is still copied verbatim. .fl-private blurs under
+       html.fl-privacy and clears on hover/focus-within for an instant peek. */
+    b.appendChild(F.el('span', priv ? 'fl-private' : '', (label ? label + ' ' : '') + text));
     b.appendChild(F.icon('copy', 'fl-ico-sm'));
     b.onclick = () => F.copy(text, F._('已复制'));
     return b;
@@ -907,12 +910,25 @@
     const subEl = F.el('span', 'fl-id-sub', '');
     const staticBadge = F.el('span', 'fl-id-badge fl-badge-lease', '');
     function syncHeader(iconName) {
-      nameEl.textContent = F.Profiles.primaryName(c);
+      /* Privacy mode: the drawer header must redact the MAC just like the
+         table row does.  Keep the hostname legible and tag only the MAC span
+         (plus the title when the "name" is itself a bare MAC). */
+      const primary = F.Profiles.primaryName(c);
+      const bareMac = F.Profiles && typeof F.Profiles.isMacLike === 'function'
+        ? F.Profiles.isMacLike(primary)
+        : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
+      nameEl.textContent = primary;
+      nameEl.classList.toggle('fl-private', bareMac);
+
+      subEl.innerHTML = '';
       const host = F.Profiles.effectiveHostname(c);
       const mac = String(c.mac || '').trim();
-      const sub = [host, mac].filter(Boolean).join(' · ');
-      subEl.textContent = sub;
-      subEl.style.display = sub ? '' : 'none';
+      if (host) subEl.appendChild(F.el('span', '', host));
+      if (mac) {
+        if (host) subEl.appendChild(document.createTextNode(' · '));
+        subEl.appendChild(F.el('span', 'fl-private', mac));
+      }
+      subEl.style.display = (host || mac) ? '' : 'none';
       if (iconName && big.setIcon) big.setIcon(iconName);
       const st = c.lease === 'static';
       staticBadge.textContent = st ? F._('静态租约生效') : F._('动态分配');
@@ -950,7 +966,9 @@
     syncHeader();
     F.add(idSec, [iconWrap, idMeta]);
     const copyRow = F.el('div', 'fl-copy-row');
-    F.add(copyRow, [copyPill(c.ip, 'IPv4:'), copyPill(c.mac, 'MAC:')]);
+    /* Privacy mode: the LAN IPv4 stays legible (a private RFC1918 address is
+       not identifying); only the globally unique MAC is redacted. */
+    F.add(copyRow, [copyPill(c.ip, 'IPv4:', false), copyPill(c.mac, 'MAC:', true)]);
     idSec.appendChild(copyRow);
     scroll.appendChild(idSec);
     scroll.appendChild(editor);
@@ -988,6 +1006,8 @@
        device-reported name with '_' / spaces never pre-fills an invalid value. */
     nameInput.value = F.Profiles.sanitizeHostname(F.Profiles.reportedHostname(c));
     nameInput.placeholder = F._('绑定主机名（可留空，仅绑定 MAC + IP）');
+    /* LAN IP is not identifying — keep the bound address legible in
+       privacy mode so the static-lease editor stays readable at a glance. */
     const ipInput = F.el('input', 'fl-dhcp-ip'); ipInput.type = 'text'; ipInput.value = c.ip || '';
     ipInput.placeholder = F._('绑定 IP 地址');
     const leaseSel = F.el('select');
@@ -1213,7 +1233,10 @@
     t.appendChild(th);
     rows.forEach(r => {
       const row = F.el('div', 'fl-conn-row');
-      [r.proto, r.src, r.dst, r.state, F.bytes(r.bytes)].forEach(v => row.appendChild(F.el('span', 'mono', v)));
+      /* Privacy mode: src is the LAN client IP:port (not identifying, keep
+         legible); dst is the remote/public endpoint — redact that column. */
+      const cols = [r.proto, r.src, r.dst, r.state, F.bytes(r.bytes)];
+      cols.forEach((v, i) => row.appendChild(F.el('span', 'mono' + (i === 2 ? ' fl-private' : ''), v)));
       t.appendChild(row);
     });
     host.appendChild(t);

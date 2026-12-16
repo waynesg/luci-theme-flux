@@ -197,10 +197,11 @@
       const val = F.el('span', 'fl-info-val mono ' + (cls || '') + (priv ? ' fl-private' : ''));
       row.appendChild(val); infoEls[label] = val; rows.appendChild(row); return val;
     };
-    /* v3.9.155 — tag every address field for privacy-mode redaction. */
+    /* Privacy mode: redact only public/WAN identifiers. The LAN default
+       gateway is a local infrastructure address — keep it legible. */
     addRow('WAN IPv4', '', true);
     addRow(F._('公网 IPv4'), '', true);
-    addRow(F._('默认网关'), '', true);
+    addRow(F._('默认网关'), '', false);
     /* Latency is a live SEVERITY, not a selection: start on the theme's
        secondary link hue and let updateInfo() re-tier it by real thresholds. */
     const lat = F.el('span', 'fl-pill flux-pill-cyan mono', '');
