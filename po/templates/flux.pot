@@ -236,6 +236,9 @@ msgstr ""
 msgid "交换机"
 msgstr ""
 
+msgid "切换显示模式"
+msgstr ""
+
 msgid "仅上传"
 msgstr ""
 

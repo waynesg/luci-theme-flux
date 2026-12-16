@@ -384,6 +384,10 @@
       F.Privacy.init(); // sync title / aria-pressed / root class onto this button
     }
 
+    /* <=640px: CSS hides the 3-way seg and shows this single cycle button.
+       Sits between the privacy eye and the theme-settings gear. */
+    if (F.mountModeCycle) F.mountModeCycle(tools);
+
     /* theme settings (precision sliders, not the native System gear) */
     var pal = el('button', 'fl-icon-btn fl-palette-btn', '');
     pal.type = 'button';

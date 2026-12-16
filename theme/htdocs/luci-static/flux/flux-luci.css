@@ -27,6 +27,16 @@ body.flux-luci {
 html[data-mode="dark"] body.flux-luci { color-scheme: dark; }
 html[data-mode="light"] body.flux-luci { color-scheme: light; }
 
+/* v4.0.1 — the official cascade.css base layer hard-codes a bare element rule
+   `header { color:#BFBFBF }` for LuCI's stock dark title bar.  Flux's top bar
+   is ALSO a <header>, so the hostname <strong> inherited that grey and washed
+   out in light mode.  Re-point ONLY Flux's own header ink back to --ink in
+   both modes (colour only — no display/position/layout is touched). */
+body.flux-luci header.fl-header,
+body.flux-luci header.fl-topbar { color: var(--ink); }
+body.flux-luci header.fl-header a,
+body.flux-luci header.fl-topbar a { color: inherit; }
+
 /* ---- flux shell adjustments for LuCI content ---------------------------- */
 body.flux-luci .fl-shell { background: var(--canvas); }
 
@@ -224,8 +234,7 @@ body.flux-luci .alert-message {
   border: 1px solid var(--grid-line);
   color: var(--ink);
 }
-body.flux-luci .tabs > li > a,
-body.flux-luci .cbi-tabcontainer > li > a { font-family: var(--font-mono); font-size: 12px; }
+/* Tab typography is owned by the canonical segmented-control block below. */
 
 /* ---- flux telemetry cards mounted on the dashboard --------------------- */
 body.flux-luci #flux-dashboard {
@@ -440,30 +449,10 @@ body.flux-luci select:focus {
   box-shadow: none;
 }
 
-/* ---- tabs: flat underline, no pill ------------------------------ */
-body.flux-luci .tabs > li,
-body.flux-luci .cbi-tabmenu > li {
-  border-radius: 0; background: transparent;
-}
-body.flux-luci .tabs > li > a,
-body.flux-luci .cbi-tabmenu > li > a {
-  font-family: var(--font-sans);
-  font-size: 13px; font-weight: 500;
-  padding: 7px 12px; border-radius: 0;
-  color: var(--muted);
-}
-body.flux-luci .tabs > li.active,
-body.flux-luci .cbi-tabmenu > .cbi-tab {
-  background: transparent; color: var(--theme-primary);
-}
-body.flux-luci .tabs > li.active > a,
-body.flux-luci .cbi-tabmenu > .cbi-tab > a { color: var(--theme-primary); }
-body.flux-luci .tabs > li.active:after,
-body.flux-luci .cbi-tabmenu > .cbi-tab:after {
-  left: 12px; right: 12px; bottom: -11px;
-  height: 2px; border-radius: 0;
-  background: var(--theme-primary);
-}
+/* ---- tabs -------------------------------------------------------------
+   The former flat-underline pass lived here.  All tab presentation now has
+   ONE owner: the segmented-control block below (v4.1).  Keeping a single
+   source avoids the old underline/capsule collision on HomeProxy. */
 
 /* ---- tables: flat, hairline rows, no zebra/card ----------------- */
 body.flux-luci table.table,
@@ -727,137 +716,223 @@ body.flux-luci .btn.primary {
   border-color: var(--theme-primary) !important;
 }
 
-/* ---- v3.5 Tabs: compact 6px rounded rectangles (NO 999px pills) ----
-   LuCI base ships .tabs/.cbi-tabmenu with a full-width bottom hairline,
-   10px bottom padding and 15px/600/6px-14px items — too tall/fat.  Pin a
-   tight row with a 6px gap and no underline gutter. */
-body.flux-luci ul.cbi-tabmenu,
-body.flux-luci ul.tabs {
-  display: flex !important;
+/* ============================================================
+   v4.1 — GLOBAL LuCI TABS AS FLOATING SEGMENTED CAPSULES
+   ------------------------------------------------------------
+   ONE owner for .cbi-tabmenu / ul.tabs presentation.
+
+   Native Bootstrap paints TWO stacked frames: the outer <li> carries
+   margin-bottom:-1px + a bottom border, the inner <a> carries its own
+   1px outset frame, and the active item is nudged with top:1px.  That is
+   the "double border" seen on Network / System / HomeProxy.  Here the
+   <li> is reduced to a transparent, borderless wrapper and ONLY the
+   inner <a> renders a raised capsule inside a single track.
+
+   Scope stays on the navigation row: nothing here targets [data-tab]
+   content containers, so LuCI's own tab-show/hide state machine is
+   untouched.
+   ============================================================ */
+
+/* 1) Track: 34px precision rail with a 3px even liner.
+      :where() keeps this primary layer deliberately low-specificity so the
+      nested/secondary treatment below can always win without extra hacks. */
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) {
+  display: inline-flex !important;
   flex-wrap: wrap !important;
-  gap: 6px !important;
-  margin: 10px 0 16px 0 !important;
+  align-items: center !important;
+  gap: 2px !important;
+  padding: 3px !important;
+  min-height: 34px !important;
+  border-radius: 999px !important;
+  margin: 0 0 16px 0 !important;
+  list-style: none !important;
+  background: #eef2f6 !important;
+  border: 1px solid rgba(15, 23, 42, .08) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, .04) !important;
+  max-width: 100% !important;
+  width: auto !important;
+  float: none !important;
+  box-sizing: border-box !important;
+}
+html[data-mode="dark"] body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) {
+  background: rgba(15, 23, 42, .72) !important;
+  border-color: rgba(255, 255, 255, .08) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35) !important;
+}
+/* Dense plugin rows (7+ items) lose the fully-rounded rail: a 12px radius
+   reads as intentional when the track wraps onto several lines. */
+@supports selector(:has(*)) {
+  body.flux-luci :where(ul.cbi-tabmenu, ul.tabs):has(> li:nth-child(n+7)) {
+    border-radius: 12px !important;
+  }
+}
+@media (max-width: 1180px) {
+  body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) { border-radius: 12px !important; }
+}
+
+/* 2) Wrapper <li>: no frame, no inset, exactly the height of its <a>. */
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: none !important;
+  float: none !important;
+  margin: 0 !important;
+  margin-bottom: 0 !important;
   padding: 0 !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  line-height: 26px !important;
   border: 0 !important;
   border-bottom: 0 !important;
-  list-style: none !important;
-  max-width: none !important;
-}
-body.flux-luci ul.cbi-tabmenu > li,
-body.flux-luci ul.tabs > li {
-  display: flex !important;
-  align-items: center !important;
-  flex: none !important;
-  margin: 0 !important;
-  border-radius: 6px !important;
+  border-radius: 0 !important;
   background: transparent !important;
+  box-shadow: none !important;
+  list-style: none !important;
+  box-sizing: border-box !important;
 }
-body.flux-luci ul.cbi-tabmenu > li > a,
-body.flux-luci ul.tabs > li > a {
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li::before,
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* 3) Segment <a>: the ONLY framed element in the row. */
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li > a {
   display: inline-flex !important;
   align-items: center !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  padding: 5px 14px !important;
+  justify-content: center !important;
+  position: relative !important;
+  top: 0 !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  line-height: 26px !important;
+  padding: 0 14px !important;
+  margin: 0 !important;
   border: 1px solid transparent !important;
   border-radius: 999px !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: .01em !important;
+  color: var(--text-muted) !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  transition: all .16s cubic-bezier(.4, 0, .2, 1) !important;
+}
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li:not(.cbi-tab):not(.active):not(.cbi-tab-disabled) > a:hover {
+  color: var(--text-primary) !important;
+}
+
+/* 4) Active capsule: concentric 999px slider inside the 3px liner. */
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li.cbi-tab > a,
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li.active > a,
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li > a.active {
+  background: #ffffff !important;
+  color: var(--accent) !important;
+  font-weight: 600 !important;
+  border: 1px solid rgba(15, 23, 42, .08) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .1), 0 1px 1px rgba(15, 23, 42, .06) !important;
+}
+html[data-mode="dark"] body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li.cbi-tab > a,
+html[data-mode="dark"] body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li.active > a,
+html[data-mode="dark"] body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li > a.active {
+  background: var(--bg-card) !important;
+  color: var(--accent) !important;
+  font-weight: 600 !important;
+  border: 1px solid rgba(255, 255, 255, .08) !important;
+  border-color: color-mix(in srgb, var(--accent) 35%, rgba(255, 255, 255, .08)) !important;
+  border-radius: 999px !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35) !important;
+}
+
+/* 5) Disabled items keep their slot but never draw an active-looking frame. */
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li.cbi-tab-disabled > a,
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li.disabled > a,
+body.flux-luci :where(ul.cbi-tabmenu, ul.tabs) > li > a.cbi-tab-disabled {
+  background: transparent !important;
+  color: var(--text-muted) !important;
+  opacity: .45 !important;
+  cursor: default !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 6) Nested / secondary tab rows (HomeProxy): no track inside a track.
+      Degrade to light text + a hairline underline so the hierarchy reads
+      as "section tabs", not "big capsule holding small capsules". */
+body.flux-luci :is(.cbi-tabmenu, .tabs) :is(.cbi-tabmenu, .tabs),
+body.flux-luci [data-tab] :is(.cbi-tabmenu, .tabs) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 2px 14px !important;
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 0 8px !important;
+  padding: 0 0 6px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--border-subtle, var(--border-color, #cbd5e1)) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  float: none !important;
+}
+body.flux-luci :is(.cbi-tabmenu, .tabs) :is(.cbi-tabmenu, .tabs) > li,
+body.flux-luci [data-tab] :is(.cbi-tabmenu, .tabs) > li {
+  display: inline-flex !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: normal !important;
+  border: 0 !important;
+  border-bottom: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.flux-luci :is(.cbi-tabmenu, .tabs) :is(.cbi-tabmenu, .tabs) > li > a,
+body.flux-luci [data-tab] :is(.cbi-tabmenu, .tabs) > li > a {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 4px 2px !important;
+  margin: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-muted) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: normal !important;
   line-height: 1.4 !important;
   white-space: nowrap !important;
-  transition: background .14s, color .14s, border-color .14s;
+  transition: color .15s ease, border-color .15s ease !important;
 }
-body.flux-luci ul.cbi-tabmenu > li.active,
-body.flux-luci ul.cbi-tabmenu > li.cbi-tab,
-body.flux-luci ul.tabs > li.active {
+body.flux-luci :is(.cbi-tabmenu, .tabs) :is(.cbi-tabmenu, .tabs) > li.cbi-tab > a,
+body.flux-luci :is(.cbi-tabmenu, .tabs) :is(.cbi-tabmenu, .tabs) > li.active > a,
+body.flux-luci :is(.cbi-tabmenu, .tabs) :is(.cbi-tabmenu, .tabs) > li > a.active,
+body.flux-luci [data-tab] :is(.cbi-tabmenu, .tabs) > li.cbi-tab > a,
+body.flux-luci [data-tab] :is(.cbi-tabmenu, .tabs) > li.active > a,
+body.flux-luci [data-tab] :is(.cbi-tabmenu, .tabs) > li > a.active {
+  color: var(--accent) !important;
+  font-weight: 600 !important;
   background: transparent !important;
+  border: 0 !important;
+  border-bottom: 2px solid var(--accent) !important;
+  box-shadow: none !important;
 }
-body.flux-luci ul.cbi-tabmenu > li.active > a,
-body.flux-luci ul.cbi-tabmenu > li.cbi-tab > a,
-body.flux-luci ul.tabs > li.active > a {
-  color: var(--theme-primary) !important;
-  background: var(--primary-soft) !important;
-  border-color: var(--theme-primary) !important;
-  font-weight: 700 !important;
-}
-/* no underline bar in the tab row */
-body.flux-luci ul.cbi-tabmenu > li.active:after,
-body.flux-luci ul.cbi-tabmenu > li.cbi-tab:after,
-body.flux-luci ul.tabs > li.active:after { display: none !important; }
-
-/* ============================================================
-   Native CBI state machine — restored with original CSS
-   ------------------------------------------------------------
-   Flux's header intentionally does not load LuCI's cascade.css,
-   so the show/hide states of stock CBI widgets must be supplied
-   here.  Every rule below is authored for this theme and uses
-   only flux tokens; no third-party theme selectors are copied.
-
-   1) Tab content: only the container flagged data-tab-active="true"
-      is visible; every other [data-tab][data-tab-title] is hidden.
-   ============================================================ */
-body.flux-luci [data-tab][data-tab-title] { display: none !important; }
-body.flux-luci [data-tab][data-tab-title][data-tab-active="true"] { display: block !important; }
-body.flux-luci .cbi-tabcontainer > div[data-tab]:not([data-tab-active="true"]),
-body.flux-luci .cbi-tabcontainer > li[data-tab]:not([data-tab-active="true"]),
-body.flux-luci [data-tab][data-tab-active="false"] { display: none !important; }
-
-/* 2) Composite save button (UIComboButton = .cbi-dropdown.cbi-button).
-      It is a .cbi-dropdown too, so the dropdown rules in flux-widgets.css
-      already govern its collapsed label / floating ul.dropdown states.
-      Here we only pin the button chrome: standard action-bar height and
-      radius, and right-aligned float so its menu cannot overflow the page. */
-body.flux-luci .cbi-dropdown.cbi-button {
-  position: relative !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  min-height: 30px !important;
-  height: 30px !important;
-  border-radius: var(--radius-sm) !important;
-}
-body.flux-luci .cbi-dropdown.cbi-button[open] > ul.dropdown {
-  right: 0 !important;
-  left: auto !important;
-}
-body.flux-luci .cbi-dropdown.cbi-button[open] > ul.dropdown > li:hover { background: var(--hover) !important; }
-
-/* 3) Standalone .cbi-button-dropdown wrapper (used by some CBI pages):
-      its child <ul> menu is closed by default and floats when [open]. */
-body.flux-luci .cbi-button-dropdown {
-  position: relative !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  min-height: 30px !important;
-  height: 30px !important;
-  border-radius: var(--radius-sm) !important;
-}
-body.flux-luci .cbi-button-dropdown > ul { display: none; list-style: none; }
-body.flux-luci .cbi-button-dropdown[open] > ul {
-  display: block !important;
-  position: absolute !important;
-  z-index: 1000 !important;
-  top: calc(100% + 4px) !important;
-  right: 0 !important;
-  left: auto !important;
-  min-width: 100%;
-  max-height: 280px;
-  overflow-y: auto;
-  margin: 0 !important;
-  padding: 4px !important;
-  border: 1px solid var(--grid-line) !important;
-  border-radius: var(--radius-sm) !important;
-  background: var(--surface) !important;
-  box-shadow: var(--shadow-pop) !important;
-}
-body.flux-luci .cbi-button-dropdown > ul > li {
-  display: flex !important;
-  align-items: center;
-  padding: 6px 10px !important;
-  border-radius: 6px;
-  color: var(--ink) !important;
-  font-size: 12px !important;
-  white-space: nowrap;
-  cursor: pointer;
-}
-body.flux-luci .cbi-button-dropdown[open] > ul > li:hover { background: var(--hover) !important; }
 
 /* ============================================================
    v3.5 — ROOT-LEVEL FIX for EVERY non-dashboard page
@@ -1263,11 +1338,10 @@ body.flux-luci #maincontent .cbi-section-table-titles th {
   font-size: calc(12px * var(--font-scale)) !important;
 }
 
-/* ---- Tier 2: damped sidebar menu + secondary tab pills -------------- */
-body.flux-luci ul.cbi-tabmenu > li > a,
-body.flux-luci ul.tabs > li > a,
-body.flux-luci .cbi-tabmenu > li > a,
-body.flux-luci .tabs > li > a,
+/* ---- Tier 2: damped sidebar menu only -------------------------------
+   LuCI tab labels are fixed at 13.5px by the v4.1 segmented block; they are
+   intentionally excluded from the master font scale so dense plugin tab
+   rows keep their measured capsule geometry. */
 body.flux-luci .fl-nav-group,
 body.flux-luci .fl-nav-item {
   font-size: calc(13px + (var(--font-scale) - 1) * 6px) !important;
@@ -2087,9 +2161,17 @@ body.flux-luci .fl-panel-title > span:not([class]) { min-width: 0; overflow: hid
   body.flux-luci .fl-drawer-scroll .fl-icon-picker { max-width: 100% !important; }
   body.flux-luci .fl-drawer-scroll .fl-icon-picker-grid { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)) !important; }
   body.flux-luci .fl-drawer-foot { position: sticky !important; bottom: 0 !important; z-index: 2 !important; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important; }
+  /* v4.3 — dynamic-viewport, three-band sheet: sticky head + scrolling body. */
+  body.flux-luci .fl-set-wrap {
+    height: 100dvh !important; max-height: 100dvh !important;
+    overscroll-behavior: contain !important;
+  }
   body.flux-luci .fl-set-drawer {
     top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-    width: 100% !important; max-width: 100% !important; height: auto !important; max-height: 85vh !important;
+    width: 100% !important; max-width: 100% !important;
+    height: 100dvh !important; max-height: 100dvh !important;
+    display: flex !important; flex-direction: column !important; overflow: hidden !important;
+    overscroll-behavior: contain !important;
     border-left: 0 !important; border-right: 0 !important; border-bottom: 0 !important;
     border-top: 1px solid var(--grid-line-strong) !important; border-radius: 18px 18px 0 0 !important;
     transform: translateY(100%) !important; box-shadow: 0 -18px 48px rgba(0,0,0,.22) !important;
@@ -2098,9 +2180,23 @@ body.flux-luci .fl-panel-title > span:not([class]) { min-width: 0; overflow: hid
   body.flux-luci .fl-set-drawer::before {
     content: "" !important; position: absolute !important; top: 8px !important; left: 50% !important;
     transform: translateX(-50%) !important; width: 40px !important; height: 4px !important;
-    border-radius: 999px !important; background: var(--grid-line-strong, rgba(148,163,184,.5)) !important; z-index: 3 !important;
+    border-radius: 999px !important; background: var(--grid-line-strong, rgba(148,163,184,.5)) !important; z-index: 11 !important;
   }
-  body.flux-luci .fl-set-head { padding-top: 20px !important; }
+  body.flux-luci .fl-set-head {
+    padding-top: 20px !important;
+    flex: 0 0 auto !important; flex-shrink: 0 !important;
+    position: sticky !important; top: 0 !important; z-index: 10 !important;
+    border-bottom: 1px solid var(--grid-line) !important;
+    background: var(--surface) !important;
+  }
+  body.flux-luci .fl-set-scroll {
+    flex: 1 1 auto !important; min-height: 0 !important;
+    overflow-y: auto !important; overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
+  }
 }
 @media (max-width: 560px) {
   body.flux-luci .fl-topbar .fl-brand-ver { display: none !important; }
@@ -2110,6 +2206,49 @@ body.flux-luci .fl-panel-title > span:not([class]) { min-width: 0; overflow: hid
 }
 @media (max-width: 380px) {
   body.flux-luci .fl-header-tools .fl-mode-seg { display: none !important; }
+}
+/* v4.2 — LuCI bridge of the <=640px one-line topbar.  Mirrors 07-mobile.css
+   with body.flux-luci weight so the 768px/560px rules above cannot reintroduce
+   the 38vw hostname ceiling or the 3-pill tool cluster. */
+@media (max-width: 640px) {
+  body.flux-luci .fl-header,
+  body.flux-luci .fl-header.fl-topbar {
+    padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+  }
+  body.flux-luci .fl-nav-toggle {
+    width: 30px !important; height: 30px !important;
+    min-width: 30px !important; min-height: 30px !important;
+  }
+  body.flux-luci .fl-nav-toggle svg { width: 16px !important; height: 16px !important; }
+  body.flux-luci .fl-topbar-brand { gap: 5px !important; }
+  body.flux-luci .fl-topbar .fl-brand-logo {
+    width: 30px !important; height: 30px !important;
+    align-items: center !important; justify-content: center !important;
+  }
+  body.flux-luci .fl-topbar .fl-brand-logo svg { width: 22px !important; height: 22px !important; }
+  body.flux-luci .fl-header .fl-topbar-brand .fl-brand-name,
+  body.flux-luci .fl-header .fl-brand-name {
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    letter-spacing: -.01em !important;
+    white-space: nowrap !important;
+  }
+  body.flux-luci .fl-header-tools { gap: 4px !important; }
+  body.flux-luci .fl-header-tools .fl-icon-btn,
+  body.flux-luci .fl-header-tools .fl-palette-btn,
+  body.flux-luci .fl-header-tools .fl-mode-cycle {
+    width: 30px !important; height: 30px !important;
+    min-width: 30px !important; min-height: 30px !important;
+  }
+  body.flux-luci .fl-header-tools .fl-mode-seg { display: none !important; }
+  body.flux-luci .fl-header-tools .fl-mode-cycle { display: inline-flex !important; }
+  body.flux-luci .fl-header-tools .fl-mode-cycle svg { width: 15px !important; height: 15px !important; }
 }
 @media (max-width: 768px) and (max-height: 480px) {
   body.flux-luci .fl-sidebar { width: min(72vw, 280px) !important; }

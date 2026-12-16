@@ -177,6 +177,7 @@ http:prepare_content("text/html; charset=UTF-8")
 <meta name="darkreader-lock">
 <meta name="theme-color" content="#090a0f">
 <title><%=hostname%> · Flux</title>
+<link rel="stylesheet" href="/luci-static/bootstrap/cascade.css">
 <link rel="stylesheet" href="<%=media%>/flux-widgets.css?v=<%=ver%>">
 <link rel="stylesheet" href="<%=media%>/flux.css?v=<%=ver%>">
 <link rel="stylesheet" href="<%=media%>/flux-luci.css?v=<%=ver%>">

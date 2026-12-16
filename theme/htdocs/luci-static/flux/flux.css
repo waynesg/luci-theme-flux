@@ -522,6 +522,8 @@ html[data-mode="dark"] input:-webkit-autofill:active {
 .fl-mode-btn svg { width: 15px; height: 15px; }
 .fl-mode-btn.is-active { background: var(--theme-primary); color: var(--accent-fg); text-shadow: var(--accent-shadow); }
 .fl-mode-btn:hover:not(.is-active) { background: var(--hover); color: var(--ink); }
+/* Mobile (<=640px) swaps the 3-way segment for this single cycling button. */
+.fl-mode-cycle { display: none !important; }
 
 /* LuCI's global button padding would collapse these icon-only buttons
    to a zero-width content box; reset it so inline SVGs actually render. */
@@ -3210,11 +3212,10 @@ body { font-size: calc(13px * var(--font-scale)) !important; }
 #fl-crumbs strong { font-size: calc(17px * var(--font-scale)) !important; }
 .fl-load-val { font-size: calc(11px * var(--font-scale)) !important; }
 
-/* ---- TIER 2 — sidebar menu + secondary tab pills: damped -------------- */
-/* 13px + (scale-1)*6px keeps menu labels from wrapping / overflowing. */
-.fl-nav-group, .fl-nav-item,
-ul.cbi-tabmenu > li > a, ul.tabs > li > a,
-.cbi-tabmenu > li > a {
+/* ---- TIER 2 — sidebar menu only: damped ------------------------------- */
+/* 13px + (scale-1)*6px keeps menu labels from wrapping / overflowing.
+   LuCI tab labels are fixed at 13.5px in flux-luci.css (segmented control). */
+.fl-nav-group, .fl-nav-item {
   font-size: calc(13px + (var(--font-scale) - 1) * 6px) !important;
 }
 
@@ -3550,6 +3551,57 @@ html[data-flux-density="compact"] #maincontent .cbi-section { margin-bottom: 12p
      cards ellipsise internally instead of stacking to one column. */
 }
 
+/* ======================================================================
+   v4.2 — PHONE TOPBAR (<=640px): one-line brand, no ellipsis.
+   The right cluster used to be privacy + palette + 3 mode pills + logout,
+   which squeezed the hostname down to 38vw.  CSS swaps the 3 pills for the
+   single .fl-mode-cycle button (JS: F.mountModeCycle) and tightens the
+   rhythm to 10px gutters / 30px targets / 4px gaps so names up to ~12 chars
+   fit intact even on a 375px phone.  Layout-only: [data-tab] visibility and
+   every CBI control are untouched.
+   ====================================================================== */
+@media (max-width: 640px) {
+  .fl-header,
+  body.flux-luci .fl-header.fl-topbar {
+    padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+  }
+  .fl-header .fl-nav-toggle {
+    width: 30px !important; height: 30px !important;
+    min-width: 30px !important; min-height: 30px !important;
+  }
+  .fl-header .fl-nav-toggle svg { width: 16px !important; height: 16px !important; }
+  .fl-header .fl-topbar-brand { gap: 5px !important; }
+  .fl-header .fl-topbar-brand .fl-brand-logo {
+    width: 30px !important; height: 30px !important;
+    align-items: center !important; justify-content: center !important;
+  }
+  .fl-header .fl-topbar-brand .fl-brand-logo svg { width: 22px !important; height: 22px !important; }
+  /* No artificial ceiling: the freed tool space is what buys the full name. */
+  .fl-header .fl-topbar-brand .fl-brand-name,
+  .fl-header .fl-brand-name {
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    letter-spacing: -.01em !important;
+    white-space: nowrap !important;
+  }
+  .fl-header-tools { gap: 4px !important; }
+  .fl-header-tools .fl-icon-btn,
+  .fl-header-tools .fl-palette-btn,
+  .fl-header-tools .fl-mode-cycle {
+    width: 30px !important; height: 30px !important;
+    min-width: 30px !important; min-height: 30px !important;
+  }
+  .fl-header-tools .fl-mode-seg { display: none !important; }
+  .fl-header-tools .fl-mode-cycle { display: inline-flex !important; }
+  .fl-header-tools .fl-mode-cycle svg { width: 15px !important; height: 15px !important; }
+}
+
 /* Landscape phones: keep the drawer short enough to scroll comfortably. */
 @media (max-width: 768px) and (max-height: 480px) {
   .fl-sidebar,
@@ -3806,11 +3858,20 @@ html[data-flux-density="compact"] #maincontent .cbi-section { margin-bottom: 12p
 
   /* Settings drawer (the top-bar gear/palette opens .fl-set-drawer) — same
      bottom-sheet treatment so every detail panel rises from the bottom. */
+  /* Dynamic-viewport, three-band sheet: sticky head / scrolling body.
+     100dvh tracks mobile browser chrome as it expands/collapses; containing
+     overscroll stops the page underneath from being dragged along. */
+  .fl-set-wrap {
+    height: 100dvh !important; max-height: 100dvh !important;
+    overscroll-behavior: contain !important;
+  }
   .fl-set-drawer {
     position: absolute !important;
     top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
     width: 100% !important; max-width: 100% !important;
-    height: auto !important; max-height: 85vh !important;
+    height: 100dvh !important; max-height: 100dvh !important;
+    display: flex !important; flex-direction: column !important; overflow: hidden !important;
+    overscroll-behavior: contain !important;
     border-left: 0 !important; border-right: 0 !important; border-bottom: 0 !important;
     border-top: 1px solid var(--grid-line-strong) !important;
     border-radius: 18px 18px 0 0 !important;
@@ -3824,9 +3885,23 @@ html[data-flux-density="compact"] #maincontent .cbi-section { margin-bottom: 12p
     transform: translateX(-50%) !important;
     width: 40px !important; height: 4px !important; border-radius: 999px !important;
     background: var(--grid-line-strong, rgba(148,163,184,.5)) !important;
-    z-index: 3 !important;
+    z-index: 11 !important;
   }
-  .fl-set-head { padding-top: 20px !important; }
+  .fl-set-head {
+    padding-top: 20px !important;
+    flex: 0 0 auto !important; flex-shrink: 0 !important;
+    position: sticky !important; top: 0 !important; z-index: 10 !important;
+    border-bottom: 1px solid var(--grid-line) !important;
+    background: var(--surface) !important;
+  }
+  .fl-set-scroll {
+    flex: 1 1 auto !important; min-height: 0 !important;
+    overflow-y: auto !important; overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
+  }
 }
 
 /* Reduced-motion users get an instant drawer instead of a slide. */

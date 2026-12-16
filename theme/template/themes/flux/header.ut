@@ -53,7 +53,16 @@
 		<link rel="preload" as="font" type="font/woff2" crossorigin href="/luci-static/flux/fonts/Orbitron-Bold.woff2">
 		<link rel="preload" as="font" type="font/woff2" crossorigin href="/luci-static/flux/fonts/Silkscreen-Bold.woff2">
 
-		<!-- LuCI widget rules, then the flux UI, then the layout bridge -->
+		<!-- Cascade order matters:
+		     1) OpenWrt stock cascade.css is the BASE layer. It owns the full
+		        layout + show/hide state machine of every native CBI widget
+		        (.cbi-dropdown / .cbi-dynlist / .ifacebox / .zonebadge / tabs).
+		        Loading it first lets LuCI's own ui.js logic stay authoritative.
+		     2) flux-widgets.css is a SKIN layer: colour / border / radius only,
+		        re-pointing cascade.css's CSS variables at the flux palette.
+		     3) flux.css is the flux shell + telemetry dashboard (.fl-* scope).
+		     4) flux-luci.css bridges the shell onto native LuCI pages. -->
+		<link rel="stylesheet" href="/luci-static/bootstrap/cascade.css">
 		<link rel="stylesheet" href="{{ media }}/flux-widgets.css?v={{ flux_version }}">
 		<link rel="stylesheet" href="{{ media }}/flux.css?v={{ flux_version }}">
 		<link rel="stylesheet" href="{{ media }}/flux-luci.css?v={{ flux_version }}">

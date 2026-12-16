@@ -120,6 +120,8 @@
 .fl-mode-btn svg { width: 15px; height: 15px; }
 .fl-mode-btn.is-active { background: var(--theme-primary); color: var(--accent-fg); text-shadow: var(--accent-shadow); }
 .fl-mode-btn:hover:not(.is-active) { background: var(--hover); color: var(--ink); }
+/* Mobile (<=640px) swaps the 3-way segment for this single cycling button. */
+.fl-mode-cycle { display: none !important; }
 
 /* LuCI's global button padding would collapse these icon-only buttons
    to a zero-width content box; reset it so inline SVGs actually render. */

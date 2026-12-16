@@ -107,6 +107,9 @@
     priv.appendChild(F.icon(F.Privacy.get() ? 'eye-off' : 'eye', null, '1.75', 18));
     priv.onclick = e => { e.stopPropagation(); F.Privacy.toggle(); };
     tools.appendChild(priv);
+    /* <=640px: CSS hides the 3-way seg and shows this single cycle button.
+       Inserted right after the privacy eye, before the theme-settings gear. */
+    F.mountModeCycle(tools);
     /* Sync title / aria / icon to the persisted state now that the button
        exists (boot's init() runs before the header is built). */
     F.Privacy.apply();

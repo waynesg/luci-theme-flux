@@ -239,6 +239,9 @@ msgstr "Theme Settings"
 msgid "交换机"
 msgstr "Switch"
 
+msgid "切换显示模式"
+msgstr "Switch display mode"
+
 msgid "仅上传"
 msgstr "Upload only"
 

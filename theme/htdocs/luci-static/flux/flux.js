@@ -913,6 +913,53 @@ window.Flux.accentContrast = function (hex) {
     F.store.set('custom', state.custom);
   }
 
+  /* ---- Mobile single-button mode cycle -------------------------------
+     Desktop keeps the 3-way .fl-mode-seg; at <=640px CSS hides that segment
+     and shows .fl-mode-cycle instead.  Tapping the cycle button walks
+     auto -> light -> dark (跟随系统 → 日间 → 夜间), and its icon/title always
+     mirror the authoritative mode from F.Settings (UCI-backed), so changes
+     made in the settings drawer stay in sync.  Shared by the standalone
+     header (09-app.js) and the LuCI shell (flux-menu.js). */
+  var CYCLE_ORDER = ['auto', 'light', 'dark'];
+  var CYCLE_ICON = { light: 'sun', dark: 'moon', auto: 'auto' };
+  var CYCLE_TITLE = { light: '日间', dark: '夜间', auto: '自动跟随系统' };
+  var cycleBtn = null;
+
+  function cycleMode() {
+    var v = (F.Settings && F.Settings.get) ? F.Settings.get().mode : state.mode;
+    return CYCLE_ORDER.indexOf(v) >= 0 ? v : 'auto';
+  }
+  function paintCycle() {
+    if (!cycleBtn || !cycleBtn.isConnected) return;
+    var m = cycleMode();
+    cycleBtn.dataset.mode = m;
+    var title = F._('切换显示模式') + ' · ' + F._(CYCLE_TITLE[m]);
+    cycleBtn.title = title;
+    cycleBtn.setAttribute('aria-label', title);
+    cycleBtn.textContent = '';
+    cycleBtn.appendChild(F.icon(CYCLE_ICON[m]));
+  }
+  if (!F._modeCycleBound) {
+    document.addEventListener('flux:themechange', paintCycle);
+    document.addEventListener('flux:settingschange', paintCycle);
+    F._modeCycleBound = true;
+  }
+  F.mountModeCycle = function (tools) {
+    if (!tools || !F.el || !F.icon) return null;
+    var b = F.el('button', 'fl-icon-btn fl-mode-cycle', '');
+    b.type = 'button';
+    b.onclick = function (e) {
+      e.stopPropagation();
+      var i = CYCLE_ORDER.indexOf(cycleMode());
+      F.setMode(CYCLE_ORDER[(i + 1) % CYCLE_ORDER.length]);
+      paintCycle();
+    };
+    tools.appendChild(b);
+    cycleBtn = b;
+    paintCycle();
+    return b;
+  };
+
   F.setMode = function (mode) { state.mode = mode; persist(); apply(); };
   F.setPreset = function (id) {
     state.preset = id;
@@ -5152,6 +5199,9 @@ window.Flux.accentContrast = function (hex) {
     priv.appendChild(F.icon(F.Privacy.get() ? 'eye-off' : 'eye', null, '1.75', 18));
     priv.onclick = e => { e.stopPropagation(); F.Privacy.toggle(); };
     tools.appendChild(priv);
+    /* <=640px: CSS hides the 3-way seg and shows this single cycle button.
+       Inserted right after the privacy eye, before the theme-settings gear. */
+    F.mountModeCycle(tools);
     /* Sync title / aria / icon to the persisted state now that the button
        exists (boot's init() runs before the header is built). */
     F.Privacy.apply();
