@@ -1,4 +1,4 @@
-# luci-theme-flux — pre-release v1.0.0
+# luci-theme-flux — v1.0.0
 # Generated / build artifacts (regenerate with: node build.js)
 dist/
 *.lmo
