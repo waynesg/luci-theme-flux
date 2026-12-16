@@ -415,6 +415,16 @@ LUCI_DEPENDS:=+luci-base
 PKGARCH:=all
 LUCI_PKGARCH:=all
 
+# luci.mk minifies every shipped .css with csstidy --template=highest at
+# package time.  That pass collapses consecutive @font-face blocks and keeps
+# only the last one, silently dropping four of our five offline brand faces
+# (only Silkscreen, the final block, survived).  Result: Silkscreen/dot-matrix
+# "worked" while Oxanium / Chakra Petch / Orbitron fell back to the system
+# font, and the hostname/brand name looked broken on the dashboard.  Disable
+# CSS minification so all @font-face declarations survive intact.  Both
+# openwrt-24.10 and master luci.mk honour LUCI_MINIFY_CSS?=1.
+LUCI_MINIFY_CSS:=0
+
 # i18n: compile po/<lang>/flux.po -> flux.<lang>.lmo and install into
 # /usr/lib/lua/luci/i18n/ (handled by luci.mk's po2lmo rules when PO is set).
 # Catalogs shipped prebuilt in root/usr/lib/lua/luci/i18n/ are installed too.
