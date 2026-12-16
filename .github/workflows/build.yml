@@ -1,0 +1,161 @@
+name: Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'screenshots/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.format }} (${{ matrix.label }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Pure front-end theme => architecture-independent (PKGARCH:=all).
+          # A single x86/64 SDK produces a universal package installable on
+          # every target. IPK covers 23.05/24.10 + ImmortalWrt; APK covers
+          # 25.12+ / snapshot.
+          - format: ipk
+            label: OpenWrt 24.10
+            sdk: https://downloads.openwrt.org/releases/24.10.0/targets/x86/64/
+          - format: apk
+            label: OpenWrt snapshot
+            sdk: https://downloads.openwrt.org/snapshots/targets/x86/64/
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential zstd curl wget python3 python3-setuptools \
+            swig libncurses-dev libssl-dev
+
+      - name: Generate package tree from sources
+        run: node build.js
+
+      - name: Download matching SDK
+        id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="${{ matrix.sdk }}"
+          tarball="$(curl -fsSL "$url" \
+            | grep -oE 'openwrt-sdk-[^"<>]*\.Linux-x86_64\.tar\.zst' \
+            | sort -u | tail -n1)"
+          if [ -z "$tarball" ]; then
+            echo "::error::No SDK tarball matched at $url"
+            exit 1
+          fi
+          echo "SDK tarball: $tarball"
+          curl -fsSL -o sdk.tar.zst "$url$tarball"
+          mkdir -p /tmp/sdk
+          tar --zstd -xf sdk.tar.zst -C /tmp/sdk --strip-components=1
+          echo "SDK unpacked to /tmp/sdk"
+
+      - name: Update and install feeds
+        working-directory: /tmp/sdk
+        run: |
+          ./scripts/feeds update base luci
+          ./scripts/feeds install -a -p luci
+
+      - name: Copy theme into SDK package directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/sdk/package/luci-theme-flux
+          mkdir -p /tmp/sdk/package/luci-theme-flux
+          # Copy only the generated package tree: no .git, no screenshots,
+          # no release-files or other unrelated repository content.
+          cp -a dist/luci-theme-flux/. /tmp/sdk/package/luci-theme-flux/
+          echo "Package source staged:"
+          ls /tmp/sdk/package/luci-theme-flux
+
+      - name: Configure and compile package
+        working-directory: /tmp/sdk
+        run: |
+          make defconfig
+          make package/luci-theme-flux/compile V=s
+
+      - name: Collect ${{ matrix.format }} artifacts
+        id: collect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/artifacts
+          # PKGARCH:=all => output lands in bin/packages/all/, but search the
+          # whole tree so fork-specific layouts are covered too.
+          found=0
+          while IFS= read -r -d '' f; do
+            cp -v "$f" /tmp/artifacts/
+            found=1
+          done < <(find /tmp/sdk/bin/packages -type f \
+            -name 'luci-theme-flux*.${{ matrix.format }}' -print0 2>/dev/null)
+          if [ "$found" -eq 0 ]; then
+            echo "::error::No luci-theme-flux*.${{ matrix.format }} produced"
+            find /tmp/sdk/bin -type f | head -50 || true
+            exit 1
+          fi
+          ls -lh /tmp/artifacts
+
+      - name: Upload ${{ matrix.format }} artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.format }}
+          path: /tmp/artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Determine release target
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            # Tag push (e.g. v1.0.0): formal, set as the Latest Release.
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "make_latest=true" >> "$GITHUB_OUTPUT"
+          else
+            # main push / manual dispatch: rolling pre-release named "latest".
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Files to publish:"
+          ls -lh release-files
+
+      - name: Publish to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.target.outputs.tag }}
+          prerelease: ${{ steps.target.outputs.prerelease }}
+          make_latest: ${{ steps.target.outputs.make_latest }}
+          generate_release_notes: true
+          overwrite_files: true
+          files: release-files/*

@@ -401,6 +401,10 @@ PKG_VERSION:=1.0.0
 PKG_RELEASE:=1
 LUCI_TITLE:=Modern geek telemetry dashboard theme
 LUCI_DEPENDS:=+luci-base
+# Architecture-independent package. PKGARCH is the OpenWrt-standard variable;
+# LUCI_PKGARCH is what luci.mk reads and maps onto PKGARCH at BuildPackage
+# time. Keep both explicit and identical so every SDK/fork emits an "all" package.
+PKGARCH:=all
 LUCI_PKGARCH:=all
 
 # i18n: compile po/<lang>/flux.po -> flux.<lang>.lmo and install into
