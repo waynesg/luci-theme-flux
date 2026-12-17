@@ -24,7 +24,7 @@
 
 - **Version:** `1.0.0`
 - **License:** MIT (see [LICENSE](LICENSE))
-- **Compatibility:** Verified on OpenWrt / ImmortalWrt **24.10**; compatible but not individually tested on **23.05** and **25.12+ / snapshot**. **LEDE is not supported** — its feeds lack the `luci-lua-runtime` dependency, so `opkg` refuses to install. The dispatcher cookie-path patch applies only to `ucode` systems (24.10+).
+- **Compatibility:** Verified on OpenWrt / ImmortalWrt **24.10** and OpenWrt **25.12** (user-tested); compatible but not individually tested on **23.05** and **snapshot**. **LEDE is not supported** — its feeds lack the `luci-lua-runtime` dependency, so `opkg` refuses to install. The dispatcher cookie-path patch applies only to `ucode` systems (24.10+).
 
 > 中文文档：[README_zh.md](README_zh.md)
 

@@ -24,7 +24,7 @@
 
 - **版本：** `1.0.0`
 - **许可证：** MIT（见 [LICENSE](LICENSE)）
-- **兼容性：** 已在 OpenWrt / ImmortalWrt **24.10** 验证；**23.05** 与 **25.12+ / snapshot** 理论兼容但未逐一实测。**不支持 LEDE** —— 其软件源缺少 `luci-lua-runtime` 依赖，`opkg` 会拒绝安装。dispatcher cookie 路径补丁仅对 `ucode` 系统（24.10+）生效。
+- **兼容性：** 已在 OpenWrt / ImmortalWrt **24.10** 与 OpenWrt **25.12**（用户实测）验证；**23.05** 与 **snapshot** 理论兼容但未逐一实测。**不支持 LEDE** —— 其软件源缺少 `luci-lua-runtime` 依赖，`opkg` 会拒绝安装。dispatcher cookie 路径补丁仅对 `ucode` 系统（24.10+）生效。
 
 > 英文文档：[README.md](README.md)
 
