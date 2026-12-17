@@ -715,5 +715,4 @@ html[data-flux-density="compact"] #maincontent .cbi-section { margin-bottom: 12p
 .kpi-d-main.conns-value { font-size: calc(14px * var(--font-scale)) !important; }
 .kpi-d-main.mem-value   { font-size: calc(14px * var(--font-scale)) !important; }
 .kpi-d-main.nat-full, .kpi-d-main.nat-plain, .kpi-d-main.nat-sym { font-size: calc(15px * var(--font-scale)) !important; }
-.kpi-d-wave         { font-size: calc(14px * var(--font-scale)) !important; }
 .kpi-d-bottom       { font-size: calc(11px * var(--font-scale)) !important; }

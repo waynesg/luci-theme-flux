@@ -2388,20 +2388,6 @@ window.Flux.accentContrast = function (hex) {
     const p = loadParts(s);
     return F.fmt(F._('5m: %s · 15m: %s · %d 核'), p.l5.toFixed(2), p.l15.toFixed(2), p.cores);
   }
-  /* Full-cone style label for the NAT hero value. A short, honest English
-     token; CGNAT-unverified and unknown are labelled explicitly. */
-  function natConeEn(wan) {
-    if (natIsCgnatUnverified(wan)) return 'CGNAT-limited';
-    if (natType(wan) === 'NAT?') return 'Unverified';
-    if (natIsVerified(wan)) {
-      const d = String((wan && wan.natDetail) || '');
-      if (/full/i.test(d) || /NAT\s*1/i.test(String(wan.nat))) return 'Full Cone';
-      if (/symmetric|对称/i.test(d)) return 'Symmetric';
-      if (/restricted|受限/i.test(d)) return 'Port-Restricted';
-      if (/cone|锥形/i.test(d)) return 'Cone';
-    }
-    return 'Unverified';
-  }
   /* v3.9.176 — compact card hero needs a SHORT cone word so it never clips.
      "Port-Restricted Cone NAT (NAT3)" overflowed the 2-line card; the hero is
      now "NAT · Port-Restricted" and the detailed cone type moves to the foot.
@@ -2417,6 +2403,16 @@ window.Flux.accentContrast = function (hex) {
       if (/cone|锥形/i.test(d)) return '锥形';
     }
     return '未验证';
+  }
+  /* Detailed-mode NAT hero: localize BOTH halves.  natConeEn() used to leak
+     English tokens such as "CGNAT-limited (NAT?)" into the Chinese UI.  The
+     cone word is an msgid (natConeShort) and the raw NAT type is kept only
+     when it carries information (NAT1..NAT4); unknown/NAT? becomes 未验证. */
+  function natHero(wan) {
+    const cone = F._(natConeShort(wan));
+    let nt = natType(wan);
+    if (nt === 'NAT?' || nt === '—' || nt === 'Unverified') nt = F._('未验证');
+    return cone === nt ? cone : `${cone} (${nt})`;
   }
 
   /* Inline prefix icon shared by both card densities: 14x14, 1.75 stroke.
@@ -2598,7 +2594,6 @@ window.Flux.accentContrast = function (hex) {
         /* Online device count is a healthy live state -> secondary capsule. */
         cat = F._('设备在线'); badge = F._('● 在线'); badgeTone = 'live';
         main = F.el('span', 'kpi-d-main', F.fmt(F._('%d 台设备在线'), cl.total));
-        main.appendChild(F.el('span', 'kpi-d-wave', '〽'));
         bot.textContent = F.fmt(F._('%d 台有线 · %d 台无线'), cl.lan, cl.wifi);
         /* Detailed card keeps its own top row; band badges appended there. */
         if (F.wireless(s)) detailBandBadges = bandBadges(s);
@@ -2660,7 +2655,7 @@ window.Flux.accentContrast = function (hex) {
         break;
       case 'nat':
         cat = F._('NAT 类型');
-        main = F.el('span', 'kpi-d-main sm ' + natGrade(wan), `${natConeEn(wan)} (${natType(wan)})`);
+        main = F.el('span', 'kpi-d-main sm ' + natGrade(wan), natHero(wan));
         /* Only a STUN-verified verdict earns a mapping/UPnP claim.  For CGNAT
            or unknown mappings say so plainly rather than inventing cone type. */
         bot.textContent = natIsVerified(wan)

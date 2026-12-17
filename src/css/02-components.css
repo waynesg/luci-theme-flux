@@ -280,7 +280,6 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 .kpi-d-main.rx { color: var(--theme-primary); }
 .kpi-d-main.tx { color: var(--theme-secondary); }
 .kpi-d-main .fl-dot { color: var(--ok); margin-right: 5px; vertical-align: middle; }
-.kpi-d-wave { margin-left: 2px; font-size: 14px; font-weight: 400; color: var(--faint); }
 .kpi-d-mid .fl-spark { flex: 1 1 44px; width: auto; min-width: 0; max-width: 46%; height: 18px; }
 .kpi-d-mid .fl-bar { flex: 1 1 40px; min-width: 24px; height: 4px; }
 .kpi-d-bottom {

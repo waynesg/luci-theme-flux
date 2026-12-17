@@ -526,7 +526,6 @@
         /* Online device count is a healthy live state -> secondary capsule. */
         cat = F._('设备在线'); badge = F._('● 在线'); badgeTone = 'live';
         main = F.el('span', 'kpi-d-main', F.fmt(F._('%d 台设备在线'), cl.total));
-        main.appendChild(F.el('span', 'kpi-d-wave', '〽'));
         bot.textContent = F.fmt(F._('%d 台有线 · %d 台无线'), cl.lan, cl.wifi);
         /* Detailed card keeps its own top row; band badges appended there. */
         if (F.wireless(s)) detailBandBadges = bandBadges(s);
