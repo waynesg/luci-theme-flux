@@ -527,6 +527,28 @@ function check_authentication(method) {
 	switch (m?.[1]) {
 	case 'cookie':
 		sid = http.getcookie(m[2]);
+		/* A browser upgraded from the legacy /cgi-bin/luci cookie path sends
+		 * BOTH the old and the new sysauth cookie.  http.getcookie() returns
+		 * the first one, which can be stale; try every same-named cookie and
+		 * use the first one that resolves to a live session. */
+		if (sid) {
+			let session = session_retrieve(sid);
+			if (session)
+				return session;
+			let raw = http.getenv('HTTP_COOKIE') || '';
+			for (let part in split(raw, ';')) {
+				part = trim(part);
+				let kv = match(part, /^([^=]+)=(.*)$/);
+				if (!kv || trim(kv[1]) != m[2])
+					continue;
+				let candidate = trim(kv[2]);
+				if (!candidate || candidate == sid)
+					continue;
+				session = session_retrieve(candidate);
+				if (session)
+					return session;
+			}
+		}
 		break;
 
 	case 'param':

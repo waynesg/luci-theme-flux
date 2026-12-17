@@ -1029,6 +1029,38 @@ if [ -z "$IFACES_JSON" ] || [ "$IFACES_JSON" = "[]" ]; then
   [ -z "$IFACES_JSON" ] && IFACES_JSON='[]'
 fi
 
+# ---- unmanaged interfaces: read real state from the kernel -----------------
+# netifd does not publish link state or addresses for "proto none" devices
+# (docker0, tun0, ZeroTier/VPN virtual NICs ...).  Without this enrichment
+# a connected docker0 shows up as NONE / standby forever.  Only fill fields
+# that netifd left empty/false; managed interfaces keep netifd as authority.
+DEVSTATE_TSV=/tmp/flux-devstate.tsv
+: > "$DEVSTATE_TSV"
+for _netdev in /sys/class/net/*; do
+  _netdev=${_netdev##*/}
+  [ "$_netdev" = "lo" ] && continue
+  [ -e "/sys/class/net/$_netdev/operstate" ] || continue
+  _netstate=$(cat "/sys/class/net/$_netdev/operstate" 2>/dev/null)
+  case "$_netstate" in
+    up|unknown) _netup=true ;;
+    *) _netup=false ;;
+  esac
+  _netaddr=$(ip -4 addr show dev "$_netdev" 2>/dev/null | awk '/inet / { sub(/\/.*/, "", $2); print $2; exit }')
+  [ -z "$_netaddr" ] && _netaddr=$(ip -6 addr show dev "$_netdev" 2>/dev/null | awk '/inet6 / { if ($2 !~ /^fe80/) { sub(/\/.*/, "", $2); print $2; exit } }')
+  printf '%s\t%s\t%s\n' "$_netdev" "$_netup" "$_netaddr" >> "$DEVSTATE_TSV"
+done
+IFACES_JSON=$(printf '%s' "$IFACES_JSON" | jq -c --rawfile ds "$DEVSTATE_TSV" '
+  ($ds | split("\n") | map(select(length > 0) | split("\t") | {dev: .[0], up: (.[1] == "true"), addr: .[2]})) as $states
+  | [ .[] | . as $iface
+      | ([$states[] | select(.dev == $iface.device)][0] // {}) as $kern
+      | . + {
+          up: (if (.proto == "none") then ($kern.up // .up) else .up end),
+          addr: (if ((.addr // "") != "") then .addr else ($kern.addr // "") end)
+        }
+    ]' 2>/dev/null)
+[ -z "$IFACES_JSON" ] && IFACES_JSON='[]'
+rm -f "$DEVSTATE_TSV"
+
 BRAND="$HOSTNAME"
 
 # ---- emit the flux telemetry snapshot ------------------------------------

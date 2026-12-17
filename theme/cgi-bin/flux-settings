@@ -23,7 +23,7 @@ SEC=global
 OLD=main
 CFG=/etc/config/$PKG
 
-ALLOWED='mode preset primary_color secondary_color hostname_font card_style login_effect kpi_cards kpi_cards_on palette custom primary secondary hostfont cardstyle logineffect cardsorder cardson login_pulse loginpulse font_scale fontscale refresh_ms refreshms density'
+ALLOWED='mode preset primary_color secondary_color hostname_font card_style login_effect kpi_cards kpi_cards_on palette custom primary secondary hostfont cardstyle logineffect cardsorder cardson login_pulse loginpulse font_scale fontscale refresh_ms refreshms density sysload_style sysloadstyle'
 
 # UCI cannot create a new package via `uci set`; seed the file when missing.
 # The same template ships at /etc/config/flux in the package (conffiles), so
@@ -46,6 +46,7 @@ config theme 'global'
 	option loginpulse '1'
 	option cardsorder 'online,clients,rx,tx,conns,temp,nat,wan,load,mem'
 	option cardson 'online,clients,rx,tx,conns,temp'
+	option sysload_style 'classic'
 EOF
 		printf '{"ok":false,"error":"config readonly"}'
 		exit 0

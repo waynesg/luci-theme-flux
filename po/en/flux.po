@@ -1271,3 +1271,27 @@ msgstr "STUN verified · %d mappings"
 
 msgid "受限于 CGNAT · 无法验证外部映射"
 msgstr "CGNAT-limited · external mapping cannot be verified"
+
+msgid "系统负载模块样式"
+msgstr "System Load Style"
+
+msgid "SYSTEM LOAD STYLE"
+msgstr "SYSTEM LOAD STYLE"
+
+msgid "经典条形"
+msgstr "Classic Bars"
+
+msgid "环形微图"
+msgstr "Radial Rings"
+
+msgid "全息波纹"
+msgstr "Holographic"
+
+msgid "机甲模块舱"
+msgstr "Mecha Grid"
+
+msgid "核"
+msgstr "Cores"
+
+msgid "架构"
+msgstr "Architecture"

@@ -1268,3 +1268,27 @@ msgstr ""
 
 msgid "受限于 CGNAT · 无法验证外部映射"
 msgstr ""
+
+msgid "系统负载模块样式"
+msgstr ""
+
+msgid "SYSTEM LOAD STYLE"
+msgstr ""
+
+msgid "经典条形"
+msgstr ""
+
+msgid "环形微图"
+msgstr ""
+
+msgid "全息波纹"
+msgstr ""
+
+msgid "机甲模块舱"
+msgstr ""
+
+msgid "核"
+msgstr ""
+
+msgid "架构"
+msgstr ""

@@ -1269,3 +1269,27 @@ msgstr "STUN 已验证 · 映射 %d 条"
 
 msgid "受限于 CGNAT · 无法验证外部映射"
 msgstr "受限于 CGNAT · 无法验证外部映射"
+
+msgid "系统负载模块样式"
+msgstr "系统负载模块样式"
+
+msgid "SYSTEM LOAD STYLE"
+msgstr "SYSTEM LOAD STYLE"
+
+msgid "经典条形"
+msgstr "经典条形"
+
+msgid "环形微图"
+msgstr "环形微图"
+
+msgid "全息波纹"
+msgstr "全息波纹"
+
+msgid "机甲模块舱"
+msgstr "机甲模块舱"
+
+msgid "核"
+msgstr "核"
+
+msgid "架构"
+msgstr "架构"

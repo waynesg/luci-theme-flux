@@ -2,7 +2,7 @@
 (function (F) {
   'use strict';
 
-  let portsEl, loads = {}, sig = '';
+  let portsEl, sig = '';
 
   function hardwarePanel() {
     /* v3.9.146 — scheme B.  The hardware card is back to pure physical-port
@@ -25,25 +25,10 @@
     sec.appendChild(portsEl);
     sec.appendChild(F.el('div', 'fl-hw-sep'));
 
-    const loadWrap = F.el('div', 'fl-loads');
-    const addLoad = (key, iconName, label, sub) => {
-      const row = F.el('div', 'fl-load-row');
-      const left = F.add(F.el('div', 'fl-load-left'), [
-        F.add(F.el('div', 'fl-load-title'), [F.icon(iconName, 'fl-ico-sm'), F.el('strong', '', label)]),
-        F.el('span', 'fl-load-sub', sub)
-      ]);
-      const right = F.el('div', 'fl-load-right');
-      const bar = F.el('div', 'fl-bar'); const fill = F.el('i', 'fl-bar-fill'); bar.appendChild(fill);
-      const val = F.el('span', 'fl-load-val mono', '');
-      F.add(right, [bar, val]);
-      F.add(row, [left, right]);
-      loadWrap.appendChild(row);
-      loads[key] = { fill, val, sub: F.$('.fl-load-sub', row) };
-    };
-    addLoad('cpu', 'cpu', F._('CPU 负载'), F._('Intel x86_64, 4 核'));
-    addLoad('mem', 'memory', F._('内存'), '');
-    addLoad('disk', 'disk', F._('磁盘'), '');
-    addLoad('temp', 'temp', F._('温度'), F._('实时温度'));
+    /* System-load area is a self-contained, fixed-footprint module with 4
+       swappable styles (classic / rings / holo / mecha).  08b-sysload.js owns
+       its markup + updates; here we only mount the locked container. */
+    const loadWrap = F.SysLoad.create();
     sec.appendChild(loadWrap);
     sec.appendChild(F.el('div', 'fl-hw-sep'));
 
@@ -195,46 +180,12 @@
   }
   F.bandShort = bandShort;
 
-  /* ---- hardware load bars: unified theme accent -------------------------
-     All four bars (CPU / memory / disk / temperature) stay on --theme-primary
-     so the lower half of the card reads as one system with the top icons, the
-     connected-port cards and the left theme buttons.  Temperature uses a full
-     0..100 °C scale: 50.0 °C fills exactly half the track.  Only a genuine
-     overload is called out — value >=85 % (CPU/mem/disk) or temp >=80 °C — by
-     tinting that row's numeric value and adding a discreet alert marker. */
-  function loadAlertPct(v) { return v >= 85; }
-  function loadAlertTemp(v) { return v >= 80; }
-
-  function updateLoads(s) {
-    const h = s.hw || {};
-    const memPct = h.memTotal ? Math.round(h.memUsed / h.memTotal * 100) : 0;
-    const diskPct = h.diskTotal ? Math.round(h.diskUsed / h.diskTotal * 100) : 0;
-    const set = (key, pct, val, sub, alert) => {
-      const o = loads[key]; if (!o) return;
-      o.fill.style.width = F.pct(pct) + '%'; o.val.textContent = val;
-      if (alert) o.val.dataset.alert = 'true'; else delete o.val.dataset.alert;
-      if (sub && o.sub) o.sub.textContent = sub;
-    };
-    const cores = (s.board && s.board.cores) || 2;
-    const arch = (s.board && s.board.arch) || 'x86_64';
-    const cpu = h.cpu || 0;
-    /* LEDE / classic firmware may expose no thermal sensor (backend sends
-       the -1 sentinel).  Hide the gauge with a friendly placeholder instead
-       of a misleading "0.0 °C".  Mirrors hasTemp() in 05-topbar.js. */
-    const tempRaw = Number(h.temp);
-    const hasTemp = isFinite(tempRaw) && tempRaw > 0;
-    const temp = hasTemp ? tempRaw : 0;
-    set('cpu', cpu, cpu.toFixed(1) + '%', F.fmt(F._('%s，%d 核'), arch, cores), loadAlertPct(cpu));
-    set('mem', memPct, memPct + '%', h.memUsed + 'MB / ' + h.memTotal + 'MB', loadAlertPct(memPct));
-    set('disk', diskPct, diskPct + '%', h.diskUsed + 'GB / ' + h.diskTotal + 'GB', loadAlertPct(diskPct));
-    /* Full scale 100 °C: 50.0 °C fills exactly 50 % of the track. */
-    set('temp', hasTemp ? Math.min(100, temp) : 0,
-        hasTemp ? temp.toFixed(1) + ' °C' : F._('无传感器'), null, hasTemp && loadAlertTemp(temp));
-  }
-
   function update() {
     const s = F.snapshot(); if (!s) return;
-    updatePorts(s); updateLoads(s);
+    updatePorts(s);
+    /* System-load module (4 swappable styles) owns its own renderer and
+       dimensions; delegate with the same snapshot used by the port grid. */
+    if (F.SysLoad) F.SysLoad.update(s);
   }
 
   F.initHardware = function (mount) {
