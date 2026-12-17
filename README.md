@@ -24,7 +24,7 @@
 
 - **Version:** `1.0.0`
 - **License:** MIT (see [LICENSE](LICENSE))
-- **Compatibility:** OpenWrt 23.05 / 24.10 (`opkg`, `.ipk`), OpenWrt 25.12+ (`apk`, `.apk`), ImmortalWrt, and LEDE (classic Lua templates).
+- **Compatibility:** Verified on OpenWrt / ImmortalWrt **24.10**; compatible but not individually tested on **23.05** and **25.12+ / snapshot**. **LEDE is not supported** — its feeds lack the `luci-lua-runtime` dependency, so `opkg` refuses to install. The dispatcher cookie-path patch applies only to `ucode` systems (24.10+).
 
 > 中文文档：[README_zh.md](README_zh.md)
 
@@ -35,7 +35,7 @@
 - **Smart Client Categorization**: Standardized single-color vector iconography powered by Simple Icons & Lucide across Wearables, PC & Storage, Gaming, AV & Smart Home, and major hardware Brands.
 - **UCI-Persistent Settings Drawer**: Every preference is written through the `/cgi-bin/flux-settings` bridge into `/etc/config/flux`, surviving package upgrades and sysupgrade.
 - **Performance & Auto-Reconnect**: Built-in `Page Visibility` background-tab sleep pauses polling when tabs are hidden to save router CPU cycles, paired with graceful auto-reconnect status indicators during network reloads.
-- **Dual Template & Bilingual Support**: Supports both `ucode` (24.10 / 25.12+) and classic Lua (23.05 / LEDE) views with cache-busted assets (`?v=1.0.0`) and built-in English (`en`) & Simplified Chinese (`zh_Hans`) catalogs.
+- **Dual Template & Bilingual Support**: Ships both `ucode` (24.10 / 25.12+) and classic Lua (23.05) views with cache-busted assets (`?v=1.0.0`) and built-in English (`en`) & Simplified Chinese (`zh_Hans`) catalogs. LEDE is not supported.
 
 ## 📸 Screenshots
 
@@ -90,7 +90,7 @@ Pick the section matching your firmware's package manager. Upload the package to
 apk add --allow-untrusted /tmp/luci-theme-flux-1.0.0-r1.apk
 ```
 
-**OpenWrt 23.05 / 24.10 / ImmortalWrt / LEDE (`opkg`)**
+**OpenWrt / ImmortalWrt 23.05 / 24.10 (`opkg`)**
 
 ```sh
 opkg install /tmp/luci-theme-flux_1.0.0-r1.ipk

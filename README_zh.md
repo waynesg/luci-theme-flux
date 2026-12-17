@@ -24,7 +24,7 @@
 
 - **版本：** `1.0.0`
 - **许可证：** MIT（见 [LICENSE](LICENSE)）
-- **兼容性：** OpenWrt 23.05 / 24.10（`opkg`、`.ipk`）、OpenWrt 25.12+（`apk`、`.apk`）、ImmortalWrt，以及 LEDE（经典 Lua 模板）。
+- **兼容性：** 已在 OpenWrt / ImmortalWrt **24.10** 验证；**23.05** 与 **25.12+ / snapshot** 理论兼容但未逐一实测。**不支持 LEDE** —— 其软件源缺少 `luci-lua-runtime` 依赖，`opkg` 会拒绝安装。dispatcher cookie 路径补丁仅对 `ucode` 系统（24.10+）生效。
 
 > 英文文档：[README.md](README.md)
 
@@ -35,7 +35,7 @@
 - **智能客户端分类**：基于 Simple Icons 与 Lucide 的统一单色矢量图标，覆盖穿戴设备、电脑与存储、游戏主机、影音与智能家居，以及主流硬件品牌。
 - **UCI 持久化设置抽屉**：所有偏好均经 `/cgi-bin/flux-settings` 桥接写入 `/etc/config/flux`，在软件包升级与 sysupgrade 后依然保留。
 - **性能与自动重连**：内置 `Page Visibility` 后台标签页休眠，页面隐藏时暂停轮询以节省路由器 CPU；网络重载时提供优雅的自动重连状态提示。
-- **双模板与双语支持**：同时支持 `ucode`（24.10 / 25.12+）与经典 Lua（23.05 / LEDE）视图，静态资源带版本号防缓存（`?v=1.0.0`），内置英文（`en`）与简体中文（`zh_Hans`）语言包。
+- **双模板与双语支持**：同时提供 `ucode`（24.10 / 25.12+）与经典 Lua（23.05）视图，静态资源带版本号防缓存（`?v=1.0.0`），内置英文（`en`）与简体中文（`zh_Hans`）语言包。不支持 LEDE。
 
 ## 📸 界面预览
 
@@ -90,7 +90,7 @@ SDK 会自行重新编译 PO 词条（`PO = flux`）并将 `.lmo` 文件安装�
 apk add --allow-untrusted /tmp/luci-theme-flux-1.0.0-r1.apk
 ```
 
-**OpenWrt 23.05 / 24.10 / ImmortalWrt / LEDE（`opkg`）**
+**OpenWrt / ImmortalWrt 23.05 / 24.10（`opkg`）**
 
 ```sh
 opkg install /tmp/luci-theme-flux_1.0.0-r1.ipk
