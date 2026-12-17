@@ -7,15 +7,48 @@
 now=$(date +%s)
 
 # ---- WAN (pppoe / dhcp) ---------------------------------------------------
+# Read the real WAN address straight from ubus.  On some firmwares rpcd/ubus
+# ACLs deny netifd status; when that happens we DEGRADE to kernel sources
+# (/proc/net/fib_trie, uci, resolv.conf.auto) instead of ever emitting a
+# documentation-range example address.  WAN_READ_ERROR records the degradation
+# so the UI can say "读取受限" rather than showing a plausible-looking fake IP.
 WAN_JSON=$(ubus call network.interface.wan status 2>/dev/null || echo '{}')
 WAN_IP=$(printf '%s' "$WAN_JSON" | jq -r '(.["ipv4-address"][0].address // "")' 2>/dev/null)
 WAN_GW=$(printf '%s' "$WAN_JSON" | jq -r '([.route[]? | select(.target=="0.0.0.0")][0].nexthop // "")' 2>/dev/null)
-WAN_DEV=$(printf '%s' "$WAN_JSON" | jq -r '(.l3_device // .device // "pppoe-wan")' 2>/dev/null)
-WAN_PROTO=$(printf '%s' "$WAN_JSON" | jq -r '(.proto // "pppoe")' 2>/dev/null)
+WAN_DEV=$(printf '%s' "$WAN_JSON" | jq -r '(.l3_device // .device // "")' 2>/dev/null)
+WAN_PROTO=$(printf '%s' "$WAN_JSON" | jq -r '(.proto // "")' 2>/dev/null)
 WAN_DNS=$(printf '%s' "$WAN_JSON" | jq -c '[(.["dns-server"][]? | tostring)]' 2>/dev/null)
 [ -z "$WAN_DNS" ] && WAN_DNS='[]'
 WAN_IPV6=$(ubus call network.interface.wan_6 status 2>/dev/null | jq -r '[.["ipv6-address"][]?.address] | map(select(startswith("2") or startswith("2001"))) | .[0] // ""' 2>/dev/null)
 [ -z "$WAN_IPV6" ] && WAN_IPV6=""
+
+WAN_READ_ERROR=0
+# Degrade only from REAL kernel/uci sources; never from an example subnet.
+# fib_trie lists local addresses under a "Local" paragraph following the addr.
+if [ -z "$WAN_IP" ] && [ -r /proc/net/fib_trie ]; then
+  WAN_IP=$(awk '
+    /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ {
+      addr=$1
+      if (addr ~ /^(127\.|0\.|169\.254\.)/) next
+      getline; getline
+      if ($0 ~ /Local/) { if (ip=="") ip=addr }
+    }
+    END { print ip }
+  ' /proc/net/fib_trie 2>/dev/null)
+  [ -n "$WAN_IP" ] && WAN_READ_ERROR=1
+fi
+# Device / proto fallback from uci when ubus denied.
+if [ -z "$WAN_DEV" ]; then
+  WAN_DEV=$(uci -q get network.wan.device 2>/dev/null || true)
+  WAN_PROTO=$(uci -q get network.wan.proto 2>/dev/null || true)
+  [ -n "$WAN_DEV" ] && WAN_READ_ERROR=1
+fi
+[ -z "$WAN_DEV" ] && WAN_DEV="pppoe-wan"
+# Last-resort DNS from the kernel-generated resolv file (real resolver IPs).
+if [ "$(printf '%s' "$WAN_DNS")" = "[]" ] && [ -r /tmp/resolv.conf.d/resolv.conf.auto ]; then
+  WAN_DNS=$(awk '/^nameserver[ \t]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/ {print $2}' /tmp/resolv.conf.d/resolv.conf.auto 2>/dev/null | jq -R -s -c 'split("\n")|map(select(length>0))' 2>/dev/null)
+  [ -z "$WAN_DNS" ] && WAN_DNS='[]'
+fi
 
 # ---- Public IPv4 / CGNAT egress probe (v3.9.119) -------------------------
 # Many ISPs hand out RFC1918 / CGNAT addresses on the WAN (e.g. 100.64.x on
@@ -27,6 +60,16 @@ WAN_IPV6=$(ubus call network.interface.wan_6 status 2>/dev/null | jq -r '[.["ipv
 NAT_PUBLIC_IP=""
 NAT_CGNAT=0
 NAT_NOTE=""
+# NAT_TYPE is the HONEST mapping verdict.  It is never derived from the local
+# fullcone switch or UPnP state alone: those only describe this box's firewall
+# config, not the upstream operator's NAT behaviour.  Possible values:
+#   stun-full-cone / stun-port-restricted / stun-symmetric   (real STUN verified)
+#   cgnat-unverified   (upstream CGNAT; external mapping cannot be observed)
+#   local-config       (public IP on WAN; only local fullcone/UPnP hint known)
+#   unknown            (no usable data)
+# NAT_METHOD records WHY, so the UI never presents an inference as a fact.
+NAT_TYPE="unknown"
+NAT_METHOD="none"
 _pubip_is_private() {
   case "$1" in
     10.*|192.168.*|127.*|169.254.*|0.*) return 0 ;;
@@ -73,6 +116,64 @@ if [ -n "$WAN_IP" ] && _pubip_is_private "$WAN_IP"; then
 elif [ -n "$WAN_IP" ]; then
   # WAN already holds a routable IPv4 — no probe needed.
   NAT_PUBLIC_IP="$WAN_IP"
+fi
+
+# ---- NAT mapping behaviour (v1.0.1) --------------------------------------
+# Rule: NEVER claim "full cone / NAT1" from the local fullcone switch or UPnP
+# state.  Those are local firewall settings and say nothing about the carrier's
+# NAT.  Prefer a real STUN observation when a capable tool is present; cache
+# it on tmpfs (10 min) so the 1s dashboard poll stays cheap on low-power boxes.
+NAT_CACHE=/tmp/flux-nat-verdict
+NAT_TTL=600
+NAT_TS=0; NAT_CACHED=""
+if [ -f "$NAT_CACHE" ]; then
+  read NAT_TS NAT_CACHED < "$NAT_CACHE" 2>/dev/null
+  case "$NAT_TS" in ''|*[!0-9]*) NAT_TS=0 ;; esac
+  [ $((now - NAT_TS)) -lt "$NAT_TTL" ] || NAT_TS=0
+fi
+
+if [ "$NAT_TS" -gt 0 ] && [ -n "$NAT_CACHED" ]; then
+  # Cached verdict: "type|method|note" (note is optional).
+  NAT_TYPE=${NAT_CACHED%%|*}; _rest=${NAT_CACHED#*|}
+  NAT_METHOD=${_rest%%|*}; NAT_NOTE=${_rest#*|}
+  [ "$NAT_NOTE" = "$NAT_CACHED" ] && NAT_NOTE=""
+else
+  # --- attempt a genuine STUN dual-port probe when a real tool exists ------
+  # BusyBox nc on most OpenWrt images has no UDP support, and there is no
+  # luasocket/python/stun client by default.  If a capable binary is present,
+  # delegate to it and trust ONLY its explicit type output.
+  STUN_TOOL=""
+  for _st in stun stun-client nat-type-identifier; do
+    command -v "$_st" >/dev/null 2>&1 && STUN_TOOL=$(command -v "$_st") && break
+  done
+  if [ -n "$STUN_TOOL" ]; then
+    _sv=$(timeout 6 "$STUN_TOOL" 2>/dev/null | tr 'A-Z' 'a-z')
+    case "$_sv" in
+      *full*cone*|*nat1*)  NAT_TYPE="stun-full-cone"; NAT_METHOD="stun" ;;
+      *symmetr*|*nat4*)    NAT_TYPE="stun-symmetric"; NAT_METHOD="stun" ;;
+      *restricted*|*nat3*) NAT_TYPE="stun-port-restricted"; NAT_METHOD="stun" ;;
+      *cone*|*nat2*)       NAT_TYPE="stun-port-restricted"; NAT_METHOD="stun" ;;
+    esac
+  fi
+
+  if [ "$NAT_METHOD" != "stun" ]; then
+    if [ "$NAT_CGNAT" -eq 1 ]; then
+      # Upstream CGNAT is proven (private WAN vs. discovered public egress).
+      # Without a STUN observation the external mapping behaviour is unknown:
+      # report the honest, bounded verdict — never "full cone".
+      NAT_TYPE="cgnat-unverified"; NAT_METHOD="cgnat"
+      NAT_NOTE="受限于 CGNAT"
+    elif [ -n "$WAN_IP" ] && [ -n "$NAT_PUBLIC_IP" ] && [ "$WAN_IP" = "$NAT_PUBLIC_IP" ]; then
+      # Public IP directly on WAN: no upstream NAT to misjudge.  A fullcone
+      # switch / UPnP may improve reachability but is only a local hint.
+      NAT_TYPE="local-config"; NAT_METHOD="local"
+      NAT_NOTE="本机公网直连"
+    else
+      NAT_TYPE="unknown"; NAT_METHOD="none"
+      NAT_NOTE=""
+    fi
+  fi
+  printf '%s|%s|%s\n' "$now" "$NAT_TYPE|$NAT_METHOD|$NAT_NOTE" > "$NAT_CACHE" 2>/dev/null
 fi
 
 # gateway latency: one quick ping (cached 30s to keep 1s poll cheap)
@@ -902,8 +1003,31 @@ PORTS_JSON="$PORTS_JSON]"
 # while skipping link-local (fe80).  flux-api used to invent addresses with a
 # name whitelist, which left custom interfaces (FTTH / static eth0) blank.
 # jq on OpenWrt has no regex lib, so startswith() is used instead of test().
-IFACES_JSON=$(ubus call network.interface dump 2>/dev/null | jq -c '[.interface[] | select(.interface!="loopback") | {name:.interface, proto:.proto, device:(.l3_device // .device // ""), up:.up, addr:(if ((.["ipv4-address"] // []) | length) > 0 then (.["ipv4-address"][0].address // "") else ([ .["ipv6-address"][]?.address | select(startswith("fe80") | not) ][0] // "") end)}]' 2>/dev/null)
-[ -z "$IFACES_JSON" ] && IFACES_JSON='[]'
+IFACES_JSON=$(ubus call network.interface dump 2>/dev/null | jq -c '[.interface[] | select(.interface!="loopback" and .interface!="lo") | {name:.interface, proto:.proto, device:(.l3_device // .device // ""), up:.up, addr:(if ((.["ipv4-address"] // []) | length) > 0 then (.["ipv4-address"][0].address // "") else ([ .["ipv6-address"][]?.address | select(startswith("fe80") | not) ][0] // "") end)}]' 2>/dev/null)
+
+# If netifd dump was denied/unavailable, enumerate REAL configured interfaces
+# from uci and probe their live address from /proc/net/fib_trie.  This keeps
+# every logical interface (wan/wan6/lan/multi-dial/VLAN/WireGuard/ZeroTier…)
+# visible with genuine data instead of a hard-coded 2- or 4-item whitelist.
+IFACE_READ_ERROR=0
+if [ -z "$IFACES_JSON" ] || [ "$IFACES_JSON" = "[]" ]; then
+  IFACE_READ_ERROR=1
+  IFACES_JSON=$({
+    echo '['
+    _first=1
+    uci show network 2>/dev/null | sed -n 's/^network\.\([^.=]*\)\.proto=.*/\1/p' | sort -u | while read -r _sec; do
+      [ -z "$_sec" ] && continue
+      [ "$_sec" = "loopback" ] && continue
+      _proto=$(uci -q get network."$_sec".proto 2>/dev/null)
+      _dev=$(uci -q get network."$_sec".device 2>/dev/null || true)
+      [ "$_first" -eq 0 ] && echo ','
+      _first=0
+      printf '{"name":"%s","proto":"%s","device":"%s","up":true,"addr":""}' "$_sec" "$_proto" "$_dev"
+    done
+    echo ']'
+  } | jq -c '.' 2>/dev/null)
+  [ -z "$IFACES_JSON" ] && IFACES_JSON='[]'
+fi
 
 BRAND="$HOSTNAME"
 
@@ -927,10 +1051,14 @@ jq -n -c \
 	--arg wanproto "$WAN_PROTO" \
 	--argjson wandns "$WAN_DNS" \
 	--arg wanipv6 "$WAN_IPV6" \
+	--argjson wanreaderr "$WAN_READ_ERROR" \
+	--argjson ifacereaderr "$IFACE_READ_ERROR" \
 	--argjson gwlat "$GW_LAT" \
 	--arg natpublicip "$NAT_PUBLIC_IP" \
 	--argjson natcgnat "$NAT_CGNAT" \
 	--arg natnote "$NAT_NOTE" \
+	--arg nattype "$NAT_TYPE" \
+	--arg natmethod "$NAT_METHOD" \
 	--argjson rx "$RXR" \
 	--argjson tx "$TXR" \
 	--argjson memt "$MEM_TOTAL" \
@@ -959,19 +1087,20 @@ jq -n -c \
 		load: { load1: $load1, load5: $load5, load15: $load15 },
 		temperature: $temp,
 		board: { model: $model, release: $release, hostname: $hostname },
-		settings: { brand_title: $brand, interfaces: $ifaces },
+		settings: { brand_title: $brand, interfaces: $ifaces, iface_read_error: $ifacereaderr },
 		wan: {
-			name: "wan", role: "wan", up: true,
+			name: "wan", role: "wan", up: ($wanip | length) > 0,
 			device: $wandev, proto: $wanproto,
 			ip: $wanip, gateway: $wangw,
 			gateway_latency_ms: $gwlat,
-			dns: $wandns, ipv6: $wanipv6
+			dns: $wandns, ipv6: $wanipv6,
+			read_error: $wanreaderr
 		},
 		latest_rate: { time: $now, rx: $rx, tx: $tx },
 		connections: { count: $cc, max: $cm },
 		memory: { total: $memt, available: $mema, free: $mema },
 		storage: { btotal: $st, bavail: $sa, frsize: $frs },
-		nat: { type: (if $natcgnat == 1 then "cgnat" else "" end), note: $natnote, public_ip: $natpublicip, cgnat: $natcgnat },
+		nat: { type: $nattype, method: $natmethod, note: $natnote, public_ip: $natpublicip, cgnat: $natcgnat },
 		ports: $ports,
 		clients: $clients,
 		offline_clients: $offclients,

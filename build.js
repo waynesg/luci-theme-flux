@@ -264,6 +264,21 @@ if (fs.existsSync(uciDefault)) {
   write(path.join(OUT, 'root', 'etc', 'config', 'flux'), read(uciDefault));
 }
 
+/* rpcd ACL — declares read access to every ubus object / file the telemetry
+ * CGI and the LuCI pages rely on.  On firmwares where rpcd enforces ACLs this
+ * prevents a silent "permission denied" from dropping interface/WAN data.
+ * luci.mk's install rule copies PKG_BUILD_DIR/root/* recursively, so anything
+ * staged here lands at /usr/share/rpcd/acl.d/ in the shipped package. */
+const aclSrc = path.join(ROOT, 'theme', 'root', 'usr', 'share', 'rpcd', 'acl.d');
+if (fs.existsSync(aclSrc)) {
+  for (const f of fs.readdirSync(aclSrc).filter(f => f.endsWith('.json'))) {
+    /* Validate JSON at build time: a malformed ACL is ignored by rpcd, which
+       would silently reintroduce the permission-denied fallback we are fixing. */
+    JSON.parse(read(path.join(aclSrc, f)));
+    write(path.join(OUT, 'root', 'usr', 'share', 'rpcd', 'acl.d', f), read(path.join(aclSrc, f)));
+  }
+}
+
 /* uci-defaults: register + activate theme, seed config, register for sysupgrade.
  * PRE-RELEASE AUDIT v1.0.0: on first install the media base is switched to
  * /luci-static/flux (and committed) so the theme takes effect immediately;

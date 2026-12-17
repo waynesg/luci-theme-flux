@@ -1179,7 +1179,9 @@ window.Flux.accentContrast = function (hex) {
       dns: ['203.0.113.170', '203.0.113.238'],
       ipv6: '2001:db8::991d',
       proto: 'PPPoE', dev: 'eth0', speed: '1000M',
-      nat: 'NAT1 (Cone)', natDetail: 'FullCone · UPnP Enabled'
+      /* Demo-only values.  The NAT verdict is deliberately marked unverified:
+         local fullcone/UPnP flags must never be presented as a measured NAT1. */
+      nat: 'NAT?', natDetail: '演示数据 · STUN 未验证', natMethod: 'none', natVerified: false
     },
     rx: 10.4 * 1048576,
     tx: 48.2 * 1048576,
@@ -1705,19 +1707,59 @@ window.Flux.accentContrast = function (hex) {
 
   let adapter = null;
 
+  /* A real router page must NEVER fall back to the bundled demo data: that
+   * dataset carries documentation-range example IPs (198.51.100.24 /
+   * 192.0.2.1), a 4-item interface whitelist and a fake "Full Cone / NAT1"
+   * verdict.  Showing those as if they were the user's live network is exactly
+   * the bug being fixed here.  We only use Mock on a local file:// preview.
+   * On a router whose CGI/RPC read fails we return an OFFLINE adapter whose
+   * address-like fields are empty and which carries readError=true, so the UI
+   * can state "数据读取失败" instead of inventing values. */
+  function offlineAdapter(reason) {
+    const src = F.mock.data || {};
+    const data = Object.assign({}, src, {
+      isMock: false,
+      offline: true,
+      readError: true,
+      readErrorReason: reason || 'bridge unavailable',
+      wan: Object.assign({}, src.wan || {}, {
+        ip: '', publicIp: '', publicIpCgnat: false, gateway: '',
+        dns: [], ipv6: '', nat: 'NAT?', natDetail: '', natMethod: 'none',
+        natVerified: false, readError: true
+      }),
+      interfaces: [],
+      interfacesReadError: true,
+      clients: [],
+      offline_clients: []
+    });
+    return {
+      ok: true, isMock: false, offline: true, data,
+      async tick() {},
+      async renameClient() {}, async assignStatic() { return false; },
+      async getConntrack() { return []; }, async getDhcpLease() { return { ok: false }; },
+      async saveDhcpLease() { return { ok: false }; }, async deleteDhcpLease() { return { ok: false }; },
+      async setAlias() { return { ok: false }; }, async setIcon() { return { ok: false }; },
+      async getClientProfiles() { return { ok: false, clients: {} }; },
+      async saveClientProfiles() { return { ok: false }; }, async deleteClientProfile() { return { ok: false }; },
+      async reboot() {}
+    };
+  }
+
   F.initData = async function () {
-    // Try the live CGI bridge whenever we're on an http(s) page (covers both
-    // the LuCI shell and the standalone preview page hosted on the router).
-    // createLiveAdapter probes the endpoint and returns {ok:false} when the
-    // bridge is absent (e.g. desktop file:// preview), so desktop stays Mock.
-    if (inLuCI() || hasBridge()) {
+    const onRouter = inLuCI() || hasBridge();
+    if (onRouter) {
       try {
         if (typeof F.createLiveAdapter === 'function') {
           const live = await F.createLiveAdapter();
           if (live && live.ok) { adapter = live; return adapter; }
         }
-      } catch (e) { console.warn('[flux] live adapter failed, using mock', e); }
+      } catch (e) { console.warn('[flux] live adapter failed:', e); }
+      /* Live read failed on a real router — do NOT serve demo IPs. */
+      console.warn('[flux] router telemetry unavailable; showing offline state (no demo data)');
+      adapter = offlineAdapter('live bridge unavailable');
+      return adapter;
     }
+    // Local file:// preview only: demo data is acceptable, and is labelled.
     adapter = F.mock;
     F.mock.isMock = true;
     return adapter;
@@ -2192,33 +2234,48 @@ window.Flux.accentContrast = function (hex) {
     appendUptime(box, sec);
     return box;
   }
+  /* v1.0.1 — NAT verdict is honesty-first.  The backend never claims NAT1
+     from a local fullcone/UPnP switch; only a real STUN observation may.  A
+     CGNAT uplink without STUN verification is reported as "受限于 CGNAT"
+     with type NAT?, never as a specific cone.  natVerified/natMethod come
+     from the new snapshot; natDetail is kept only as a fallback hint for old
+     snapshots and is never trusted to assert Full Cone on its own. */
+  function natIsCgnatUnverified(wan) {
+    if (!wan) return false;
+    if ((wan.natMethod || '') === 'cgnat') return true;
+    return /受限于\s*CGNAT|cgnat-unverified/i.test(String(wan.natDetail || ''));
+  }
+  function natIsVerified(wan) {
+    return !!(wan && (wan.natVerified === true || (wan.natMethod || '') === 'stun'));
+  }
   function natType(wan) {
     const raw = String((wan && wan.nat) || '');
     const m = raw.match(/NAT\s*\d+/i);
     if (m) return m[0].replace(/\s+/g, '').toUpperCase();
-    /* v3.9.125 — legacy snapshots reported "NAT?" whenever the backend
-       could not classify the type.  Fall back to NAT3, matching the
-       port-restricted cone label shown beside it, instead of a bare '?'. */
-    if (/NAT\s*\?/i.test(raw) || /^NAT$/i.test(raw)) return 'NAT3';
+    if (/NAT\s*\?/i.test(raw) || /^NAT$/i.test(raw)) return 'NAT?';
     return raw || '—';
   }
-  /* NAT status grading. Only Full Cone (NAT1) signals a healthy state;
-     restricted/unknown types use the regular primary ink (same as WAN/CPU/
-     connections) so they never steal focus; Symmetric (NAT4) warns in red. */
+  /* NAT status grading. Only a STUN-verified Full Cone (NAT1) is healthy;
+     Symmetric (NAT4) warns; CGNAT-unverified and unknown stay neutral and are
+     explicitly labelled, never mistaken for a healthy NAT1. */
   function natGrade(wan) {
     const d = String((wan && wan.natDetail) || '');
     const t = natType(wan);
     if (/symmetric|对称/i.test(d) || /NAT\s*4/i.test(t)) return 'nat-sym';
-    if (/full[\s-]?cone|完全/i.test(d) || /NAT\s*1/i.test(t)) return 'nat-full';
+    if (natIsVerified(wan) && /NAT\s*1/i.test(t)) return 'nat-full';
     return 'nat-plain';
   }
   function natCone(wan) {
-    const d = String((wan && wan.natDetail) || '');
-    if (/full[\s-]?cone|完全/i.test(d)) return F._('完全锥形');
-    if (/symmetric|对称/i.test(d)) return F._('对称型');
-    if (/restricted|受限/i.test(d)) return F._('端口受限锥形');
-    if (/cone|锥形/i.test(d)) return F._('锥形');
-    return F._('端口受限锥形');
+    if (natIsCgnatUnverified(wan)) return F._('受限于 CGNAT');
+    if (natType(wan) === 'NAT?') return F._('未验证');
+    if (natIsVerified(wan)) {
+      const d = String((wan && wan.natDetail) || '');
+      if (/full[\s-]?cone|完全/i.test(d) || /NAT\s*1/i.test(String(wan.nat))) return F._('完全锥形');
+      if (/symmetric|对称/i.test(d)) return F._('对称型');
+      if (/restricted|受限/i.test(d)) return F._('端口受限锥形');
+    }
+    /* Legacy snapshot without method info: report generically, never full cone. */
+    return F._('未验证');
   }
   function natDesc(wan) {
     const upnp = /UPnP/i.test(String((wan && wan.natDetail) || '')) ? ' · UPnP' : '';
@@ -2331,25 +2388,35 @@ window.Flux.accentContrast = function (hex) {
     const p = loadParts(s);
     return F.fmt(F._('5m: %s · 15m: %s · %d 核'), p.l5.toFixed(2), p.l15.toFixed(2), p.cores);
   }
-  /* Full-cone style label for the NAT hero value. */
+  /* Full-cone style label for the NAT hero value. A short, honest English
+     token; CGNAT-unverified and unknown are labelled explicitly. */
   function natConeEn(wan) {
-    const d = String((wan && wan.natDetail) || '');
-    if (/symmetric|对称/i.test(d)) return 'Symmetric';
-    if (/full/i.test(d)) return 'Full Cone';
-    if (/cone|锥形/i.test(d)) return 'Cone';
-    return natCone(wan);
+    if (natIsCgnatUnverified(wan)) return 'CGNAT-limited';
+    if (natType(wan) === 'NAT?') return 'Unverified';
+    if (natIsVerified(wan)) {
+      const d = String((wan && wan.natDetail) || '');
+      if (/full/i.test(d) || /NAT\s*1/i.test(String(wan.nat))) return 'Full Cone';
+      if (/symmetric|对称/i.test(d)) return 'Symmetric';
+      if (/restricted|受限/i.test(d)) return 'Port-Restricted';
+      if (/cone|锥形/i.test(d)) return 'Cone';
+    }
+    return 'Unverified';
   }
   /* v3.9.176 — compact card hero needs a SHORT cone word so it never clips.
      "Port-Restricted Cone NAT (NAT3)" overflowed the 2-line card; the hero is
      now "NAT · Port-Restricted" and the detailed cone type moves to the foot.
      Return an msgid (not a pre-translated string) so it resolves at render. */
   function natConeShort(wan) {
-    const d = String((wan && wan.natDetail) || '');
-    if (/symmetric|对称/i.test(d)) return '对称型';
-    if (/full/i.test(d)) return '完全锥形';
-    if (/restricted|受限/i.test(d)) return '端口受限';
-    if (/cone|锥形/i.test(d)) return '锥形';
-    return '端口受限';
+    if (natIsCgnatUnverified(wan)) return '受限于 CGNAT';
+    if (natType(wan) === 'NAT?') return '未验证';
+    if (natIsVerified(wan)) {
+      const d = String((wan && wan.natDetail) || '');
+      if (/symmetric|对称/i.test(d)) return '对称型';
+      if (/full/i.test(d) || /NAT\s*1/i.test(String(wan.nat))) return '完全锥形';
+      if (/restricted|受限/i.test(d)) return '端口受限';
+      if (/cone|锥形/i.test(d)) return '锥形';
+    }
+    return '未验证';
   }
 
   /* Inline prefix icon shared by both card densities: 14x14, 1.75 stroke.
@@ -2466,12 +2533,15 @@ window.Flux.accentContrast = function (hex) {
         second.appendChild(fmtPrivate(F._('%s · 网关 %s'), [wan.proto, wan.gateway], [1]));
         break;
       case 'nat': {
-        /* v3.9.176 — short hero + non-redundant foot.  The shield icon already
-           says "NAT", so drop the "NAT:" prefix.  The foot shows the NAT level
-           and UPnP state (a different fact) instead of repeating the cone word. */
-        const upnpOn = /UPnP/i.test(String((wan && wan.natDetail) || ''));
+        /* v1.0.1 — short hero + honest foot.  When the mapping type could not
+           be verified by STUN (CGNAT upstream, no tool), a UPnP on/off flag is
+           misleading: it describes this box, not the carrier NAT.  Show the
+           verification state instead of asserting a cone type. */
+        const unverified = natIsCgnatUnverified(wan) || natType(wan) === 'NAT?' || !natIsVerified(wan);
         first = mk(F.fmt(F._('NAT · %s'), F._(natConeShort(wan))), natGrade(wan));
-        second = foot(F.fmt(F._('%s · UPnP %s'), natType(wan), F._(upnpOn ? '开启' : '关闭')));
+        second = foot(unverified
+          ? F._('STUN 未验证 · 类型未知')
+          : F.fmt(F._('%s · 已验证'), natType(wan)));
         break;
       }
       case 'load': {
@@ -2591,7 +2661,11 @@ window.Flux.accentContrast = function (hex) {
       case 'nat':
         cat = F._('NAT 类型');
         main = F.el('span', 'kpi-d-main sm ' + natGrade(wan), `${natConeEn(wan)} (${natType(wan)})`);
-        bot.textContent = F.fmt(F._('UPnP 已开启 · 映射 %d 条'), (s.conntrack || []).length || 12);
+        /* Only a STUN-verified verdict earns a mapping/UPnP claim.  For CGNAT
+           or unknown mappings say so plainly rather than inventing cone type. */
+        bot.textContent = natIsVerified(wan)
+          ? F.fmt(F._('STUN 已验证 · 映射 %d 条'), (s.conntrack || []).length || 0)
+          : (natIsCgnatUnverified(wan) ? F._('受限于 CGNAT · 无法验证外部映射') : F._('STUN 未验证 · 类型未知'));
         break;
       case 'load': {
         const g = loadGrade(s);
@@ -2997,13 +3071,23 @@ window.Flux.accentContrast = function (hex) {
     if (!infoEls['WAN IPv4']) return;
     const proto = s.wan.proto;
     const dialup = isDialupProto(proto);
+    /* Honest failure state: when the live bridge / ubus read is unavailable,
+       show an explicit status instead of an empty cell or (worse) a demo IP.
+       The offline adapter and the degraded snapshot both set readError. */
+    const readFailed = !!(s.readError || (s.wan && s.wan.readError));
     if (infoEls['_protoPill']) {
-      const label = '● ' + protoLabel(proto);
-      if (infoEls['_protoPill'].textContent !== label) infoEls['_protoPill'].textContent = label;
+      const label = readFailed ? ('● ' + F._('读取失败')) : ('● ' + protoLabel(proto));
+      if (infoEls['_protoPill'].textContent !== label) {
+        infoEls['_protoPill'].textContent = label;
+        infoEls['_protoPill'].classList.toggle('fl-pill-alert', readFailed);
+        infoEls['_protoPill'].title = readFailed
+          ? F._('无法读取路由器网络数据：ubus/rpcd 权限不足或数据桥不可用')
+          : '';
+      }
     }
-    infoEls['WAN IPv4'].textContent = s.wan.ip;
-    renderPublicIp(s.wan.publicIp, !!s.wan.publicIpCgnat, dialup);
-    infoEls[F._('默认网关')].textContent = s.wan.gateway;
+    infoEls['WAN IPv4'].textContent = readFailed ? F._('读取失败') : (s.wan.ip || '—');
+    renderPublicIp(readFailed ? '' : s.wan.publicIp, !!s.wan.publicIpCgnat, dialup);
+    infoEls[F._('默认网关')].textContent = readFailed ? '—' : (s.wan.gateway || '—');
     /* Gateway latency is a genuine measurement.  Only the healthy tier is
        theme-tinted (follows --theme-secondary); degraded/fault tiers stay
        fixed severity colours so a red preset cannot fake a healthy link:
@@ -3185,8 +3269,10 @@ window.Flux.accentContrast = function (hex) {
     ifaceBody.dataset.sig = sig;
     ifaceBody.innerHTML = '';
     if (!shown.length && !shownRadios.length) {
-      ifaceBody.appendChild(F.el('div', 'fl-iface-empty',
-        ifaceOnlineOnly ? F._('暂无在线接口') : F._('暂无接口数据')));
+      const emptyMsg = s.interfacesReadError
+        ? F._('接口读取失败：ubus/rpcd 权限不足或数据桥不可用')
+        : (ifaceOnlineOnly ? F._('暂无在线接口') : F._('暂无接口数据'));
+      ifaceBody.appendChild(F.el('div', 'fl-iface-empty', emptyMsg));
       requestAnimationFrame(syncIfaceFade);
       return;
     }

@@ -1245,3 +1245,27 @@ msgstr "智能头显"
 
 msgid "掌机"
 msgstr "掌机"
+
+msgid "读取失败"
+msgstr "读取失败"
+
+msgid "无法读取路由器网络数据：ubus/rpcd 权限不足或数据桥不可用"
+msgstr "无法读取路由器网络数据：ubus/rpcd 权限不足或数据桥不可用"
+
+msgid "接口读取失败：ubus/rpcd 权限不足或数据桥不可用"
+msgstr "接口读取失败：ubus/rpcd 权限不足或数据桥不可用"
+
+msgid "受限于 CGNAT"
+msgstr "受限于 CGNAT"
+
+msgid "未验证"
+msgstr "未验证"
+
+msgid "STUN 未验证 · 类型未知"
+msgstr "STUN 未验证 · 类型未知"
+
+msgid "STUN 已验证 · 映射 %d 条"
+msgstr "STUN 已验证 · 映射 %d 条"
+
+msgid "受限于 CGNAT · 无法验证外部映射"
+msgstr "受限于 CGNAT · 无法验证外部映射"

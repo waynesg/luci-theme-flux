@@ -54,7 +54,9 @@
       dns: ['203.0.113.170', '203.0.113.238'],
       ipv6: '2001:db8::991d',
       proto: 'PPPoE', dev: 'eth0', speed: '1000M',
-      nat: 'NAT1 (Cone)', natDetail: 'FullCone · UPnP Enabled'
+      /* Demo-only values.  The NAT verdict is deliberately marked unverified:
+         local fullcone/UPnP flags must never be presented as a measured NAT1. */
+      nat: 'NAT?', natDetail: '演示数据 · STUN 未验证', natMethod: 'none', natVerified: false
     },
     rx: 10.4 * 1048576,
     tx: 48.2 * 1048576,

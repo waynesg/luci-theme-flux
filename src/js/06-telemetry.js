@@ -288,13 +288,23 @@
     if (!infoEls['WAN IPv4']) return;
     const proto = s.wan.proto;
     const dialup = isDialupProto(proto);
+    /* Honest failure state: when the live bridge / ubus read is unavailable,
+       show an explicit status instead of an empty cell or (worse) a demo IP.
+       The offline adapter and the degraded snapshot both set readError. */
+    const readFailed = !!(s.readError || (s.wan && s.wan.readError));
     if (infoEls['_protoPill']) {
-      const label = '● ' + protoLabel(proto);
-      if (infoEls['_protoPill'].textContent !== label) infoEls['_protoPill'].textContent = label;
+      const label = readFailed ? ('● ' + F._('读取失败')) : ('● ' + protoLabel(proto));
+      if (infoEls['_protoPill'].textContent !== label) {
+        infoEls['_protoPill'].textContent = label;
+        infoEls['_protoPill'].classList.toggle('fl-pill-alert', readFailed);
+        infoEls['_protoPill'].title = readFailed
+          ? F._('无法读取路由器网络数据：ubus/rpcd 权限不足或数据桥不可用')
+          : '';
+      }
     }
-    infoEls['WAN IPv4'].textContent = s.wan.ip;
-    renderPublicIp(s.wan.publicIp, !!s.wan.publicIpCgnat, dialup);
-    infoEls[F._('默认网关')].textContent = s.wan.gateway;
+    infoEls['WAN IPv4'].textContent = readFailed ? F._('读取失败') : (s.wan.ip || '—');
+    renderPublicIp(readFailed ? '' : s.wan.publicIp, !!s.wan.publicIpCgnat, dialup);
+    infoEls[F._('默认网关')].textContent = readFailed ? '—' : (s.wan.gateway || '—');
     /* Gateway latency is a genuine measurement.  Only the healthy tier is
        theme-tinted (follows --theme-secondary); degraded/fault tiers stay
        fixed severity colours so a red preset cannot fake a healthy link:
@@ -476,8 +486,10 @@
     ifaceBody.dataset.sig = sig;
     ifaceBody.innerHTML = '';
     if (!shown.length && !shownRadios.length) {
-      ifaceBody.appendChild(F.el('div', 'fl-iface-empty',
-        ifaceOnlineOnly ? F._('暂无在线接口') : F._('暂无接口数据')));
+      const emptyMsg = s.interfacesReadError
+        ? F._('接口读取失败：ubus/rpcd 权限不足或数据桥不可用')
+        : (ifaceOnlineOnly ? F._('暂无在线接口') : F._('暂无接口数据'));
+      ifaceBody.appendChild(F.el('div', 'fl-iface-empty', emptyMsg));
       requestAnimationFrame(syncIfaceFade);
       return;
     }

@@ -1244,3 +1244,27 @@ msgstr ""
 
 msgid "掌机"
 msgstr ""
+
+msgid "读取失败"
+msgstr ""
+
+msgid "无法读取路由器网络数据：ubus/rpcd 权限不足或数据桥不可用"
+msgstr ""
+
+msgid "接口读取失败：ubus/rpcd 权限不足或数据桥不可用"
+msgstr ""
+
+msgid "受限于 CGNAT"
+msgstr ""
+
+msgid "未验证"
+msgstr ""
+
+msgid "STUN 未验证 · 类型未知"
+msgstr ""
+
+msgid "STUN 已验证 · 映射 %d 条"
+msgstr ""
+
+msgid "受限于 CGNAT · 无法验证外部映射"
+msgstr ""

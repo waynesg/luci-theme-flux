@@ -144,16 +144,29 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
         ipv6: ($wan.ipv6 // ""),
         proto: (($wan.proto // "") | ascii_upcase),
         dev: ($wan.device // ""),
+        readError: (($wan.read_error // 0) == 1),
         speed: (if (($wan.device // "") | contains("pppoe")) then "PPPoE" else "1000M" end),
-        nat: ("NAT" + (if (($nat.type // "") | contains("port-restricted")) then "3"
-                        elif (($nat.type // "") | (contains("cone") or contains("Cone") or contains("full") or contains("Full"))) then "1"
-                        else "3" end)),
-        natDetail: ($nat.note // "")
+        # NAT mapping verdict — never infer NAT1 from local fullcone/UPnP.
+        # Only a real STUN observation may claim Full Cone.  CGNAT without
+        # STUN verification is reported as NAT? (unverified), not NAT1.
+        nat: (if ($nat.method // "") == "stun" then
+                (if ($nat.type // "") | contains("full") then "NAT1"
+                 elif ($nat.type // "") | contains("symmetric") then "NAT4"
+                 else "NAT3" end)
+              elif ($nat.type // "") == "cgnat-unverified" then "NAT?"
+              elif ($nat.type // "") == "local-config" then "NAT?"
+              else "NAT?" end),
+        natDetail: ($nat.note // ""),
+        natMethod: ($nat.method // "none"),
+        natVerified: ((($nat.method // "") == "stun")),
       },
       rx: ($rate.rx // 0),
       tx: ($rate.tx // 0),
       conns: ($conns.count // 0),
       connsMax: ($conns.max // 65536),
+      # Enumerate every logical interface from the snapshot (no 4-item cap,
+      # no name whitelist).  loopback/lo are excluded at collection time.
+      # Fallback uses ONLY real values read via ubus/uci — never example IPs.
       interfaces: (
         [ ($s.settings.interfaces // [])[] |
           {
@@ -163,11 +176,17 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
             addr: (.addr // ""),
             state: (if .up then "up" else "standby" end)
           }
-        ] | if length == 0 then [
-          { name:"WAN", proto:"PPPoE", dev:($wan.device//"pppoe-wan"), addr:($wan.ip//""), state:"up" },
-          { name:"LAN", proto:"Static", dev:"br-lan", addr:$lanip, state:"up" }
-        ] else . end
+        ] | if length == 0 then
+          ( [ (if ($wan.ip // "") != "" then
+                 { name:"WAN", proto:(($wan.proto // "pppoe")|ascii_upcase), dev:($wan.device//"pppoe-wan"), addr:($wan.ip), state:"up" }
+               else empty end),
+              (if ($lanip // "") != "" then
+                 { name:"LAN", proto:"STATIC", dev:"br-lan", addr:$lanip, state:"up" }
+               else empty end) ]
+          )
+        else . end
       ),
+      interfacesReadError: ((($s.settings.iface_read_error // 0)) == 1),
       ports: (
         [ ($s.ports // [])[] |
           {
