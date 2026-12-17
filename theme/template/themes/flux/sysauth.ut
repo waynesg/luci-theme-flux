@@ -77,18 +77,18 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 				amber:   { light: ['#d97706', '#fbbf24'], dark: ['#f59e0b', '#fcd34d'] },
 				slate:   { light: ['#334155', '#94a3b8'], dark: ['#64748b', '#cbd5e1'] }
 			};
-			/* Hostname font stacks — kept byte-identical to HOST_FONT_STACKS in
-			   10-settings.js.  The login page cannot load flux.js, so it maps
-			   the saved font id to its stack here.  Empty = keep native font.
-			   "default" now resolves to the offline Oxanium brand face so the
-			   login hostname matches the dashboard top bar exactly. */
+			/* Global English font families — kept byte-identical to
+			   HOST_FONT_STACKS in 10-settings.js.  The login page cannot load
+			   flux.js, so it maps the saved id to the selected face here.
+			   --flux-font-global (in login.css) appends the CJK fallback so
+			   the whole login surface matches the dashboard typography. */
 			var HOST_FONTS = {
-				'default':  '"Oxanium", "Chakra Petch", ui-monospace, "SF Mono", Consolas, monospace',
-				'chakra':   '"Chakra Petch", "Oxanium", ui-monospace, "SF Mono", Consolas, monospace',
-				'orbitron': '"Orbitron", "Chakra Petch", ui-monospace, "SF Mono", Consolas, monospace',
-				'silkscreen': '"Silkscreen", "Chakra Petch", ui-monospace, "SF Mono", Consolas, monospace',
-				'native':   '',
-				'jetbrains': '"JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace'
+				'default':  '"Oxanium", "Chakra Petch"',
+				'chakra':   '"Chakra Petch", "Oxanium"',
+				'orbitron': '"Orbitron", "Chakra Petch"',
+				'silkscreen': '"Silkscreen", "Chakra Petch"',
+				'native':   'system-ui, -apple-system, "Segoe UI", Roboto',
+				'jetbrains': '"JetBrains Mono", ui-monospace, "SF Mono", Consolas'
 			};
 			function store(k, def) {
 				try {
@@ -215,11 +215,13 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 					root.style.setProperty('--accent-shadow', _Y >= 150 ? 'none' : '0 1px 1px rgba(0, 0, 0, .2)');
 				}
 			} catch (e) {}
-			/* Empty stack ("当前") removes the var so .fx-host keeps its native
-			   monospace; any other font applies to both surfaces uniformly. */
-			var hfStack = HOST_FONTS[hostFont] || '';
-			if (hfStack) root.style.setProperty('--hostname-font', hfStack);
-			else root.style.removeProperty('--hostname-font');
+			/* Global English font: write the selected face + data-font hook.
+			   --flux-font-global consumes --flux-selected-font and appends the
+			   CJK fallback; --hostname-font stays as a legacy alias. */
+			var hfStack = HOST_FONTS[hostFont] || HOST_FONTS['default'];
+			root.style.setProperty('--flux-selected-font', hfStack);
+			root.style.setProperty('--hostname-font', 'var(--flux-font-global)');
+			root.setAttribute('data-font', hostFont);
 			root.setAttribute('data-flux-login-pulse', store('loginPulse', true) === false ? '0' : '1');
 
 			/* Telemetry Crosshair favicon — bake the CURRENT primary/secondary

@@ -39,11 +39,35 @@
   font-style: normal;
   font-display: swap;
 }
+/* JetBrains Mono — the "等宽代码" face in the global-font picker.  Bundled as
+   a local ASCII+latin subset so the monospace option renders fully offline. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/luci-static/flux/fonts/JetBrainsMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  /* typography */
-  --font-sans: "Inter", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  /* typography — Global Display & Telemetry Typography -------------------
+     --flux-selected-font holds ONLY the user-picked Latin stack (written by
+     10-settings.js on <html>).  --flux-font-global appends a clean system
+     CJK fallback: Latin/digits render in the picked instrument face while
+     Han glyphs fall through to the crisp native black-body face.  Fonts in
+     the picked stack are ASCII subsets, so any CJK codepoint automatically
+     skips them and lands on PingFang / Hiragino / YaHei. */
+  --flux-selected-font: "Oxanium", "Chakra Petch";
+  --flux-font-global: var(--flux-selected-font), -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /* Single source of truth for the WHOLE theme: alias the legacy sans/mono
+     tokens onto the global stack so every surface — nav, KPI, chart ticks,
+     IP/MAC tables, LuCI forms, drawer — renders its English + digits in the
+     picked face with no per-selector edits.  Han glyphs still fall through
+     to the crisp CJK black-body face.  tabular-nums (set globally below)
+     keeps live numbers from jittering; "JetBrains Mono · 等宽代码" remains a
+     first-class pick because selecting it makes the global stack monospaced. */
+  --font-sans: var(--flux-font-global);
+  --font-mono: var(--flux-font-global);
 
   /* geometry */
   --sidebar-w: 212px;
@@ -358,7 +382,13 @@ html, body { margin: 0; padding: 0; height: 100%; }
 body {
   background: var(--canvas);
   color: var(--ink);
-  font-family: var(--font-sans);
+  /* Global Display & Telemetry Typography: every English glyph and digit on
+     every surface inherits this stack.  CJK falls through to the native
+     black-body face because the picked faces are ASCII subsets. */
+  font-family: var(--flux-font-global);
+  /* Global tabular numerals: every live rate, percentage, IP and table value
+     locks to a fixed digit advance so per-second refreshes never jitter. */
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -391,7 +421,7 @@ html[data-mode="dark"] input:-webkit-autofill:active {
   -webkit-box-shadow: 0 0 0 1000px var(--bg-elevated) inset !important;
   box-shadow: 0 0 0 1000px var(--bg-inset) inset !important;
 }
-.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.mono { font-family: var(--flux-font-global); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .fl-ico-sm { width: 13px; height: 13px; flex: none; }
 ::selection { background: var(--primary-soft-2); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }

@@ -38,6 +38,14 @@
   font-style: normal;
   font-display: swap;
 }
+/* "等宽代码" pick — the same local JetBrains Mono subset as flux.css. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/luci-static/flux/fonts/JetBrainsMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   --canvas: #090a0f;
@@ -58,8 +66,14 @@
   --primary-soft: color-mix(in srgb, var(--theme-primary) 12%, transparent);
   --primary-soft-2: rgba(6, 182, 212, .24);
   --primary-soft-2: color-mix(in srgb, var(--theme-primary) 24%, transparent);
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  /* Global Display & Telemetry Typography — shared with the dashboard.
+     The head bootstrap writes --flux-selected-font (picked Latin face) and
+     data-font on <html>; this stack appends the clean CJK fallback so Han
+     glyphs stay crisp while English/digits use the picked instrument face. */
+  --flux-selected-font: "Oxanium", "Chakra Petch";
+  --flux-font-global: var(--flux-selected-font), -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-sans: var(--flux-font-global);
+  --font-mono: var(--flux-font-global);
 }
 
 html[data-mode="light"] {
@@ -85,7 +99,8 @@ body.fx-login {
   flex-direction: column;
   align-items: center;
   color: var(--ink);
-  font-family: var(--font-sans);
+  font-family: var(--flux-font-global);
+  font-variant-numeric: tabular-nums;
   background-color: var(--canvas);
   /* The engineering grid — a 32px surveying lattice behind every effect. */
   background-image:

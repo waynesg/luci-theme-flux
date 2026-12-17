@@ -222,8 +222,8 @@ msgstr "下载: %s"
 msgid "个人终端"
 msgstr "个人终端"
 
-msgid "主机名字体"
-msgstr "主机名字体"
+msgid "全局英文字体"
+msgstr "全局英文字体"
 
 msgid "主色"
 msgstr "主色"
@@ -1134,8 +1134,8 @@ msgstr "静态租约生效"
 msgid "静态租约管理"
 msgstr "静态租约管理"
 
-msgid "顶栏与登录入口同步"
-msgstr "顶栏与登录入口同步"
+msgid "全站英文、数字与指标统一应用"
+msgstr "全站英文、数字与指标统一应用"
 
 msgid "顶部状态卡片"
 msgstr "顶部状态卡片"

@@ -1,0 +1,105 @@
+/* ============================================================
+   luci-theme-flux — Global Display & Telemetry Typography tuning
+   ------------------------------------------------------------
+   The global font stack (--flux-font-global in 00-tokens.css) makes every
+   English glyph and digit across the theme follow the picked face, while Han
+   glyphs fall through to the system CJK black-body face.  Two of the picked
+   faces are materially WIDER than the default sans:
+
+     • Orbitron   — aerospace wide-body, wide digits + caps
+     • Silkscreen — 5x7 dot-matrix, near-monospaced but very wide advance
+
+   Without correction their large KPI readouts and table headings can push
+   past a card edge or wrap unexpectedly, especially at <=640px.  This file
+   applies a restrained ~0.92 optical scale (multiplied into the SAME
+   calc(... * var(--font-scale)) ladder used everywhere else, so the font
+   size tier still works) plus tighter tracking ONLY in those two states
+   (html[data-font="..."]), on desktop and phone alike.  All other picks keep
+   the original metrics byte-for-byte.
+   ============================================================ */
+
+/* ---- Orbitron: wide aerospace geometry ------------------------------ */
+html[data-font="orbitron"] .kpi-c-strong {
+  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="orbitron"] .kpi-d-main {
+  font-size: calc(17px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="orbitron"] .kpi-d-main.sm {
+  font-size: calc(16px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="orbitron"] .kpi-d-main.conns-value,
+html[data-font="orbitron"] .kpi-d-main.mem-value {
+  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="orbitron"] .fl-uptime,
+html[data-font="orbitron"] .fl-brand-name {
+  letter-spacing: -0.02em !important;
+}
+/* Column headings / pill labels / segmented buttons: tighter tracking so
+   "DOWNLOAD", "PROTOCOL" and range capsules never wrap inside the header. */
+html[data-font="orbitron"] .fl-thead,
+html[data-font="orbitron"] .fl-tr-head,
+html[data-font="orbitron"] .fl-th,
+html[data-font="orbitron"] .fl-chip,
+html[data-font="orbitron"] .fl-seg,
+html[data-font="orbitron"] .fl-pill,
+html[data-font="orbitron"] .fl-set-seg > button,
+html[data-font="orbitron"] .fl-set-fx-grid > button {
+  letter-spacing: -0.01em !important;
+}
+
+/* ---- Silkscreen: dot-matrix, very wide advance ----------------------- */
+html[data-font="silkscreen"] .kpi-c-strong {
+  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="silkscreen"] .kpi-d-main {
+  font-size: calc(17px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="silkscreen"] .kpi-d-main.sm {
+  font-size: calc(16px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="silkscreen"] .kpi-d-main.conns-value,
+html[data-font="silkscreen"] .kpi-d-main.mem-value {
+  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="silkscreen"] .fl-uptime,
+html[data-font="silkscreen"] .fl-brand-name {
+  letter-spacing: -0.02em !important;
+}
+html[data-font="silkscreen"] .fl-thead,
+html[data-font="silkscreen"] .fl-tr-head,
+html[data-font="silkscreen"] .fl-th,
+html[data-font="silkscreen"] .fl-chip,
+html[data-font="silkscreen"] .fl-seg,
+html[data-font="silkscreen"] .fl-pill,
+html[data-font="silkscreen"] .fl-set-seg > button,
+html[data-font="silkscreen"] .fl-set-fx-grid > button {
+  letter-spacing: -0.015em !important;
+}
+
+/* ---- Phone (<=640px): extra shrink so a long value never breaks a 2-up
+       KPI card.  Medium faces are untouched; only the two wide ones scale. */
+@media (max-width: 640px) {
+  html[data-font="orbitron"] .kpi-c-strong,
+  html[data-font="silkscreen"] .kpi-c-strong {
+    font-size: calc(14px * var(--font-scale) * 0.88) !important;
+  }
+  html[data-font="orbitron"] .kpi-d-main,
+  html[data-font="silkscreen"] .kpi-d-main {
+    font-size: calc(17px * var(--font-scale) * 0.88) !important;
+  }
+  html[data-font="orbitron"] .kpi-c-strong,
+  html[data-font="orbitron"] .kpi-d-main,
+  html[data-font="silkscreen"] .kpi-c-strong,
+  html[data-font="silkscreen"] .kpi-d-main {
+    letter-spacing: -0.03em !important;
+  }
+  /* Wide headers on the phone: keep the traffic capsule row on one line. */
+  html[data-font="orbitron"] .fl-traffic .fl-chip,
+  html[data-font="orbitron"] .fl-traffic .fl-seg,
+  html[data-font="silkscreen"] .fl-traffic .fl-chip,
+  html[data-font="silkscreen"] .fl-traffic .fl-seg {
+    letter-spacing: -0.02em !important;
+  }
+}

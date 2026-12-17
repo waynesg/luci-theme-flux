@@ -3,7 +3,7 @@
    ------------------------------------------------------------
    One config object is the single source of truth for the whole backend:
    mode / dual-color palette / custom colors / login pulse / font scale /
-   hostname font / live refresh rate / top status cards.  It is applied
+   global English font / live refresh rate / top status cards.  It is applied
    instantly (no reload) by writing CSS variables + data-* attributes on
    <html>, mirrored into the legacy "flux.*" keys the login page reads,
    persisted to localStorage, and (on the router) to /etc/config/flux
@@ -56,11 +56,15 @@
 
   var MODES = [['auto', '自动'], ['light', '日间'], ['dark', '夜间']];
   var SCALES = [['0.9', '紧凑'], ['1', '标准'], ['1.1', '舒适'], ['1.2', '大号']];
-  /* Hostname font is a single font-family stack shared by the top-bar brand
-     name and the login-entry hostname.  The first entry is the brand default:
-     Oxanium (geo-tech, isomorphic with the hexagonal logo), with Chakra Petch
-     as the offline fallback — both bundled locally, so no CDN is involved.
-     "系统原生" keeps the old native-font behaviour for anyone who wants it. */
+  /* Global English font — one face is applied to EVERY English glyph and
+     digit across the whole theme (top bar, KPI telemetry, chart ticks,
+     interface/IP/client tables, nav menu, LuCI forms and the drawer), while
+     Han glyphs fall back to the system black-body face.  The config key
+     `hostFont` / UCI `hostname_font` is intentionally retained for backward
+     compatibility — only the scope and the UI labels were upgraded.
+     The first entry is the brand default: Oxanium (geo-tech, isomorphic with
+     the hexagonal logo), with Chakra Petch as the offline fallback — both
+     bundled locally, so no CDN is involved. "系统原生" keeps native fonts. */
   /* Uniform bilingual labels: "English original · Chinese style tag".
      Titles are plain UI text (not rendered in the previewed face) so every
      card shares the same metrics — a Silkscreen title would otherwise turn
@@ -73,17 +77,21 @@
     ['native',   'System UI · 系统原生'],
     ['jetbrains', 'JetBrains Mono · 等宽代码']
   ];
-  /* id -> font-family stack.  Kept as a table so the login bootstrap (which
-     cannot load flux.js) mirrors the exact same stacks in sysauth.ut.
-     Oxanium leads with Chakra Petch as the bundled fallback; both are local
-     woff2 (<10KB each) so the whole stack renders fully offline. */
+  /* id -> SELECTED font family only.  --flux-font-global (in 00-tokens.css)
+     appends the clean CJK fallback stack after this, so English/digits render
+     in the picked face while Han glyphs fall through to PingFang/YaHei black.
+     Deliberately NO generic `monospace` here: on CJK systems that token can
+     resolve to a fixed-width Chinese face and ruin the crisp black-body look.
+     Kept as a table so the login bootstrap (which cannot load flux.js)
+     mirrors the exact same families in sysauth.ut.  All faces are local woff2
+     so the whole stack renders fully offline with zero CDN dependency. */
   var HOST_FONT_STACKS = {
-    default:  '"Oxanium", "Chakra Petch", ui-monospace, "SF Mono", Consolas, monospace',
-    chakra:   '"Chakra Petch", "Oxanium", ui-monospace, "SF Mono", Consolas, monospace',
-    orbitron: '"Orbitron", "Chakra Petch", ui-monospace, "SF Mono", Consolas, monospace',
-    silkscreen: '"Silkscreen", "Chakra Petch", ui-monospace, "SF Mono", Consolas, monospace',
-    native:   '',
-    jetbrains: '"JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace'
+    default:  '"Oxanium", "Chakra Petch"',
+    chakra:   '"Chakra Petch", "Oxanium"',
+    orbitron: '"Orbitron", "Chakra Petch"',
+    silkscreen: '"Silkscreen", "Chakra Petch"',
+    native:   'system-ui, -apple-system, "Segoe UI", Roboto',
+    jetbrains: '"JetBrains Mono", ui-monospace, "SF Mono", Consolas'
   };
   var REFRESH = [['1000', '1s'], ['2000', '2s'], ['5000', '5s']];
   /* Login background effects — ids are the canonical /etc/config/flux values.
@@ -247,11 +255,14 @@
     root.setAttribute('data-flux-density', cfg.density);
     root.setAttribute('data-flux-scale', String(cfg.fontScale));
     root.style.setProperty('--font-scale', String(cfg.fontScale));
-    /* Empty stack ("当前") removes the variable so each surface keeps its
-       own native font via the var() fallback in CSS. */
-    var hfStack = HOST_FONT_STACKS[cfg.hostFont] || '';
-    if (hfStack) root.style.setProperty('--hostname-font', hfStack);
-    else root.style.removeProperty('--hostname-font');
+    /* Global English font: write the selected face into a dedicated variable
+       that --flux-font-global consumes, and keep --hostname-font as a legacy
+       alias so the login page / any third-party rule still resolves.  The
+       data-font hook drives the Orbitron / Silkscreen overflow tuning in CSS. */
+    var hfStack = HOST_FONT_STACKS[cfg.hostFont] || HOST_FONT_STACKS.default;
+    root.style.setProperty('--flux-selected-font', hfStack);
+    root.style.setProperty('--hostname-font', 'var(--flux-font-global)');
+    root.setAttribute('data-font', cfg.hostFont);
     /* Card density lives in UCI too; keep the KPI engine in lockstep. */
     if (F.KPI && F.KPI.style() !== cfg.cardStyle) F.KPI.set(cfg.cardStyle);
     root.style.setProperty('--theme-primary', cur[0]);
@@ -625,8 +636,9 @@
 
   /* Font picker: a 2-column grid.  Titles stay in the neutral UI face so all
      six share identical metrics; the subtitle carries the actual typeface
-     preview with a fixed "OpenWrt · 主机 01" mixed-script string, so Latin +
-     digits are shown in the picked font and the CJK part falls back. */
+     preview with a fixed mixed-script string, so Latin + digits are shown in
+     the picked font and the CJK part falls back to the system black-body face
+     — exactly how the picked face renders globally across the whole theme. */
   function fontPicker(cur, onPick) {
     var grid = el('div', 'fl-set-font-grid');
     HOST_FONTS.forEach(function (f) {
@@ -638,7 +650,7 @@
       b.appendChild(el('span', 'fl-set-font-name', F._(label)));
       var sample = el('span', 'fl-set-font-sample', F._('OpenWrt · 主机 01'));
       var stack = HOST_FONT_STACKS[id];
-      if (stack) sample.style.fontFamily = stack;
+      if (stack) sample.style.fontFamily = stack + ', sans-serif';
       b.appendChild(sample);
       b.onclick = function () { onPick(id); };
       grid.appendChild(b);
@@ -1062,7 +1074,7 @@
 
     /* ---- 03 字体与全局密度 -------------------------------------------- */
     var s3 = section('03', F._('字体与全局密度'), 'TYPOGRAPHY & DENSITY');
-    s3.appendChild(stacked(F._('主机名字体'), F._('顶栏与登录入口同步'),
+    s3.appendChild(stacked(F._('全局英文字体'), F._('全站英文、数字与指标统一应用'),
       fontPicker(cfg.hostFont, function (v) {
         cfg = sanitize(merge(clone(cfg), { hostFont: v })); commit(true);
       })));

@@ -224,8 +224,8 @@ msgstr "Download: %s"
 msgid "个人终端"
 msgstr "Personal Devices"
 
-msgid "主机名字体"
-msgstr "Hostname Font"
+msgid "全局英文字体"
+msgstr "Global English Font"
 
 msgid "主色"
 msgstr "Primary color"
@@ -1136,8 +1136,8 @@ msgstr "Static lease active"
 msgid "静态租约管理"
 msgstr "Static Lease Management"
 
-msgid "顶栏与登录入口同步"
-msgstr "Top bar & login entry sync"
+msgid "全站英文、数字与指标统一应用"
+msgstr "Global English, digits & metrics"
 
 msgid "顶部状态卡片"
 msgstr "Top Status Cards"

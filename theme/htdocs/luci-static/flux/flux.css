@@ -40,11 +40,35 @@
   font-style: normal;
   font-display: swap;
 }
+/* JetBrains Mono — the "等宽代码" face in the global-font picker.  Bundled as
+   a local ASCII+latin subset so the monospace option renders fully offline. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/luci-static/flux/fonts/JetBrainsMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  /* typography */
-  --font-sans: "Inter", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  /* typography — Global Display & Telemetry Typography -------------------
+     --flux-selected-font holds ONLY the user-picked Latin stack (written by
+     10-settings.js on <html>).  --flux-font-global appends a clean system
+     CJK fallback: Latin/digits render in the picked instrument face while
+     Han glyphs fall through to the crisp native black-body face.  Fonts in
+     the picked stack are ASCII subsets, so any CJK codepoint automatically
+     skips them and lands on PingFang / Hiragino / YaHei. */
+  --flux-selected-font: "Oxanium", "Chakra Petch";
+  --flux-font-global: var(--flux-selected-font), -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /* Single source of truth for the WHOLE theme: alias the legacy sans/mono
+     tokens onto the global stack so every surface — nav, KPI, chart ticks,
+     IP/MAC tables, LuCI forms, drawer — renders its English + digits in the
+     picked face with no per-selector edits.  Han glyphs still fall through
+     to the crisp CJK black-body face.  tabular-nums (set globally below)
+     keeps live numbers from jittering; "JetBrains Mono · 等宽代码" remains a
+     first-class pick because selecting it makes the global stack monospaced. */
+  --font-sans: var(--flux-font-global);
+  --font-mono: var(--flux-font-global);
 
   /* geometry */
   --sidebar-w: 212px;
@@ -359,7 +383,13 @@ html, body { margin: 0; padding: 0; height: 100%; }
 body {
   background: var(--canvas);
   color: var(--ink);
-  font-family: var(--font-sans);
+  /* Global Display & Telemetry Typography: every English glyph and digit on
+     every surface inherits this stack.  CJK falls through to the native
+     black-body face because the picked faces are ASCII subsets. */
+  font-family: var(--flux-font-global);
+  /* Global tabular numerals: every live rate, percentage, IP and table value
+     locks to a fixed digit advance so per-second refreshes never jitter. */
+  font-variant-numeric: tabular-nums;
   font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -392,7 +422,7 @@ html[data-mode="dark"] input:-webkit-autofill:active {
   -webkit-box-shadow: 0 0 0 1000px var(--bg-elevated) inset !important;
   box-shadow: 0 0 0 1000px var(--bg-inset) inset !important;
 }
-.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.mono { font-family: var(--flux-font-global); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .fl-ico-sm { width: 13px; height: 13px; flex: none; }
 ::selection { background: var(--primary-soft-2); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -3346,6 +3376,114 @@ html[data-flux-density="compact"] #maincontent .cbi-section { margin-bottom: 12p
 .kpi-d-main.nat-full, .kpi-d-main.nat-plain, .kpi-d-main.nat-sym { font-size: calc(15px * var(--font-scale)) !important; }
 .kpi-d-wave         { font-size: calc(14px * var(--font-scale)) !important; }
 .kpi-d-bottom       { font-size: calc(11px * var(--font-scale)) !important; }
+
+
+/* ---- 06-font-typography.css ---- */
+/* ============================================================
+   luci-theme-flux — Global Display & Telemetry Typography tuning
+   ------------------------------------------------------------
+   The global font stack (--flux-font-global in 00-tokens.css) makes every
+   English glyph and digit across the theme follow the picked face, while Han
+   glyphs fall through to the system CJK black-body face.  Two of the picked
+   faces are materially WIDER than the default sans:
+
+     • Orbitron   — aerospace wide-body, wide digits + caps
+     • Silkscreen — 5x7 dot-matrix, near-monospaced but very wide advance
+
+   Without correction their large KPI readouts and table headings can push
+   past a card edge or wrap unexpectedly, especially at <=640px.  This file
+   applies a restrained ~0.92 optical scale (multiplied into the SAME
+   calc(... * var(--font-scale)) ladder used everywhere else, so the font
+   size tier still works) plus tighter tracking ONLY in those two states
+   (html[data-font="..."]), on desktop and phone alike.  All other picks keep
+   the original metrics byte-for-byte.
+   ============================================================ */
+
+/* ---- Orbitron: wide aerospace geometry ------------------------------ */
+html[data-font="orbitron"] .kpi-c-strong {
+  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="orbitron"] .kpi-d-main {
+  font-size: calc(17px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="orbitron"] .kpi-d-main.sm {
+  font-size: calc(16px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="orbitron"] .kpi-d-main.conns-value,
+html[data-font="orbitron"] .kpi-d-main.mem-value {
+  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="orbitron"] .fl-uptime,
+html[data-font="orbitron"] .fl-brand-name {
+  letter-spacing: -0.02em !important;
+}
+/* Column headings / pill labels / segmented buttons: tighter tracking so
+   "DOWNLOAD", "PROTOCOL" and range capsules never wrap inside the header. */
+html[data-font="orbitron"] .fl-thead,
+html[data-font="orbitron"] .fl-tr-head,
+html[data-font="orbitron"] .fl-th,
+html[data-font="orbitron"] .fl-chip,
+html[data-font="orbitron"] .fl-seg,
+html[data-font="orbitron"] .fl-pill,
+html[data-font="orbitron"] .fl-set-seg > button,
+html[data-font="orbitron"] .fl-set-fx-grid > button {
+  letter-spacing: -0.01em !important;
+}
+
+/* ---- Silkscreen: dot-matrix, very wide advance ----------------------- */
+html[data-font="silkscreen"] .kpi-c-strong {
+  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="silkscreen"] .kpi-d-main {
+  font-size: calc(17px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="silkscreen"] .kpi-d-main.sm {
+  font-size: calc(16px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="silkscreen"] .kpi-d-main.conns-value,
+html[data-font="silkscreen"] .kpi-d-main.mem-value {
+  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+}
+html[data-font="silkscreen"] .fl-uptime,
+html[data-font="silkscreen"] .fl-brand-name {
+  letter-spacing: -0.02em !important;
+}
+html[data-font="silkscreen"] .fl-thead,
+html[data-font="silkscreen"] .fl-tr-head,
+html[data-font="silkscreen"] .fl-th,
+html[data-font="silkscreen"] .fl-chip,
+html[data-font="silkscreen"] .fl-seg,
+html[data-font="silkscreen"] .fl-pill,
+html[data-font="silkscreen"] .fl-set-seg > button,
+html[data-font="silkscreen"] .fl-set-fx-grid > button {
+  letter-spacing: -0.015em !important;
+}
+
+/* ---- Phone (<=640px): extra shrink so a long value never breaks a 2-up
+       KPI card.  Medium faces are untouched; only the two wide ones scale. */
+@media (max-width: 640px) {
+  html[data-font="orbitron"] .kpi-c-strong,
+  html[data-font="silkscreen"] .kpi-c-strong {
+    font-size: calc(14px * var(--font-scale) * 0.88) !important;
+  }
+  html[data-font="orbitron"] .kpi-d-main,
+  html[data-font="silkscreen"] .kpi-d-main {
+    font-size: calc(17px * var(--font-scale) * 0.88) !important;
+  }
+  html[data-font="orbitron"] .kpi-c-strong,
+  html[data-font="orbitron"] .kpi-d-main,
+  html[data-font="silkscreen"] .kpi-c-strong,
+  html[data-font="silkscreen"] .kpi-d-main {
+    letter-spacing: -0.03em !important;
+  }
+  /* Wide headers on the phone: keep the traffic capsule row on one line. */
+  html[data-font="orbitron"] .fl-traffic .fl-chip,
+  html[data-font="orbitron"] .fl-traffic .fl-seg,
+  html[data-font="silkscreen"] .fl-traffic .fl-chip,
+  html[data-font="silkscreen"] .fl-traffic .fl-seg {
+    letter-spacing: -0.02em !important;
+  }
+}
 
 
 /* ---- 07-mobile.css ---- */
