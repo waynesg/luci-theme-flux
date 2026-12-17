@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: luci-theme-flux 3.9.175
+"Project-Id-Version: luci-theme-flux 3.9.175\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-13 18:00+0800\n"
 "PO-Revision-Date: 2026-12-13 18:00+0800\n"
