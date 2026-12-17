@@ -79,9 +79,17 @@ jobs:
           set -euo pipefail
           rm -rf /tmp/sdk/package/luci-theme-flux
           mkdir -p /tmp/sdk/package/luci-theme-flux
-          # Copy only the generated package tree: no .git, no screenshots,
-          # no release-files or other unrelated repository content.
-          cp -a dist/luci-theme-flux/. /tmp/sdk/package/luci-theme-flux/
+          # Stage the repository's own buildable package root so CI compiles
+          # exactly what a user gets when they add this repo to their firmware
+          # tree (package/luci-theme-flux or feeds/luci/themes/luci-theme-flux).
+          # The root Makefile is self-contained (rules.mk + package.mk) and
+          # installs committed theme/ sources directly — no dist, no Node, no
+          # luci.mk version quirks. Exclude VCS and local-only content.
+          tar -cf - --exclude=.git --exclude=.github --exclude=dist \
+              --exclude=screenshots --exclude=docs --exclude=node_modules \
+              --exclude=releases --exclude=backup-router \
+              Makefile LICENSE theme scripts po | \
+            tar -xf - -C /tmp/sdk/package/luci-theme-flux
           echo "Package source staged:"
           ls /tmp/sdk/package/luci-theme-flux
 
