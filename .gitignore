@@ -2,6 +2,10 @@
 # Generated / build artifacts (regenerate with: node build.js)
 dist/
 *.lmo
+# Keep the prebuilt LuCI catalogs in git: AutoBuild clones this repo and runs
+# `make` directly WITHOUT `node build.js`, so the root Makefile's install rule
+# needs flux.<lang>.lmo to already exist in the checkout.
+!theme/root/usr/lib/lua/luci/i18n/*.lmo
 *.ipk
 *.apk
 *.tar.gz
