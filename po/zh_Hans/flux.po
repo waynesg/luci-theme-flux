@@ -630,8 +630,8 @@ msgstr "无线接入"
 msgid "日间"
 msgstr "日间"
 
-msgid "星芒脉冲"
-msgstr "星芒脉冲"
+msgid "精密等高线"
+msgstr "精密等高线"
 
 msgid "显示 %s"
 msgstr "显示 %s"

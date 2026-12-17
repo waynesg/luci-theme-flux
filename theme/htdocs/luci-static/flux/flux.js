@@ -5553,11 +5553,15 @@ window.Flux.accentContrast = function (hex) {
   /* Login background effects — ids are the canonical /etc/config/flux values.
      Labels stay short so all four fit one compact segmented control. */
   var LOGIN_EFFECTS = [
-    ['starlight', '星芒脉冲'],
+    ['contour',   '精密等高线'],
     ['fiber',     '光纤数据流'],
     ['aurora',    '极光光谱网格'],
     ['topology',  '拓扑节点连线']
   ];
+  /* Legacy UCI value from before the contour renderer replaced 星芒脉冲.
+     Fold it in before validation so an old /etc/config/flux silently gets
+     the new first effect instead of falling back to the default. */
+  var LEGACY_LOGIN_EFFECTS = { starlight: 'contour' };
 
   /* /etc/config/flux uses stable, human-readable card ids.  The dashboard's
      internal ids are older and shorter; this table is the only place that
@@ -5651,6 +5655,7 @@ window.Flux.accentContrast = function (hex) {
     o.fontScale = number(o.fontScale, 1, 0.9, 1.2);
     o.hostFont = oneOf(o.hostFont, Object.keys(HOST_FONT_STACKS), 'default');
     o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed'], 'compact');
+    if (LEGACY_LOGIN_EFFECTS[o.loginEffect]) o.loginEffect = LEGACY_LOGIN_EFFECTS[o.loginEffect];
     o.loginEffect = oneOf(o.loginEffect,
       LOGIN_EFFECTS.map(function (e) { return e[0]; }), DEFAULTS.loginEffect);
     /* Row density is fixed to standard; ignore any legacy 'compact' value

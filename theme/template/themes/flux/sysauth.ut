@@ -1,7 +1,8 @@
 {#
  Flux — minimal telemetry login (v2.2)
 
- Full-screen engineering grid + grid-snapped Canvas starburst pulses.
+ Full-screen engineering grid + selectable login background effects
+ (topographic contour / fiber stream / aurora bands / topology mesh).
  No header / banner / speed strip / persistence toggle.  The mode and
  the two accent colours are inherited from the dashboard theme engine's
  localStorage state (flux.mode / flux.preset / flux.custom), so the login
@@ -15,9 +16,19 @@
 	   brand-new browser (or a different device) renders the correct canvas
 	   on the very first frame, before any script or localStorage exists. */
 	const uci = cursor();
-	const LOGIN_EFFECTS = ['starlight', 'fiber', 'aurora', 'topology'];
+	const LOGIN_EFFECTS = ['contour', 'fiber', 'aurora', 'topology'];
+	/* The retired starburst id is still accepted in old deployments and is
+	   transparently upgraded to the topographic contour renderer. */
+	const LEGACY_LOGIN_EFFECTS = { starlight: 'contour' };
 	let login_effect = uci.get('flux', 'global', 'login_effect') || 'fiber';
-	if (!(login_effect in LOGIN_EFFECTS)) login_effect = 'fiber';
+	if (login_effect in LEGACY_LOGIN_EFFECTS) login_effect = LEGACY_LOGIN_EFFECTS[login_effect];
+	/* Value membership, not key membership: iterate explicitly so the check
+	   works regardless of how `in` treats arrays in this ucode build. */
+	let login_effect_valid = false;
+	for (let i = 0; i < length(LOGIN_EFFECTS); i++) {
+		if (LOGIN_EFFECTS[i] === login_effect) login_effect_valid = true;
+	}
+	if (!login_effect_valid) login_effect = 'fiber';
 
 const boardinfo = ubus.call('system', 'board') ?? {};
 const hostname = striptags(boardinfo.hostname ?? 'OpenWrt');
@@ -56,7 +67,8 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 		   no light/dark flash.  Mirrors flux 01-theme.js: mode, preset, mono
 		   and custom pairs live under the "flux.*" localStorage namespace. */
 		(function () {
-			var LOGIN_EFFECTS = ['starlight', 'fiber', 'aurora', 'topology'];
+			var LOGIN_EFFECTS = ['contour', 'fiber', 'aurora', 'topology'];
+			var LEGACY_LOGIN_EFFECTS = { starlight: 'contour' };
 			var PRESETS = {
 				cyan:    { light: ['#0891b2', '#4f46e5'], dark: ['#06b6d4', '#818cf8'] },
 				emerald: { light: ['#059669', '#34d399'], dark: ['#10b981', '#6ee7b7'] },
@@ -236,6 +248,7 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 				if (palette === 'lava' || palette === 'solar-amber') palette = 'volt-lime';
 				var cardStyle = s.card_style || s.cardstyle || cache.cardStyle || 'compact';
 				var loginEffect = s.login_effect || s.logineffect || cache.loginEffect || 'fiber';
+				if (LEGACY_LOGIN_EFFECTS[loginEffect]) loginEffect = LEGACY_LOGIN_EFFECTS[loginEffect];
 				if (LOGIN_EFFECTS.indexOf(loginEffect) < 0) loginEffect = 'fiber';
 				var mode = s.mode || cache.mode || 'auto';
 				cache.mode = mode;
@@ -278,7 +291,6 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 	</head>
 
 	<body class="fx-login" data-login-effect="{{ login_effect }}">
-		<canvas id="grid-pulse-canvas" aria-hidden="true"></canvas>
 		<canvas id="flux-login-canvas" aria-hidden="true"></canvas>
 		<div class="fx-aurora" aria-hidden="true">
 			<span class="fx-aurora-band fx-aurora-band-a"></span>

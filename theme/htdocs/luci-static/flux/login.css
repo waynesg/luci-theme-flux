@@ -1,5 +1,5 @@
 /* ============================================================
-   luci-theme-flux — minimal telemetry login (v2.2)
+   luci-theme-flux — minimal telemetry login (v2.3)
    Full-viewport engineering grid, 1px auth card, no header/banner.
    Mode + accents come from --theme-primary / --theme-secondary which
    the head bootstrap seeds from the dashboard's localStorage state.
@@ -87,7 +87,7 @@ body.fx-login {
   color: var(--ink);
   font-family: var(--font-sans);
   background-color: var(--canvas);
-  /* The engineering grid — Canvas particles snap to exactly this 32px step. */
+  /* The engineering grid — a 32px surveying lattice behind every effect. */
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
@@ -96,17 +96,10 @@ body.fx-login {
   -webkit-font-smoothing: antialiased;
 }
 
-#grid-pulse-canvas {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  display: block;
-}
-
 /* ---- login background effects (UCI: flux.global.login_effect) ---------
    Every layer lives behind the auth card, is click-through, and is selected
-   by the server-rendered <body data-login-effect> attribute. */
+   by the server-rendered <body data-login-effect> attribute.  contour /
+   fiber / topology all share the one canvas below; aurora is pure CSS. */
 #flux-login-canvas,
 .fx-aurora {
   position: fixed;
@@ -115,9 +108,7 @@ body.fx-login {
   pointer-events: none;
   display: none;
 }
-body[data-login-effect="fiber"] #grid-pulse-canvas,
-body[data-login-effect="aurora"] #grid-pulse-canvas,
-body[data-login-effect="topology"] #grid-pulse-canvas { display: none !important; }
+body[data-login-effect="contour"] #flux-login-canvas,
 body[data-login-effect="fiber"] #flux-login-canvas,
 body[data-login-effect="topology"] #flux-login-canvas { display: block; }
 body[data-login-effect="aurora"] .fx-aurora { display: block; }
@@ -125,6 +116,7 @@ body[data-login-effect="fiber"],
 body[data-login-effect="aurora"] { background-image: none; }
 
 /* Centre cut-out: the credential card sits on a quiet, low-contrast field. */
+body[data-login-effect="contour"] #flux-login-canvas,
 body[data-login-effect="fiber"] #flux-login-canvas,
 body[data-login-effect="topology"] #flux-login-canvas,
 .fx-aurora {
@@ -436,7 +428,6 @@ html[data-mode="dark"] .fx-input:-webkit-autofill:active {
 /* Login effects master switch OFF — every layer and the engineering grid
    disappear, leaving a clean static login page.  login.js also skips all
    engines; this CSS is the belt-and-braces guard for any script order. */
-html[data-flux-login-pulse="0"] #grid-pulse-canvas,
 html[data-flux-login-pulse="0"] #flux-login-canvas,
 html[data-flux-login-pulse="0"] .fx-aurora {
   display: none !important;

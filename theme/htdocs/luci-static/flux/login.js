@@ -1,12 +1,13 @@
 /* ============================================================
-   luci-theme-flux — minimal telemetry login (v2.2)
+   luci-theme-flux — minimal telemetry login (v2.3)
    1) keep mode + accents in sync with the dashboard theme engine
    2) show/hide password
-   3) Canvas: 5 grid-snapped orthogonal starburst pulses
+   3) Canvas login effects: topographic contour / fiber / topology
+      (aurora is a pure CSS layer)
 
-   The pulses walk ONLY along the 32px engineering grid.  Every start
-   point, corner and direction is snapped to a grid line / intersection;
-   diagonal movement never happens.
+   The topographic contour renderer samples one periodic scalar field on
+   a coarse grid and extracts isolines with Marching Squares — no external
+   libraries, one cached field per frame, low frame-rate throttle.
    ============================================================ */
 (function () {
   'use strict';
@@ -46,15 +47,27 @@
      sysauth.ut renders <body data-login-effect> straight from UCI so a new
      device gets the right effect before any script runs.  localStorage is
      only a fallback for standalone previews / stale templates. */
-  var VALID_EFFECTS = ['starlight', 'fiber', 'aurora', 'topology'];
+  var VALID_EFFECTS = ['contour', 'fiber', 'aurora', 'topology'];
+  /* Old installs may still carry the retired starburst id in UCI or
+     localStorage.  Fold it into the contour renderer at every entry point. */
+  var LEGACY_EFFECTS = { starlight: 'contour' };
+  function normalizeEffect(v) {
+    return LEGACY_EFFECTS[v] || v;
+  }
   function readEffect() {
     var v = document.body ? document.body.getAttribute('data-login-effect') : null;
-    if (VALID_EFFECTS.indexOf(v) >= 0) return v;
+    if (v) {
+      v = normalizeEffect(v);
+      if (VALID_EFFECTS.indexOf(v) >= 0) {
+        if (document.body) document.body.setAttribute('data-login-effect', v);
+        return v;
+      }
+    }
     var local = null, bundle = null;
     try { local = JSON.parse(localStorage.getItem('flux.loginEffect') || 'null'); } catch (e) {}
     try { bundle = JSON.parse(localStorage.getItem('flux.settings.v1') || 'null'); } catch (e) {}
-    v = local || (bundle && bundle.loginEffect) || 'starlight';
-    if (VALID_EFFECTS.indexOf(v) < 0) v = 'starlight';
+    v = normalizeEffect(local || (bundle && bundle.loginEffect) || 'contour');
+    if (VALID_EFFECTS.indexOf(v) < 0) v = 'contour';
     if (document.body) document.body.setAttribute('data-login-effect', v);
     return v;
   }
@@ -63,7 +76,7 @@
   /* ---- login effects master switch -------------------------------------
      Theme Settings exposes a single "登录页特效开关".  The setting is
      mirrored into flux.loginPulse by the dashboard engine.  When OFF we
-     skip every engine (starlight / fiber / aurora / topology) and hide all
+     skip every engine (contour / fiber / aurora / topology) and hide all
      layers via the data-flux-login-pulse="0" CSS guard — zero CPU cost. */
   function pulseEnabled() {
     try {
@@ -76,229 +89,18 @@
   var FX_ON = pulseEnabled();
   document.documentElement.setAttribute('data-flux-login-pulse', FX_ON ? '1' : '0');
 
-  /* ---- starlight (default) — unchanged grid-snapped pulse engine ------- */
-  function startStarlight() {
-  var canvas = document.getElementById('grid-pulse-canvas');
-  if (!canvas || !canvas.getContext) return;
-  var ctx = canvas.getContext('2d');
 
-  var GRID = 32;          /* must match login.css background-size */
-  var COUNT = 5;          /* spec: 4 ~ 6 independent pulses */
-  var TURN_PROB = 0.22;
-  var DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];  /* right, down, left, up */
-
-  var W = 0, H = 0, DPR = 1, avoid = null, parts = [], tick = 0;
-  var COLORS = [[6, 182, 212], [129, 140, 248]];
-
-  function toRGB(c) {
-    c = (c || '').trim();
-    if (c.charAt(0) === '#') {
-      var h = c.slice(1);
-      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-      if (h.length >= 6)
-        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-    }
-    var m = c.match(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
-    if (m) return [+m[1], +m[2], +m[3]];
-    return [6, 182, 212];
-  }
-  function rgba(rgb, a) { return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a + ')'; }
-
-  /* Live binding to the root CSS variables set by the theme bootstrap. */
-  function refreshColors() {
-    var cs = getComputedStyle(document.documentElement);
-    COLORS = [
-      toRGB(cs.getPropertyValue('--theme-primary') || '#06b6d4'),
-      toRGB(cs.getPropertyValue('--theme-secondary') || '#818cf8')
-    ];
-  }
-  function onThemeChange() { if (T) T.apply(); refreshColors(); }
-
-  window.addEventListener('storage', function (e) {
-    if (!e.key || e.key.indexOf('flux.') === 0) onThemeChange();
-  });
-  if (window.matchMedia) {
-    var mq = window.matchMedia('(prefers-color-scheme: dark)');
-    if (mq.addEventListener) mq.addEventListener('change', onThemeChange);
-    else if (mq.addListener) mq.addListener(onThemeChange);
-  }
-
-  function snap(v) { return Math.round(v / GRID) * GRID; }
-
-  function measureAvoid() {
-    var card = document.querySelector('.fx-card');
-    if (!card) return null;
-    var r = card.getBoundingClientRect();
-    return { x: r.left - 26, y: r.top - 26, w: r.width + 52, h: r.height + 52 };
-  }
-
-  function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth; H = window.innerHeight;
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    canvas.style.width = W + 'px';
-    canvas.style.height = H + 'px';
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    avoid = measureAvoid();
-    parts = [];
-    for (var i = 0; i < COUNT; i++) parts.push(spawn(i));
-  }
-
-  /* Pick a grid lane that does not run straight into the auth card. */
-  function lane(side) {
-    var horizontal = (side === 0 || side === 2);
-    var span = horizontal ? H : W;
-    for (var t = 0; t < 18; t++) {
-      var v = snap(Math.random() * span);
-      if (!avoid) return v;
-      if (horizontal) {
-        if (v < avoid.y - 12 || v > avoid.y + avoid.h + 12) return v;
-      } else {
-        if (v < avoid.x - 12 || v > avoid.x + avoid.w + 12) return v;
-      }
-    }
-    return snap(Math.random() * span);
-  }
-
-  function spawn(id) {
-    var side = Math.floor(Math.random() * 4);
-    var maxX = Math.floor(W / GRID) * GRID;
-    var maxY = Math.floor(H / GRID) * GRID;
-    var x, y, dir;
-
-    if (side === 0) { x = 0;    y = lane(0); dir = 0; }        /* left edge  -> right */
-    else if (side === 1) { x = lane(1); y = 0;    dir = 1; }   /* top edge   -> down  */
-    else if (side === 2) { x = maxX; y = lane(2); dir = 2; }  /* right edge -> left  */
-    else { x = lane(3); y = maxY; dir = 3; }                  /* bottom edge-> up    */
-
-    return {
-      x: x, y: y, dir: dir,
-      speed: 1.2 + Math.random() * 0.6,         /* 1.2 ~ 1.8 px / frame */
-      ci: id % 2,                               /* 50% primary / 50% secondary */
-      trail: [{ x: x, y: y }],
-      tailLen: 140 + Math.random() * 80,        /* 140 ~ 220px */
-      alpha: 0,
-      dying: false
-    };
-  }
-
-  /* Move along one grid line; turn only exactly at a grid intersection. */
-  function advance(p) {
-    var d = DIRS[p.dir];
-    var nx = p.x + d[0] * p.speed;
-    var ny = p.y + d[1] * p.speed;
-    var cross = null;
-
-    if (d[0] !== 0) {
-      var nextX = d[0] > 0
-        ? (Math.floor(p.x / GRID) + 1) * GRID
-        : (Math.ceil(p.x / GRID) - 1) * GRID;
-      if ((d[0] > 0 && nx >= nextX) || (d[0] < 0 && nx <= nextX)) cross = { x: nextX, y: p.y };
-    } else {
-      var nextY = d[1] > 0
-        ? (Math.floor(p.y / GRID) + 1) * GRID
-        : (Math.ceil(p.y / GRID) - 1) * GRID;
-      if ((d[1] > 0 && ny >= nextY) || (d[1] < 0 && ny <= nextY)) cross = { x: p.x, y: nextY };
-    }
-
-    if (cross && Math.random() < TURN_PROB) {
-      /* Snap to the intersection, then take a 90 degree orthogonal turn. */
-      p.x = cross.x; p.y = cross.y;
-      p.dir = d[0] !== 0 ? (Math.random() < 0.5 ? 1 : 3) : (Math.random() < 0.5 ? 0 : 2);
-    } else {
-      p.x = nx; p.y = ny;
-    }
-    p.trail.push({ x: p.x, y: p.y });
-  }
-
-  function trimTrail(p) {
-    var pts = p.trail, total = 0;
-    for (var i = pts.length - 1; i > 0; i--) {
-      var dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y;
-      total += Math.sqrt(dx * dx + dy * dy);
-      if (total >= p.tailLen) { pts.splice(0, i); break; }
-    }
-  }
-
-  function draw(p, rgb) {
-    var pts = p.trail, n = pts.length;
-    if (n < 2) return;
-    var head = pts[n - 1], tail = pts[0], a = p.alpha;
-
-    /* Fading tail: linear gradient along the tail -> head direction. */
-    if (tail.x !== head.x || tail.y !== head.y) {
-      var g = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
-      g.addColorStop(0, rgba(rgb, 0));
-      g.addColorStop(1, rgba(rgb, 0.8 * a));
-      ctx.strokeStyle = g;
-      ctx.lineWidth = 1.2;
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(tail.x, tail.y);
-      for (var i = 1; i < n; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.stroke();
-    }
-
-    /* Compact starburst head: 7px glow + 9px cross filaments + 1.5px core. */
-    var glow = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 7);
-    glow.addColorStop(0, rgba(rgb, 0.55 * a));
-    glow.addColorStop(1, rgba(rgb, 0));
-    ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(head.x, head.y, 7, 0, Math.PI * 2); ctx.fill();
-
-    ctx.strokeStyle = rgba(rgb, 0.9 * a);
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(head.x - 9, head.y); ctx.lineTo(head.x + 9, head.y);
-    ctx.moveTo(head.x, head.y - 9); ctx.lineTo(head.x, head.y + 9);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * a) + ')';
-    ctx.beginPath(); ctx.arc(head.x, head.y, 1.5, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function loop() {
-    ctx.clearRect(0, 0, W, H);
-    if (++tick % 60 === 0) refreshColors();   /* periodic live CSS-var sync */
-
-    for (var i = 0; i < parts.length; i++) {
-      var p = parts[i];
-      advance(p);
-      trimTrail(p);
-      var head = p.trail[p.trail.length - 1];
-
-      var hitCard = avoid &&
-        head.x > avoid.x && head.x < avoid.x + avoid.w &&
-        head.y > avoid.y && head.y < avoid.y + avoid.h;
-      var offScreen = head.x < -24 || head.x > W + 24 || head.y < -24 || head.y > H + 24;
-      if (hitCard || offScreen) p.dying = true;
-
-      if (p.dying) p.alpha -= 0.045;
-      else p.alpha = Math.min(1, p.alpha + 0.05);
-
-      if (p.alpha <= 0) { parts[i] = spawn(i); continue; }
-      draw(p, COLORS[p.ci]);
-    }
-    requestAnimationFrame(loop);
-  }
-
-  resize();
-  refreshColors();
-  window.addEventListener('resize', resize);
-  requestAnimationFrame(loop);
-  } /* end startStarlight */
 
   /* ==================================================================
-     Advanced effects — fiber / topology share one canvas.  Both read the
-     live --theme-primary / --theme-secondary variables, pause completely
+     Advanced effects — contour / fiber / topology share one canvas.  All
+     read the live primary / secondary accent variables, pause completely
      while the tab is hidden, and draw one static frame when the OS asks
      for reduced motion.  aurora is a pure CSS layer (no script engine).
      ================================================================== */
   var advCanvas = document.getElementById('flux-login-canvas');
   var actx = advCanvas && advCanvas.getContext ? advCanvas.getContext('2d') : null;
   var AW = 0, AH = 0, AColors = [[6, 182, 212], [129, 140, 248]];
+  var contourLight = false;   /* light mode lowers every contour's alpha */
 
   function parseColor(c) {
     c = (c || '').trim();
@@ -317,11 +119,14 @@
     return [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2), Math.round((a[2] + b[2]) / 2)];
   }
   function refreshAdvancedColors() {
-    var cs = getComputedStyle(document.documentElement);
-    AColors = [
-      parseColor(cs.getPropertyValue('--theme-primary') || '#0891b2'),
-      parseColor(cs.getPropertyValue('--theme-secondary') || '#4f46e5')
-    ];
+    var root = document.documentElement, cs = getComputedStyle(root);
+    /* The dashboard exposes --accent / --accent-secondary; the login page
+       sets --theme-primary / --theme-secondary.  Accept either pair so the
+       contours always track the active theme. */
+    var primary = (cs.getPropertyValue('--accent') || cs.getPropertyValue('--theme-primary') || '#0891b2').trim();
+    var secondary = (cs.getPropertyValue('--accent-2') || cs.getPropertyValue('--accent-secondary') || cs.getPropertyValue('--theme-secondary') || '#4f46e5').trim();
+    AColors = [parseColor(primary), parseColor(secondary)];
+    contourLight = root.getAttribute('data-mode') === 'light';
   }
   function sizeAdvanced() {
     if (!advCanvas) return;
@@ -351,6 +156,193 @@
         raf = requestAnimationFrame(tick);
       }
     });
+  }
+
+  /* ------------------------------------------------------------------
+     Topographic contour — a slow-breathing scalar field extracted into
+     isolines with Marching Squares.  The field is sampled ONCE per frame
+     on a coarse grid (one Float32Array) and reused by every level, so the
+     cost is independent of the number of visible contours.
+
+     Visual contract:
+       - every 3rd isoline is "major": 1.4px, alpha .28 (.16 in light
+         mode), dual-colour gradient stroke
+       - major lines 0, 6, 12... get a whisper-thin dashed overlay
+       - major lines carry a few 3.2px survey ticks
+       - minor isolines: 0.8px hairlines at alpha .12 (.08 light)
+       - pointer inside 180px raises a smooth local "elevation"
+     ------------------------------------------------------------------ */
+  function startContour() {
+    if (!actx) return;
+    var CELL = (AW * AH > 1600000) ? 26 : 20;   /* css px per grid cell */
+    var nx = 0, ny = 0, field = null;
+    var LMIN = -2.2, LSTEP = 0.42, LEVELS = 13;
+    var ticks = [], lastDraw = -1e9;
+    var ptr = { x: -9999, y: -9999, tx: -9999, ty: -9999,
+                on: false, amp: 0, seen: false };
+
+    function resize() {
+      nx = Math.max(2, Math.ceil(AW / CELL) + 1);
+      ny = Math.max(2, Math.ceil(AH / CELL) + 1);
+      field = new Float32Array(nx * ny);
+    }
+    function onPointer(e) {
+      if (!ptr.seen) { ptr.x = e.clientX; ptr.y = e.clientY; ptr.seen = true; }
+      ptr.tx = e.clientX; ptr.ty = e.clientY; ptr.on = true;
+    }
+    function onLeave() { ptr.on = false; }
+
+    /* Linear position of an edge/level intersection. */
+    function frac(a, b, level) {
+      var d = b - a;
+      return Math.abs(d) < 1e-6 ? 0.5 : (level - a) / d;
+    }
+
+    /* f(x,y,t): four incommensurate periodic sines + pointer elevation. */
+    function sample(t) {
+      var kx = 2 * Math.PI / 260, ky = 2 * Math.PI / 205,
+          kd = 2 * Math.PI / 330, ks = 2 * Math.PI / 470;
+      var a = t * 0.32, b = -t * 0.27, c = t * 0.19, d = -t * 0.15;
+      var bulge = 2.6 * ptr.amp, bx = ptr.x, by = ptr.y;
+      for (var j = 0; j < ny; j++) {
+        var y = j * CELL, row = j * nx;
+        for (var i = 0; i < nx; i++) {
+          var x = i * CELL;
+          var v = Math.sin(x * kx + a)
+                + Math.sin(y * ky + b) * 0.9
+                + Math.sin((x + y) * kd + c) * 0.55
+                + Math.sin((x - y) * ks + d) * 0.42;
+          if (bulge > 0.01) {
+            var dx = x - bx, dy = y - by, d2 = dx * dx + dy * dy;
+            if (d2 < 32400) {                       /* (180px)^2 */
+              var q = 1 - d2 / 32400;
+              v += bulge * q * q * (3 - 2 * q);     /* smooth elevation dome */
+            }
+          }
+          field[row + i] = v;
+        }
+      }
+    }
+
+    /* Emit one isoline into the current path; collect sparse tick sites.
+       Edges: T=(tx,y0) R=(x1,ry) B=(bx,y1) L=(x0,ly).  Cases 5/10 are
+       resolved with the cell-centre average so saddles stay continuous. */
+    function trace(level, wantTicks) {
+      ticks.length = 0;
+      var seg = 0;
+      for (var j = 0; j < ny - 1; j++) {
+        var y0 = j * CELL, y1 = y0 + CELL, row = j * nx, row2 = row + nx;
+        for (var i = 0; i < nx - 1; i++) {
+          var v0 = field[row + i], v1 = field[row + i + 1],
+              v2 = field[row2 + i + 1], v3 = field[row2 + i];
+          var code = (v0 >= level ? 1 : 0) | (v1 >= level ? 2 : 0) |
+                     (v2 >= level ? 4 : 0) | (v3 >= level ? 8 : 0);
+          if (code === 0 || code === 15) continue;
+          var x0 = i * CELL, x1 = x0 + CELL;
+          var tx = x0 + CELL * frac(v0, v1, level);
+          var ry = y0 + CELL * frac(v1, v2, level);
+          var bx = x0 + CELL * frac(v3, v2, level);
+          var ly = y0 + CELL * frac(v0, v3, level);
+          var pairs;
+          switch (code) {
+            case 1: case 14: pairs = [[x0, ly, tx, y0]]; break;
+            case 2: case 13: pairs = [[tx, y0, x1, ry]]; break;
+            case 3: case 12: pairs = [[x0, ly, x1, ry]]; break;
+            case 4: case 11: pairs = [[x1, ry, bx, y1]]; break;
+            case 6: case 9:  pairs = [[tx, y0, bx, y1]]; break;
+            case 7: case 8:  pairs = [[bx, y1, x0, ly]]; break;
+            case 5:
+              pairs = ((v0 + v1 + v2 + v3) * 0.25 >= level)
+                ? [[tx, y0, x1, ry], [bx, y1, x0, ly]]
+                : [[x0, ly, tx, y0], [x1, ry, bx, y1]];
+              break;
+            case 10:
+              pairs = ((v0 + v1 + v2 + v3) * 0.25 >= level)
+                ? [[x0, ly, tx, y0], [x1, ry, bx, y1]]
+                : [[tx, y0, x1, ry], [bx, y1, x0, ly]];
+              break;
+          }
+          for (var k = 0; k < pairs.length; k++) {
+            var s = pairs[k];
+            actx.moveTo(s[0], s[1]); actx.lineTo(s[2], s[3]);
+            if (wantTicks && seg % 47 === 0 && ticks.length < 12) {
+              var mx = (s[0] + s[2]) * 0.5, my = (s[1] + s[3]) * 0.5;
+              var dx = s[2] - s[0], dy = s[3] - s[1];
+              var len = Math.sqrt(dx * dx + dy * dy) || 1;
+              ticks.push([mx, my, -dy / len, dx / len]);
+            }
+            seg++;
+          }
+        }
+      }
+    }
+
+    /* Survey ticks sit ON the isoline and cross it at a right angle. */
+    function drawTicks() {
+      if (!ticks.length) return;
+      actx.setLineDash([]);
+      actx.lineWidth = 0.8;
+      actx.strokeStyle = argb(AColors[1], contourLight ? 0.16 : 0.30);
+      actx.beginPath();
+      for (var k = 0; k < ticks.length; k++) {
+        var q = ticks[k];
+        actx.moveTo(q[0] - q[2] * 3.2, q[1] - q[3] * 3.2);
+        actx.lineTo(q[0] + q[2] * 3.2, q[1] + q[3] * 3.2);
+      }
+      actx.stroke();
+    }
+
+    function draw(t) {
+      if (typeof t !== 'number' || t - lastDraw < 55) return;  /* ~18 fps */
+      lastDraw = t;
+      /* Pointer eases in/out: no jump when the cursor enters or leaves. */
+      ptr.x += (ptr.tx - ptr.x) * 0.14;
+      ptr.y += (ptr.ty - ptr.y) * 0.14;
+      ptr.amp += ((ptr.on ? 1 : 0) - ptr.amp) * 0.08;
+
+      sample(t * 0.001);
+      actx.clearRect(0, 0, AW, AH);
+      actx.lineCap = 'round';
+      var mainA = contourLight ? 0.16 : 0.28;
+      var subA = contourLight ? 0.08 : 0.12;
+      var grad = actx.createLinearGradient(0, 0, AW, AH);
+      grad.addColorStop(0, argb(AColors[0], mainA));
+      grad.addColorStop(0.5, argb(mixRGB(AColors[0], AColors[1]), mainA * 0.8));
+      grad.addColorStop(1, argb(AColors[1], mainA));
+
+      for (var li = 0; li < LEVELS; li++) {
+        var major = li % 3 === 0;
+        var level = LMIN + li * LSTEP;
+        actx.beginPath();
+        trace(level, major);
+        actx.setLineDash([]);
+        if (major) {
+          actx.lineWidth = 1.4;
+          actx.strokeStyle = grad;
+          actx.stroke();
+          if (li % 6 === 0) {                 /* faint dashed segmentation */
+            actx.strokeStyle = argb(AColors[1], mainA * 0.32);
+            actx.setLineDash([2, 9]);
+            actx.stroke();
+            actx.setLineDash([]);
+          }
+          drawTicks();
+        } else {
+          actx.lineWidth = 0.8;
+          actx.strokeStyle = argb(AColors[0], subA);
+          actx.stroke();
+        }
+      }
+    }
+
+    sizeAdvanced(); refreshAdvancedColors(); resize();
+    window.FluxRedrawAdv = function () { lastDraw = -1e9; draw(performance.now()); };
+    runAdvLoop(draw);
+    window.addEventListener('resize', function () {
+      sizeAdvanced(); resize(); window.FluxRedrawAdv();
+    });
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
   }
 
   /* Fiber — data pulses riding a 40px orthogonal grid.  Each 2px beam has
@@ -536,7 +528,8 @@
   function startAdvanced(effect) {
     /* aurora is deliberately script-free: a pure CSS layer. */
     if (!actx || effect === 'aurora') return;
-    if (effect === 'fiber') startFiber();
+    if (effect === 'contour') startContour();
+    else if (effect === 'fiber') startFiber();
     else if (effect === 'topology') startTopology();
     window.addEventListener('storage', function (e) {
       if (!e.key || e.key.indexOf('flux.') === 0) {
@@ -552,9 +545,6 @@
   }
 
   /* Dispatch only after every engine's variables are initialised.  The
-     master switch gates ALL effects, not just starlight. */
-  if (FX_ON) {
-    if (EFFECT === 'starlight') startStarlight();
-    else startAdvanced(EFFECT);
-  }
+     master switch gates ALL canvas effects; aurora stays CSS-only. */
+  if (FX_ON) startAdvanced(EFFECT);
 })();

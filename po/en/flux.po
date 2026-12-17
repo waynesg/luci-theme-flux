@@ -632,8 +632,8 @@ msgstr "Wireless"
 msgid "日间"
 msgstr "Light"
 
-msgid "星芒脉冲"
-msgstr "Starburst Pulse"
+msgid "精密等高线"
+msgstr "Topographic Contour"
 
 msgid "显示 %s"
 msgstr "Show %s"
