@@ -493,6 +493,18 @@ define Package/luci-theme-flux/postinst
 # root/www/cgi-bin/ (so luci.mk's cp -pR root/* installs them), but a few
 # fork luci.mk variants drop mode bits; chmod defensively on every install.
 chmod 755 /www/cgi-bin/flux-* 2>/dev/null
+# Apply the bundled cookie-path dispatcher patch (idempotent).  Stock LuCI
+# issues the sysauth cookie with path=/cgi-bin/luci, so the browser never
+# sends it to the sibling /cgi-bin/flux-api bridge -> every telemetry poll
+# returns 401 and the dashboard loops on the login redirect (page keeps
+# refreshing forever).  Replace the live dispatcher once, keeping a stock
+# backup, only when our migration marker is absent.
+if [ -f /usr/share/flux/dispatcher.uc.patched ] && \
+   [ -f /usr/share/ucode/luci/dispatcher.uc ] && \
+   ! grep -q FLUX_COOKIE_MIGRATE_V1 /usr/share/ucode/luci/dispatcher.uc 2>/dev/null; then
+	cp -f /usr/share/ucode/luci/dispatcher.uc /usr/share/ucode/luci/dispatcher.uc.flux-stock-bak 2>/dev/null
+	cp -f /usr/share/flux/dispatcher.uc.patched /usr/share/ucode/luci/dispatcher.uc 2>/dev/null
+fi
 rm -f /tmp/luci-indexcache* 2>/dev/null
 rm -rf /tmp/luci-modulecache/ 2>/dev/null
 exit 0
@@ -508,6 +520,10 @@ define Package/luci-theme-flux/prerm
 if [ "$$(uci -q get luci.main.mediaurlbase 2>/dev/null)" = "/luci-static/flux" ]; then
 	uci -q set luci.main.mediaurlbase=/luci-static/bootstrap
 	uci -q commit luci
+fi
+# Restore the stock dispatcher if we had replaced it with the cookie-path patch.
+if [ -f /usr/share/ucode/luci/dispatcher.uc.flux-stock-bak ]; then
+	mv -f /usr/share/ucode/luci/dispatcher.uc.flux-stock-bak /usr/share/ucode/luci/dispatcher.uc 2>/dev/null
 fi
 rm -f /tmp/luci-indexcache* 2>/dev/null
 rm -rf /tmp/luci-modulecache/ 2>/dev/null
