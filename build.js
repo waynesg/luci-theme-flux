@@ -124,12 +124,36 @@ if (fs.existsSync(fontSrc)) {
   console.log('Staged ' + fontFiles.length + ' font file(s): ' + fontFiles.join(', '));
 }
 
-/* CGI bridges shipped by the theme.  The deploy script installs these into
- * /www/cgi-bin; keeping them in dist makes the package self-contained. */
-for (const f of ['flux-api', 'flux-wireless', 'flux-settings', 'flux-client', 'flux-snapshot-native.sh']) {
-  const p = path.join(ROOT, 'theme', 'cgi-bin', f);
-  if (fs.existsSync(p)) write(path.join(OUT, 'cgi-bin', f), read(p));
+/* CGI bridges shipped by the theme.  TWO staging locations are required:
+ *   - OUT/cgi-bin/            : flat copy for deploy.sh / manual installs and
+ *                              for anyone assembling a package by hand.
+ *   - OUT/root/www/cgi-bin/   : luci.mk's default install copies root/* into
+ *                              the image with `cp -pR`, so anything under
+ *                              root/ lands verbatim on the device.  A package
+ *                              built from ONLY the flat cgi-bin/ directory
+ *                              silently omits these bridges — that is exactly
+ *                              why a clean apk/opkg install reported
+ *                              "接口读取失败" (no data bridge at all).
+ * CGI scripts must be executable (0755) after install; cp -pR preserves the
+ * mode, so set it on the root/ copy here AND defensively in postinst. */
+const CGI_FILES = ['flux-api', 'flux-wireless', 'flux-settings', 'flux-client', 'flux-snapshot-native.sh'];
+const cgiSrc = path.join(ROOT, 'theme', 'cgi-bin');
+const cgiFlat = path.join(OUT, 'cgi-bin');
+const cgiPkg = path.join(OUT, 'root', 'www', 'cgi-bin');
+for (const f of CGI_FILES) {
+  const src = path.join(cgiSrc, f);
+  if (!fs.existsSync(src)) throw new Error('Missing CGI bridge: ' + f);
+  write(path.join(cgiFlat, f), read(src));                 // flat copy (legacy)
+  const dst = path.join(cgiPkg, f);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(src, dst);                               // byte-exact
+  fs.chmodSync(dst, 0o755);                                // executable
 }
+const missingCgi = CGI_FILES.filter(f =>
+  !fs.existsSync(path.join(cgiPkg, f)) ||
+  !(fs.statSync(path.join(cgiPkg, f)).mode & 0o111));
+if (missingCgi.length) throw new Error('CGI bridges not staged executable: ' + missingCgi.join(', '));
+console.log('Staged ' + CGI_FILES.length + ' CGI bridges into cgi-bin/ and root/www/cgi-bin/');
 
 /* Pre-patched dispatcher.uc (cookie path=/ + FLUX_COOKIE_MIGRATE_V1).  The
  * install script replaces the stock dispatcher with this to migrate legacy
@@ -465,6 +489,10 @@ endef
 define Package/luci-theme-flux/postinst
 #!/bin/sh
 [ -n "\u0024\u0024{IPKG_INSTROOT}" ] && exit 0
+# Ensure the telemetry CGI bridges are executable.  The bridges ship under
+# root/www/cgi-bin/ (so luci.mk's cp -pR root/* installs them), but a few
+# fork luci.mk variants drop mode bits; chmod defensively on every install.
+chmod 755 /www/cgi-bin/flux-* 2>/dev/null
 rm -f /tmp/luci-indexcache* 2>/dev/null
 rm -rf /tmp/luci-modulecache/ 2>/dev/null
 exit 0
