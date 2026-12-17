@@ -65,20 +65,20 @@
 
 ## 🛠️ Building
 
-A fresh clone excludes compiled `.lmo` artifacts (`.gitignore`), so run `node build.js` once before packaging or deploying (no `npm install` required):
+The repository root is a self-contained OpenWrt package (it ships a `Makefile`, pre-built asset bundles and compiled `.lmo` catalogs), so no Node.js build step is required to compile a firmware image. Just add the repo to your buildroot and select it:
 
 ```sh
-node build.js          # regenerate dist/luci-theme-flux/ and theme/ flat assets
-```
+# From your OpenWrt/ImmortalWrt source tree:
+git clone https://github.com/waynesg/luci-theme-flux.git package/luci-theme-flux
+# (or place it at feeds/luci/themes/luci-theme-flux and run ./scripts/feeds install luci-theme-flux)
 
-To build an installable package, place `dist/luci-theme-flux/` into the OpenWrt buildroot as `feeds/luci/themes/luci-theme-flux/` (or `package/luci-theme-flux/`), then:
-
-```sh
 make menuconfig        # LuCI  > Themes  > luci-theme-flux
 make package/luci-theme-flux/compile V=s
 ```
 
-The SDK recompiles the PO catalogs itself (`PO = flux`) and installs `.lmo` files into `/usr/lib/lua/luci/i18n/`. The same `Makefile` produces a `.ipk` on 23.05/24.10 and an `.apk` on 25.12.
+The Makefile is based on the standard `rules.mk` + `package.mk` contract (not `luci.mk`), so it works across OpenWrt 23.05/24.10, ImmortalWrt and LEDE without depending on host `po2lmo` or a `src/` C-source directory. It emits a `.ipk` on 23.05/24.10 and an `.apk` on 25.12/snapshot (`PKGARCH:=all`, installable on any target).
+
+For frontend development only, `node build.js` regenerates the flat `theme/htdocs/luci-static/flux/` bundles from the modular `src/` sources and the disposable `dist/` preview tree; it is not needed for package builds.
 
 ## 📦 Installation
 

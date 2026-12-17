@@ -65,20 +65,20 @@
 
 ## 🛠️ 构建
 
-全新克隆不包含编译好的 `.lmo` 文件（已由 `.gitignore` 过滤），因此打包或部署前先运行一次 `node build.js`（无需 `npm install`）：
+仓库根目录本身就是一个自包含的 OpenWrt 包（自带 `Makefile`、已打包的静态资源与编译好的 `.lmo` 语言包），因此编译固件**无需 Node.js 构建步骤**。只需把仓库加入源码树并选中：
 
 ```sh
-node build.js          # 重新生成 dist/luci-theme-flux/ 与 theme/ 下的扁平资源
-```
+# 在 OpenWrt/ImmortalWrt 源码树根目录执行：
+git clone https://github.com/waynesg/luci-theme-flux.git package/luci-theme-flux
+# （或放到 feeds/luci/themes/luci-theme-flux，再执行 ./scripts/feeds install luci-theme-flux）
 
-如需构建可安装包，将 `dist/luci-theme-flux/` 放入 OpenWrt 源码树的 `feeds/luci/themes/luci-theme-flux/`（或 `package/luci-theme-flux/`），然后执行：
-
-```sh
 make menuconfig        # LuCI  > Themes  > luci-theme-flux
 make package/luci-theme-flux/compile V=s
 ```
 
-SDK 会自行重新编译 PO 词条（`PO = flux`）并将 `.lmo` 文件安装到 `/usr/lib/lua/luci/i18n/`。同一个 `Makefile` 在 23.05/24.10 上产出 `.ipk`，在 25.12 上产出 `.apk`。
+该 `Makefile` 基于标准的 `rules.mk` + `package.mk` 契约（**不**依赖 `luci.mk`），因此可跨 OpenWrt 23.05/24.10、ImmortalWrt 与 LEDE 使用，不依赖宿主机的 `po2lmo`，也不需要 `src/` C 源码目录。它在 23.05/24.10 上产出 `.ipk`，在 25.12/snapshot 上产出 `.apk`（`PKGARCH:=all`，可安装于任意架构）。
+
+仅当前端开发时才需要 `node build.js`：它从模块化的 `src/` 源码重新生成 `theme/htdocs/luci-static/flux/` 下的扁平资源与一次性的 `dist/` 预览树；打包固件时无需运行。
 
 ## 📦 安装
 
