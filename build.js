@@ -222,11 +222,11 @@ http:prepare_content("text/html; charset=UTF-8")
 <% if not blank_page then %>
 <div class="fl-shell">
   <header class="fl-header fl-topbar" id="fl-header">
-    <div class="fl-topbar-brand">
+    <a class="fl-topbar-brand" href="<%=disp.build_url('admin/dashboard')%>" title="Dashboard" aria-label="Dashboard">
       <span class="fl-brand-logo" id="fl-brand-logo"></span>
       <strong class="fl-brand-name"><%=hostname%></strong>
       <span class="fl-brand-ver" id="fl-brand-ver"></span>
-    </div>
+    </a>
     <div id="indicators" class="fl-indicators"></div>
     <div class="fl-header-tools" id="fl-header-tools"></div>
   </header>

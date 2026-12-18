@@ -215,7 +215,7 @@
       });
     }
 
-    renderBrand();
+    renderBrand(root.name);
     renderNav(cats, dp);
     renderCrumbs(cats, dp);
     renderTools(root.name);
@@ -223,7 +223,30 @@
     setupDashboard(dp, root.name);
   }
 
-  function renderBrand() {
+  function renderBrand(rootName) {
+    /* Whole brand row (logo + hostname + firmware pill) is a dashboard
+       shortcut.  Templates already emit an <a>; this also repairs stale
+       cached templates that still ship the old <div> markup. */
+    var brand = document.querySelector('.fl-topbar-brand');
+    if (brand) {
+      var dashboardUrl = (window.L && L.url) ? L.url(rootName, 'dashboard') : null;
+      if (brand.tagName.toLowerCase() !== 'a') {
+        var link = document.createElement('a');
+        link.className = brand.className;
+        link.id = brand.id;
+        link.title = 'Dashboard';
+        link.setAttribute('aria-label', 'Dashboard');
+        if (dashboardUrl) link.href = dashboardUrl;
+        while (brand.firstChild) link.appendChild(brand.firstChild);
+        brand.parentNode.replaceChild(link, brand);
+        brand = link;
+      } else if (dashboardUrl) {
+        brand.href = dashboardUrl;
+        if (!brand.getAttribute('title')) brand.title = 'Dashboard';
+        if (!brand.getAttribute('aria-label')) brand.setAttribute('aria-label', 'Dashboard');
+      }
+    }
+
     var logo = document.getElementById('fl-brand-logo');
     /* v3.8.2 — unified dual-colour "F" brand mark.  Inline SVG binds
        var(--theme-*) so preset / picker changes recolour it with zero delay. */

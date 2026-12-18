@@ -300,6 +300,19 @@ body.flux-luci .fl-topbar-brand {
   flex: none;
   min-width: 0;
 }
+/* Brand row is a real dashboard shortcut: keep the existing chrome colours
+   instead of inheriting LuCI's default link blue/underline. */
+body.flux-luci a.fl-topbar-brand {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 8px;
+  transition: opacity .15s ease;
+}
+body.flux-luci a.fl-topbar-brand:hover { opacity: .82; }
+body.flux-luci a.fl-topbar-brand:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 2px;
+}
 body.flux-luci .fl-topbar .fl-brand-logo {
   width: 24px; height: 24px;
   color: var(--theme-primary);
