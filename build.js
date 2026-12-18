@@ -330,6 +330,9 @@ config theme 'global'
 	option preset 'aurora'
 	option primary_color '#0891b2'
 	option secondary_color '#4f46e5'
+	option custom_primary '#0891b2'
+	option custom_secondary '#4f46e5'
+	option custom_saved '0'
 	option hostname_font 'orbitron'
 	option card_style 'compact'
 	option login_effect 'fiber'
@@ -349,6 +352,26 @@ uci -q commit flux
 # conffiles protects opkg upgrades; this covers sysupgrade from a live image.
 grep -qxF '/etc/config/flux' /etc/sysupgrade.conf 2>/dev/null || \\
 	echo '/etc/config/flux' >> /etc/sysupgrade.conf 2>/dev/null || true
+
+# --- LuCI session-cookie path migration -------------------------------------
+# Flux's CGI bridge (/cgi-bin/flux-api) needs the sysauth cookie to be scoped
+# to "/" so the browser sends it there.  Stock LuCI scopes it to /cgi-bin/luci,
+# so without this patch the dashboard polls get 401 and bounce to the login
+# page in a loop.  The postinst hook applies the same patch on live apk/opkg
+# installs, but it is SKIPPED when this package is built into a firmware image
+# (IPKG_INSTROOT is set at image-assembly time).  uci-defaults always runs on
+# first boot, so doing it here makes the patch work for BOTH embedded and
+# installed packages.  The FLUX marker keeps it idempotent.
+if [ -f /usr/share/flux/dispatcher.uc.patched ] && \\
+   [ -f /usr/share/ucode/luci/dispatcher.uc ] && \\
+   ! grep -q FLUX_COOKIE_MIGRATE_V1 /usr/share/ucode/luci/dispatcher.uc 2>/dev/null; then
+	cp -f /usr/share/ucode/luci/dispatcher.uc \\
+		/usr/share/ucode/luci/dispatcher.uc.flux-stock-bak 2>/dev/null
+	cp -f /usr/share/flux/dispatcher.uc.patched \\
+		/usr/share/ucode/luci/dispatcher.uc 2>/dev/null
+	rm -f /tmp/luci-indexcache* 2>/dev/null
+	rm -rf /tmp/luci-modulecache/ 2>/dev/null
+fi
 exit 0
 `);
 fs.chmodSync(path.join(OUT, 'root', 'etc', 'uci-defaults', '30_luci-theme-flux'), 0o755);

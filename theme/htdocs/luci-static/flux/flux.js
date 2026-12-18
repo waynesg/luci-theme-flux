@@ -5800,7 +5800,10 @@ window.Flux.accentContrast = function (hex) {
      "极客青紫" varies between day and night; the other six use one shared
      pair in both modes, per the compact capsule spec.  A virtual eighth
      entry (CUSTOM_ID) is rendered as the picker gateway and is never part
-     of this table — custom colors live in cfg.primary / cfg.secondary. */
+     of this table.  The user's custom colours live in their own persistent
+     slot (cfg.customPrimary / cfg.customSecondary); cfg.primary / secondary
+     always mirror whichever pair is currently applied.  Thus picking a
+     preset never destroys a saved custom pair. */
   var CUSTOM_ID = 'custom';
   /* v3.9.175 — labels stay as raw msgids until render time.  flux.js loads
      before LuCI's translator in header.ut, so a module-scope F._() silently
@@ -5808,12 +5811,12 @@ window.Flux.accentContrast = function (hex) {
   var PALETTES = [
     { id: 'aurora',  name: '极客青紫 · 遥测青靛', en: 'AURORA',
       light: ['#0891b2', '#4f46e5'], dark: ['#06b6d4', '#818cf8'] },
-    { id: 'cyber',   name: '生物翠青', en: 'CYBER',
-      light: ['#10b981', '#06b6d4'], dark: ['#10b981', '#06b6d4'] },
+    { id: 'cyber',   name: '靛蓝 + 冰蓝', en: 'INDIGO + ICE',
+      light: ['#1e40af', '#38bdf8'], dark: ['#1e40af', '#38bdf8'] },
     { id: 'volt-lime', name: '荧光青柠', en: 'VOLT LIME',
       light: ['#65a30d', '#0d9488'], dark: ['#65a30d', '#0d9488'] },
-    { id: 'slate',   name: '钛金属岩灰', en: 'SLATE',
-      light: ['#64748b', '#94a3b8'], dark: ['#64748b', '#94a3b8'] },
+    { id: 'slate',   name: '深青 + 深紫', en: 'DEEP TEAL + DEEP VIOLET',
+      light: ['#0f766e', '#6d28d9'], dark: ['#0f766e', '#6d28d9'] },
     { id: 'magenta', name: '激光洋红 · 赛博紫', en: 'MAGENTA',
       light: ['#db2777', '#7c3aed'], dark: ['#db2777', '#7c3aed'] },
     { id: 'cobalt',  name: '深海钴蓝 · 冰川青', en: 'COBALT',
@@ -5823,6 +5826,16 @@ window.Flux.accentContrast = function (hex) {
   ];
   var PALETTE_IDS = PALETTES.map(function (p) { return p.id; });
   var ALL_PALETTE_IDS = PALETTE_IDS.concat([CUSTOM_ID]);
+  /* Presets whose colour pair was replaced in place: keep the stable id but
+     migrate saved devices off the retired pair so they do not flip to custom.
+     [old light/dark pair, new pair] — both modes shared the same pair. */
+  var LEGACY_PALETTE_PAIRS = {
+    cyber: [['#10b981', '#06b6d4'], ['#1e40af', '#38bdf8']],
+    slate: [['#64748b', '#94a3b8'], ['#0f766e', '#6d28d9']]
+  };
+  /* Set when a legacy pair is migrated on load; syncFromUci then writes the
+     fresh pair back to /etc/config/flux so every browser converges. */
+  var migrateUciOnSync = false;
   function findPalette(id) {
     for (var i = 0; i < PALETTES.length; i++)
       if (PALETTES[i].id === id) return PALETTES[i];
@@ -5912,6 +5925,12 @@ window.Flux.accentContrast = function (hex) {
     custom: false,
     primary: '#0891B2',
     secondary: '#4F46E5',
+    /* Remembered custom pair.  Independent of the active preset so switching
+       presets cannot overwrite it.  customSaved marks whether the user has
+       actually edited a HEX box (vs. merely opened the custom swatch). */
+    customPrimary: '#0891B2',
+    customSecondary: '#4F46E5',
+    customSaved: false,
     loginPulse: true,
     fontScale: 1,
     hostFont: 'orbitron',
@@ -5957,6 +5976,35 @@ window.Flux.accentContrast = function (hex) {
     o.palette = oneOf(o.palette, ALL_PALETTE_IDS, DEFAULTS.palette);
     o.primary = hex(o.primary, DEFAULTS.primary);
     o.secondary = hex(o.secondary, DEFAULTS.secondary);
+    /* The remembered custom pair is validated with the same rules, but never
+       inferred from the active pair below: a preset click must be able to
+       replace primary/secondary without destroying the saved custom colours. */
+    o.customPrimary = hex(o.customPrimary, DEFAULTS.customPrimary);
+    o.customSecondary = hex(o.customSecondary, DEFAULTS.customSecondary);
+    o.customSaved = o.customSaved === true || o.customSaved === '1' || o.customSaved === 'true';
+    /* Upgrade path: devices saved before the custom slot existed kept their
+       custom colours in primary/secondary while palette === 'custom'.  Seed
+       the dedicated slot once from that pair so the first preset click after
+       upgrading does not wipe them. */
+    if (o.palette === CUSTOM_ID && !o.customSaved) {
+      o.customPrimary = o.primary;
+      o.customSecondary = o.secondary;
+      o.customSaved = true;
+    }
+    /* A preset whose pair was replaced keeps its stable id: migrate the old
+       saved pair in memory before the custom-scheme check below, otherwise
+       an upgraded device would silently jump to the eighth custom swatch. */
+    var legacyPair = LEGACY_PALETTE_PAIRS[o.palette];
+    if (legacyPair && o.palette !== CUSTOM_ID) {
+      var lcLegacy = function (c) { return String(c == null ? '' : c).toLowerCase(); };
+      if (lcLegacy(o.primary) === legacyPair[0][0] &&
+          lcLegacy(o.secondary) === legacyPair[0][1]) {
+        o.primary = legacyPair[1][0];
+        o.secondary = legacyPair[1][1];
+        o.custom = false;
+        migrateUciOnSync = true;
+      }
+    }
     /* Single source of truth: palette === CUSTOM_ID means the pickers are
        active.  Legacy saves stored custom=true next to a preset id — fold
        those into the new eighth swatch so it lights up instead of a stale
@@ -6100,11 +6148,6 @@ window.Flux.accentContrast = function (hex) {
      back.  Initial/hydration commits pass persist=false. */
   var dirty = false;
   var uciTimer = null;
-  /* Set when a retired third-slot preset (lava/solar-amber) is migrated from
-     UCI on load; the freshly computed color pair is then written straight
-     back so both /etc/config/flux and localStorage converge without a user
-     click. */
-  var migrateUciOnSync = false;
 
   function cacheAll() {
     F.store.set(KEY, cfg);
@@ -6185,6 +6228,10 @@ window.Flux.accentContrast = function (hex) {
       preset: cfg.palette,
       primary_color: cfg.primary,
       secondary_color: cfg.secondary,
+      /* Remembered custom pair — independent of the active preset. */
+      custom_primary: cfg.customPrimary,
+      custom_secondary: cfg.customSecondary,
+      custom_saved: cfg.customSaved ? '1' : '0',
       hostname_font: cfg.hostFont,
       card_style: cfg.cardStyle,
       login_effect: cfg.loginEffect,
@@ -6195,6 +6242,9 @@ window.Flux.accentContrast = function (hex) {
       custom: cfg.custom ? '1' : '0',
       primary: cfg.primary,
       secondary: cfg.secondary,
+      customprimary: cfg.customPrimary,
+      customsecondary: cfg.customSecondary,
+      customsaved: cfg.customSaved ? '1' : '0',
       hostfont: cfg.hostFont,
       cardstyle: cfg.cardStyle,
       logineffect: cfg.loginEffect,
@@ -6237,6 +6287,13 @@ window.Flux.accentContrast = function (hex) {
     var sc = s.secondary_color || s.secondary;
     if (pc) p.primary = pc;
     if (sc) p.secondary = sc;
+    /* Remembered custom pair; never derive it from the active preset pair. */
+    var cpr = s.custom_primary || s.customprimary;
+    var cse = s.custom_secondary || s.customsecondary;
+    if (cpr) p.customPrimary = cpr;
+    if (cse) p.customSecondary = cse;
+    var csv = s.custom_saved || s.customsaved;
+    if (csv != null) p.customSaved = (csv === '1' || csv === 'true' || csv === true);
     /* A device still saved on a retired third preset is migrated here so
        the next refresh also rewrites /etc/config/flux with the new pair. */
     if (p.palette === 'lava' || p.palette === 'solar-amber') {
@@ -6477,27 +6534,35 @@ window.Flux.accentContrast = function (hex) {
     commit(true);
   }
 
-  /* The eighth swatch keeps the colours currently on screen so activating
-     custom mode never flashes a different pair, then reveals the pickers. */
+  /* The eighth swatch restores the colours the user last saved, so switching
+     to a preset and back never loses them.  On a device that has never edited
+     a HEX box, adopt the pair currently on screen so the first activation
+     does not flash a different colour, then persist it as the custom pair. */
   function activateCustom() {
-    var cur = pairOf(effectiveMode());
+    var cur = cfg.customSaved
+      ? [cfg.customPrimary, cfg.customSecondary]
+      : pairOf(effectiveMode());
     cfg = sanitize(merge(clone(cfg), {
       palette: CUSTOM_ID, custom: true,
-      primary: cur[0], secondary: cur[1]
+      primary: cur[0], secondary: cur[1],
+      customPrimary: cur[0], customSecondary: cur[1], customSaved: true
     }));
     commit(true);
   }
 
   /* Editing either HEX box (typing or the round picker) stays in custom mode
      with real-time preview; UCI writes are debounced by scheduleUciSave().
-     The companion color is carried over from the currently visible pair so
-     editing one never snaps the other back to a stale default. */
+     The companion color comes from the remembered custom pair (not from the
+     active preset), so editing one never snaps the other to a stale colour,
+     and the new pair survives an arbitrary number of preset switches. */
   function setCustomColor(kind, v) {
-    var cur = pairOf(effectiveMode());
+    var cur = [cfg.customPrimary, cfg.customSecondary];
+    var nextPrimary = kind === 'primary' ? v : cur[0];
+    var nextSecondary = kind === 'secondary' ? v : cur[1];
     cfg = sanitize(merge(clone(cfg), {
       palette: CUSTOM_ID, custom: true,
-      primary: kind === 'primary' ? v : cur[0],
-      secondary: kind === 'secondary' ? v : cur[1]
+      primary: nextPrimary, secondary: nextSecondary,
+      customPrimary: nextPrimary, customSecondary: nextSecondary, customSaved: true
     }));
     commit(true);
   }

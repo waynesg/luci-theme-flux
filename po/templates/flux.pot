@@ -827,7 +827,7 @@ msgstr ""
 msgid "琥珀熔金"
 msgstr ""
 
-msgid "生物翠青"
+msgid "靛蓝 + 冰蓝"
 msgstr ""
 
 msgid "用户名或密码错误，请重试"
@@ -1100,7 +1100,7 @@ msgstr ""
 msgid "重启系统？"
 msgstr ""
 
-msgid "钛金属岩灰"
+msgid "深青 + 深紫"
 msgstr ""
 
 msgid "锥形"

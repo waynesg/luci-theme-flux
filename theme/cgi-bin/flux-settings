@@ -23,7 +23,7 @@ SEC=global
 OLD=main
 CFG=/etc/config/$PKG
 
-ALLOWED='mode preset primary_color secondary_color hostname_font card_style login_effect kpi_cards kpi_cards_on palette custom primary secondary hostfont cardstyle logineffect cardsorder cardson login_pulse loginpulse font_scale fontscale refresh_ms refreshms density sysload_style sysloadstyle'
+ALLOWED='mode preset primary_color secondary_color custom_primary custom_secondary custom_saved hostname_font card_style login_effect kpi_cards kpi_cards_on palette custom primary secondary customprimary customsecondary customsaved hostfont cardstyle logineffect cardsorder cardson login_pulse loginpulse font_scale fontscale refresh_ms refreshms density sysload_style sysloadstyle'
 
 # UCI cannot create a new package via `uci set`; seed the file when missing.
 # The same template ships at /etc/config/flux in the package (conffiles), so
@@ -35,6 +35,9 @@ config theme 'global'
 	option preset 'aurora'
 	option primary_color '#0891b2'
 	option secondary_color '#4f46e5'
+	option custom_primary '#0891b2'
+	option custom_secondary '#4f46e5'
+	option custom_saved '0'
 	option hostname_font 'orbitron'
 	option card_style 'compact'
 	option login_effect 'fiber'

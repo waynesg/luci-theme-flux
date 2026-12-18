@@ -830,8 +830,8 @@ msgstr "Status"
 msgid "琥珀熔金"
 msgstr "Molten Amber"
 
-msgid "生物翠青"
-msgstr "Bio Emerald"
+msgid "靛蓝 + 冰蓝"
+msgstr "Indigo + Ice"
 
 msgid "用户名或密码错误，请重试"
 msgstr "Invalid username or password. Please try again."
@@ -1103,8 +1103,8 @@ msgstr "Reboot"
 msgid "重启系统？"
 msgstr "Reboot System?"
 
-msgid "钛金属岩灰"
-msgstr "Titanium Rock Grey"
+msgid "深青 + 深紫"
+msgstr "Deep Teal + Deep Violet"
 
 msgid "锥形"
 msgstr "Cone"
