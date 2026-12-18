@@ -42,7 +42,7 @@
     /* VPN */
     zerotier: 'network', 'openvpn-server': 'shield', openvpn: 'key-round',
     /* 管控 */
-    timecontrol: 'clock', wol: 'power',
+    timecontrol: 'clock', wol: 'power', oaf: 'shield',
     /* 网络 */
     network: 'network', routes: 'route', dhcp: 'server', dns: 'globe',
     diagnostics: 'activity', firewall: 'shield', '3cat': 'shuffle', upnp: 'unplug'
