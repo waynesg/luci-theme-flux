@@ -1323,3 +1323,21 @@ msgstr "核"
 
 msgid "架构"
 msgstr "架构"
+
+msgid "平均下载"
+msgstr "平均下载"
+
+msgid "平均上传"
+msgstr "平均上传"
+
+msgid "下载流量"
+msgstr "下载流量"
+
+msgid "上传流量"
+msgstr "上传流量"
+
+msgid "总流量"
+msgstr "总流量"
+
+msgid "本周总流量: %s · 日均: %s"
+msgstr "本周总流量: %s · 日均: %s"

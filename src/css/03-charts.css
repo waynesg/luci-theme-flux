@@ -5,11 +5,12 @@
 /* Tightened canvas (200px, inside the 195-210px band) so the telemetry row
    is no longer stretched by an over-tall chart and the three columns keep
    their natural proportions with no dead space at the bottom. */
-.fl-area-svg { width: 100%; height: 200px; display: block; overflow: visible; }
-.fl-bar-svg  { width: 100%; height: 200px; display: block; overflow: visible; }
+.fl-area-svg  { width: 100%; height: 200px; display: block; overflow: visible; }
+.fl-today-svg { width: 100%; height: 200px; display: block; overflow: visible; }
+.fl-week-svg  { width: 100%; height: 200px; display: block; overflow: visible; }
 
-/* Only the chart matching the active range (15m = lines, today/7d = bars)
-   is displayed; both share the same geometry so switching doesn't jump. */
+/* Only the chart matching the active range is displayed; all three share
+   the same geometry so switching never jumps. */
 .fl-chart-wrap { position: relative; min-height: 200px; }
 .fl-chart-wrap > svg { display: none; }
 .fl-chart-wrap > svg.is-active { display: block; }
@@ -17,6 +18,64 @@
    SVG geometry attributes are CSS-overridable in Chrome, so a same-name
    class would squash the bars into horizontal lines. */
 .fl-bar-col { transition: opacity .14s; }
+
+/* Hover affordance shared by the 24h area and 7-day stacked charts. */
+.fl-chart-hit { cursor: crosshair; }
+.fl-chart-hover { pointer-events: none; }
+.fl-chart-hover-line {
+  stroke: var(--chart-grid-line); stroke-width: 1; stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+.fl-chart-hover-band { fill: color-mix(in srgb, var(--accent) 9%, transparent); }
+.fl-peak-env { vector-effect: non-scaling-stroke; stroke-linecap: round; }
+/* Live endpoint marker: a 3px screen-space dot with a gently breathing halo.
+   Opacity-only animation keeps the ellipse circular under the squashed viewBox. */
+.fl-live-halo { opacity: .22; animation: flux-live-breathe 2.4s ease-in-out infinite; }
+.fl-live-dot { pointer-events: none; }
+@keyframes flux-live-breathe {
+  0%, 100% { opacity: .12; }
+  50%      { opacity: .42; }
+}
+.fl-week-col { transition: opacity .14s; }
+.fl-week-col.is-dim { opacity: .38; }
+.fl-week-total {
+  font-family: var(--font-mono); font-weight: 700;
+  font-variant-numeric: tabular-nums; fill: var(--text-primary);
+}
+.fl-week-total.is-peak { fill: var(--rate-rx); }
+.fl-week-peak-pill {
+  fill: color-mix(in srgb, var(--rate-rx) 14%, transparent);
+  stroke: color-mix(in srgb, var(--rate-rx) 32%, transparent);
+  stroke-width: 1; vector-effect: non-scaling-stroke;
+}
+/* Compact tooltip lives in HTML outside the squashed SVG, so glyphs stay
+   true-to-size and all colours follow the active light/dark token set. */
+.fl-chart-tip {
+  position: absolute; z-index: 6; pointer-events: none;
+  min-width: 128px; padding: 7px 9px; border-radius: 10px;
+  background: var(--bg-card); color: var(--text-primary);
+  border: 1px solid var(--chart-grid-line); box-shadow: var(--shadow-pop);
+  font-size: 11px; line-height: 1.5;
+}
+.fl-chart-tip-title {
+  color: var(--text-muted); font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums; margin-bottom: 3px;
+}
+.fl-chart-tip-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fl-chart-tip-row.is-em {
+  margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--chart-grid-line);
+  font-weight: 700;
+}
+.fl-chart-tip-lab { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); }
+.fl-chart-tip-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.fl-chart-tip-val { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+/* Fixed-height summary row keeps the panel height stable across ranges. */
+.fl-week-summary {
+  height: 18px; line-height: 18px; margin-top: 6px; font-size: 11px;
+  color: var(--text-muted); font-variant-numeric: tabular-nums;
+  visibility: hidden; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fl-traffic.is-week .fl-week-summary { visibility: visible; }
 /* Axis ticks: authored at 13px in the squashed SVG viewBox so they paint as
    a true ~11px on screen.  JS (styleTick) re-asserts this inline + fill from
    --chart-tick (#64748B day / #94A3B8 night) at draw time; these rules keep

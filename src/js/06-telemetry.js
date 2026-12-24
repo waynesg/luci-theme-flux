@@ -2,7 +2,7 @@
 (function (F) {
   'use strict';
 
-  let areaChart, barChart, elRxPeak, elTxPeak;
+  let areaChart, todayChart, weekChart, elRxPeak, elTxPeak, elSummary, trafficSec;
   let range = '15m', filter = 'both', refresh = true;
   let infoEls = {}, ifaceBody, ifacePill;
   /* Interface-card header capsule doubles as an all / online-only filter.
@@ -32,39 +32,86 @@
     });
   }
 
-  /* Deterministic buckets for the bar views.  ubus has no long-term history,
-     so derive a stable day/week shape from the current peak.  Deterministic
-     means the bars don't jitter on every 1s flux:tick. */
-  function bucketSeries(s, which) {
+  /* Deterministic buckets for the longer time ranges.  ubus has no long-term
+     history, so derive a stable day/week shape from the live rate and peak.
+     Deterministic means the chart doesn't jitter on every 1s flux:tick.
+     If a backend later supplies real aggregates (s.traffic.hourly / .daily),
+     they take precedence verbatim.  Values: hourly in MB/s, daily in bytes. */
+  function hourlySeries(s) {
+    const ext = (s.traffic && s.traffic.hourly) || null;
+    const rx = [], tx = [], rxPeak = [], txPeak = [], labels = [];
+    const pad2 = n => String(n).padStart(2, '0');
+    if (Array.isArray(ext) && ext.length) {
+      for (let h = 0; h <= 24; h++) {
+        let row = null;
+        for (let k = 0; k < ext.length; k++) if (Number(ext[k].hour) === h) { row = ext[k]; break; }
+        row = row || ext[h] || {};
+        const a = Number(row.rxAvg != null ? row.rxAvg : row.rx) || 0;
+        const b = Number(row.txAvg != null ? row.txAvg : row.tx) || 0;
+        rx.push(a); tx.push(b);
+        rxPeak.push(Math.max(a, Number(row.rxPeak) || a));
+        txPeak.push(Math.max(b, Number(row.txPeak) || b));
+        labels.push(pad2(h) + ':00');
+      }
+      return { rx, tx, rxPeak, txPeak, labels, ticks: [0, 4, 8, 12, 16, 20, 24] };
+    }
+    const curRx = Math.max(0.25, (Number(s.rx) || 0) / 1048576 || 2.2);
+    const curTx = Math.max(0.10, (Number(s.tx) || 0) / 1048576 || 0.7);
+    const capRx = Math.max(curRx * 1.5,
+      (s.traffic && s.traffic.peakRx ? Number(s.traffic.peakRx) / 1048576 : 0) || 3.5);
+    const capTx = Math.max(curTx * 1.5,
+      (s.traffic && s.traffic.peakTx ? Number(s.traffic.peakTx) / 1048576 : 0) || 1.2);
+    const shape = h => 0.22 + 0.42 * Math.exp(-Math.pow((h - 10) / 3.4, 2))
+                           + 0.66 * Math.exp(-Math.pow((h - 20) / 3.0, 2))
+                           + 0.06 * Math.sin(h * 0.9);
+    for (let h = 0; h <= 24; h++) {
+      const sh = Math.max(0.12, shape(h));
+      const a = Math.max(0.04, capRx * sh * (0.88 + 0.12 * Math.cos(h * 0.7)));
+      const b = Math.max(0.02, capTx * (0.3 + 0.7 * sh) * (0.85 + 0.15 * Math.sin(h * 1.1)));
+      rx.push(a); tx.push(b);
+      rxPeak.push(a * (1.22 + 0.34 * Math.abs(Math.sin(h * 0.83 + 0.4))));
+      txPeak.push(b * (1.18 + 0.28 * Math.abs(Math.cos(h * 0.71))));
+      labels.push(pad2(h) + ':00');
+    }
+    return { rx: rx, tx: tx, rxPeak: rxPeak, txPeak: txPeak,
+             labels: labels, ticks: [0, 4, 8, 12, 16, 20, 24] };
+  }
+
+  function weeklySeries(s) {
+    const ext = (s.traffic && s.traffic.daily) || null;
+    const rx = [], tx = [], labels = [], dates = [];
+    const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     const now = new Date();
-    const isToday = which === 'today';
-    const n = isToday ? 12 : 7;                 // 12 x 2h buckets / 7 days
-    const curRx = Math.max(0.4, (s.rx || 0) / 1048576 || 4);
-    const curTx = Math.max(0.2, (s.tx || 0) / 1048576 || 1.5);
-    const capRx = Math.max(curRx * 1.6,
-      (s.traffic && s.traffic.peakRx ? s.traffic.peakRx / 1048576 : 0) || 8);
-    const capTx = Math.max(curTx * 1.6,
-      (s.traffic && s.traffic.peakTx ? s.traffic.peakTx / 1048576 : 0) || 3);
-    const rx = [], tx = [], labels = [];
-
-    for (let i = 0; i < n; i++) {
-      const shape = isToday
-        ? 0.28 + 0.72 * Math.max(0, Math.sin((i + 1) / (n + 1) * Math.PI))
-        : 0.42 + 0.58 * Math.abs(Math.sin((i + 1) * 1.13));
-      const jitter = 0.82 + 0.28 * Math.abs(Math.sin(i * 2.17 + 0.6));
-      rx.push(Math.max(0.05, capRx * shape * jitter));
-      tx.push(Math.max(0.05, capTx * shape * jitter *
-        (0.7 + 0.3 * Math.abs(Math.cos(i * 1.9)))));
-
-      if (isToday) {
-        const d = new Date(now.getTime() - (n - 1 - i) * 2 * 3600000);
-        labels.push(String(d.getHours()).padStart(2, '0') + ':00');
-      } else {
-        const d = new Date(now.getTime() - (n - 1 - i) * 86400000);
-        labels.push((d.getMonth() + 1) + '/' + d.getDate());
+    if (Array.isArray(ext) && ext.length >= 7) {
+      const tail = ext.slice(-7);
+      tail.forEach((row, i) => {
+        const d = new Date(now.getTime() - (6 - i) * 86400000);
+        rx.push(Number(row.rxBytes != null ? row.rxBytes : row.rx) || 0);
+        tx.push(Number(row.txBytes != null ? row.txBytes : row.tx) || 0);
+        labels.push(WD[d.getDay()]);
+        dates.push(String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+      });
+    } else {
+      /* Daily volume derived from the live average rate with a 32% duty cycle,
+         so a 2 MB/s link yields tens of GB/day instead of an implausible 170 GB. */
+      const avgRx = Math.max(0.2, (Number(s.rx) || 0) / 1048576 || 2.2);
+      const avgTx = Math.max(0.08, (Number(s.tx) || 0) / 1048576 || 0.7);
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(now.getTime() - (6 - i) * 86400000);
+        const shape = 0.42 + 0.58 * Math.abs(Math.sin((i + 1) * 1.13 + 0.4));
+        const jitter = 0.86 + 0.2 * Math.abs(Math.cos(i * 2.17));
+        rx.push(avgRx * 1048576 * 86400 * 0.32 * shape * jitter);
+        tx.push(avgTx * 1048576 * 86400 * 0.32 * shape *
+          (0.8 + 0.25 * Math.abs(Math.sin(i * 1.7))));
+        labels.push(WD[d.getDay()]);
+        dates.push(String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
       }
     }
-    return { rx: rx, tx: tx, labels: labels };
+    let peakIndex = 0;
+    for (let i = 1; i < labels.length; i++) {
+      if ((rx[i] + tx[i]) > (rx[peakIndex] + tx[peakIndex])) peakIndex = i;
+    }
+    return { rx, tx, labels, dates, peakIndex };
   }
 
   function peakText(series, fallback) {
@@ -98,10 +145,12 @@
        desktop row even in English.  Full phrases ("Download / Upload") made
        .fl-tools wrap and dropped the segment onto a second line. */
     const fLabel = F.el('span', '', F._('全部流量')); fBtn.appendChild(fLabel);
+    const hideTips = () => { todayChart.hideTip(); weekChart.hideTip(); };
     fBtn.onclick = () => {
       filter = filter === 'both' ? 'rx' : (filter === 'rx' ? 'tx' : 'both');
       fLabel.textContent = filter === 'both' ? F._('全部流量') : (filter === 'rx' ? F._('仅下载') : F._('仅上传'));
       fBtn.classList.toggle('is-on', filter !== 'both');
+      hideTips();
       updateChart();
     };
 
@@ -111,6 +160,7 @@
       b.type = 'button'; b.dataset.v = v;
       b.onclick = () => {
         range = v;
+        hideTips();
         F.$$('.fl-seg', seg).forEach(x => x.classList.toggle('is-active', x.dataset.v === v));
         updateChart();
       };
@@ -120,12 +170,20 @@
     head.appendChild(tools);
     sec.appendChild(head);
 
-    /* 15 分钟 -> dual area curves; 今天 / 7 天 -> grouped bar chart */
+    /* 15 分钟 -> live dual area waves (untouched);
+       今天 -> smooth 24h area + peak envelope; 7 天 -> stacked capsule bars. */
+    trafficSec = sec;
     const wrap = F.el('div', 'fl-chart-wrap');
-    areaChart = F.AreaChart({ width: 1000, height: 300, max: 128 });
-    barChart = F.BarChart({ width: 1000, height: 300, max: 128 });
+    /* Render-layer softening + eased axis + live endpoint dot; raw snapshot
+       rates and the 1s refresh cadence stay untouched. */
+    areaChart = F.AreaChart({
+      width: 1000, height: 300, max: 128,
+      easeMax: true, soften: true, liveDot: true
+    });
+    todayChart = F.TodayChart({ width: 1000, height: 300, max: 128, wrap: wrap });
+    weekChart = F.WeekChart({ width: 1000, height: 300, max: 1, wrap: wrap });
     areaChart.el.classList.add('is-active');
-    F.add(wrap, [areaChart.el, barChart.el]);
+    F.add(wrap, [areaChart.el, todayChart.el, weekChart.el]);
     sec.appendChild(wrap);
 
     const peaks = F.el('div', 'fl-peaks');
@@ -133,44 +191,62 @@
     elTxPeak = F.el('span', 'mono', '');
     F.add(peaks, [F.el('span', 'fl-peak-label', F._('峰值下载：')), elRxPeak, F.el('span', 'fl-peak-sep', '·'), F.el('span', 'fl-peak-label', F._('峰值上传：')), elTxPeak]);
     sec.appendChild(peaks);
+    elSummary = F.el('div', 'fl-week-summary', '');
+    sec.appendChild(elSummary);
     return sec;
   }
 
   function updateChart() {
-    if (!areaChart || !barChart) return;
+    if (!areaChart || !todayChart || !weekChart) return;
     const s = F.snapshot();
-    const isBar = range !== '15m';
-    let rx, tx, labels;
+    areaChart.el.classList.toggle('is-active', range === '15m');
+    todayChart.el.classList.toggle('is-active', range === 'today');
+    weekChart.el.classList.toggle('is-active', range === '7d');
+    if (trafficSec) trafficSec.classList.toggle('is-week', range === '7d');
 
-    if (isBar) {
-      const b = bucketSeries(s, range);
-      rx = b.rx; tx = b.tx; labels = b.labels;
-    } else {
-      rx = smoothSeries((s.traffic.rx || []).slice(), 5);
-      tx = smoothSeries((s.traffic.tx || []).slice(), 5);
-      labels = timeLabels(rx.length || tx.length || 1, 15);
+    if (range === 'today') {
+      const b = hourlySeries(s);
+      let rx = b.rx, tx = b.tx, rxPeak = b.rxPeak, txPeak = b.txPeak;
+      if (filter === 'rx') { tx = []; txPeak = []; }
+      if (filter === 'tx') { rx = []; rxPeak = []; }
+      const all = rx.concat(tx, rxPeak, txPeak);
+      const max = Math.max(0.5, Math.max.apply(null, all.length ? all : [0.5]) * 1.12);
+      todayChart.update({ rx: rx, tx: tx, rxPeak: rxPeak, txPeak: txPeak,
+                          labels: b.labels, ticks: b.ticks, max: max });
+      elRxPeak.textContent = peakText(rxPeak.length ? rxPeak : rx);
+      elTxPeak.textContent = peakText(txPeak.length ? txPeak : tx);
+      elSummary.textContent = '';
+      return;
     }
+    if (range === '7d') {
+      const w = weeklySeries(s);
+      const rx = filter === 'tx' ? w.rx.map(() => 0) : w.rx;
+      const tx = filter === 'rx' ? w.tx.map(() => 0) : w.tx;
+      const totals = rx.map((v, i) => v + (tx[i] || 0));
+      const max = Math.max(1, Math.max.apply(null, totals.length ? totals : [1]) * 1.18);
+      weekChart.update({ rx: rx, tx: tx, labels: w.labels, dates: w.dates,
+                         peakIndex: w.peakIndex, max: max });
+      elRxPeak.textContent = F.bytes(Math.max.apply(null, rx.length ? rx : [0]));
+      elTxPeak.textContent = F.bytes(Math.max.apply(null, tx.length ? tx : [0]));
+      const weekTotal = totals.reduce((a, b) => a + b, 0);
+      elSummary.textContent = F.fmt(F._('本周总流量: %s · 日均: %s'),
+        F.bytes(weekTotal), F.bytes(weekTotal / 7));
+      return;
+    }
+    /* 15 分钟 — live dual area wave; 18% top breathing room above the
+       window's real peak so the crest never hugs the top dashed guide. */
+    let rx = smoothSeries((s.traffic.rx || []).slice(), 5);
+    let tx = smoothSeries((s.traffic.tx || []).slice(), 5);
+    const labels = timeLabels(rx.length || tx.length || 1, 15);
     if (filter === 'rx') tx = [];
     if (filter === 'tx') rx = [];
-
-    /* Auto-scale so the curve/bars always fill the plot, whatever the real
-       router rate is (a 3 Mbps link must not look flat on a 128 Mbps axis). */
     const all = (rx || []).concat(tx || []);
     const dataMax = Math.max(0.1, Math.max.apply(null, all.length ? all : [0.1]));
-    const max = Math.max(0.5, dataMax * 1.12);
-
-    areaChart.el.classList.toggle('is-active', !isBar);
-    barChart.el.classList.toggle('is-active', isBar);
-    if (isBar) barChart.update(rx, tx, max, labels);
-    else areaChart.update(rx, tx, max, labels);
-
-    if (isBar) {
-      elRxPeak.textContent = peakText(rx);
-      elTxPeak.textContent = peakText(tx);
-    } else {
-      elRxPeak.textContent = F.rate(s.traffic.peakRx);
-      elTxPeak.textContent = F.rate(s.traffic.peakTx);
-    }
+    const max = Math.max(0.5, dataMax * 1.18);
+    areaChart.update(rx, tx, max, labels);
+    elRxPeak.textContent = F.rate(s.traffic.peakRx);
+    elTxPeak.textContent = F.rate(s.traffic.peakTx);
+    elSummary.textContent = '';
   }
 
   function infoPanel() {

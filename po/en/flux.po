@@ -1325,3 +1325,21 @@ msgstr "Cores"
 
 msgid "架构"
 msgstr "Architecture"
+
+msgid "平均下载"
+msgstr "Avg Download"
+
+msgid "平均上传"
+msgstr "Avg Upload"
+
+msgid "下载流量"
+msgstr "Download"
+
+msgid "上传流量"
+msgstr "Upload"
+
+msgid "总流量"
+msgstr "Total"
+
+msgid "本周总流量: %s · 日均: %s"
+msgstr "Weekly total: %s · Daily avg: %s"

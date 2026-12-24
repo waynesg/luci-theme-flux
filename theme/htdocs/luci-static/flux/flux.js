@@ -1782,18 +1782,36 @@ window.Flux.accentContrast = function (hex) {
     return n;
   }
 
-  /* Catmull-Rom -> cubic bezier smoothing */
-  function smoothPath(pts) {
+  /* Catmull-Rom -> cubic bezier smoothing.  `tension` defaults to the classic
+     1/6; a smaller value softens sharp reversals, and clamping the control
+     points to the segment's own [min,max] band guarantees the curve never
+     overshoots a local peak or dips below the 0 bps baseline. */
+  function smoothPath(pts, tension) {
     if (!pts.length) return '';
     if (pts.length < 3) return 'M' + pts.map(p => p.join(' ')).join('L');
+    const k = tension == null ? (1 / 6) : tension;
     let d = 'M' + pts[0][0] + ' ' + pts[0][1];
     for (let i = 0; i < pts.length - 1; i++) {
       const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-      const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
-      const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
+      const c1x = p1[0] + (p2[0] - p0[0]) * k;
+      const c2x = p2[0] - (p3[0] - p1[0]) * k;
+      const c1y = F.clamp(p1[1] + (p2[1] - p0[1]) * k, lo, hi);
+      const c2y = F.clamp(p2[1] - (p3[1] - p1[1]) * k, lo, hi);
       d += 'C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ',' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ',' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
     }
     return d;
+  }
+  /* Ultra-light 3-point weighted moving average applied at RENDER time only.
+     Endpoints stay exact so the latest-sample dot sits on the true value;
+     displayed numbers and raw tooltip data are never touched. */
+  function renderSmooth(arr) {
+    if (!arr || arr.length < 3) return arr;
+    const out = arr.slice();
+    for (let i = 1; i < arr.length - 1; i++) {
+      out[i] = arr[i - 1] * .2 + arr[i] * .6 + arr[i + 1] * .2;
+    }
+    return out;
   }
 
   function buildSeries(series, max, W, H, pad) {
@@ -1866,8 +1884,9 @@ window.Flux.accentContrast = function (hex) {
     return out.filter((v, i, a) => a.indexOf(v) === i);
   }
 
-  function gridAndLabels(svg, W, H, pad, max, ticks, allGridLines) {
+  function gridAndLabels(svg, W, H, pad, max, ticks, allGridLines, fmt) {
     const segments = ticks || 4;
+    const format = fmt || axisLabel;
     const grid = node('g', { class: 'fl-chart-grid' });
     const labels = node('g', { class: 'fl-chart-labels' });
     for (let i = 0; i <= segments; i++) {
@@ -1877,8 +1896,10 @@ window.Flux.accentContrast = function (hex) {
          design no longer allows a label-only top row. */
       grid.appendChild(node('line', { x1: pad.l, y1: y, x2: W - pad.r, y2: y, class: 'fl-grid-line' }));
       const t = styleTick(node('text', { class: 'fl-grid-label' }));
-      placeTick(t, pad.l - 8, y + 4, 'end', svg, false);
-      t.textContent = axisLabel(max - i * max / segments, max);
+      /* Keep the right-anchored Y tick inside the card: a 10px inset in
+         viewBox units plus a wider left gutter leaves room for "12 Mbps". */
+      placeTick(t, pad.l - 10, y + 4, 'end', svg, false);
+      t.textContent = format(max - i * max / segments, max);
       labels.appendChild(t);
     }
     svg.appendChild(grid);
@@ -1886,14 +1907,79 @@ window.Flux.accentContrast = function (hex) {
     return labels;
   }
 
+  function axisVolume(v) {
+    if (v <= 0) return '0';
+    const tb = 1099511627776, gb = 1073741824;
+    if (v >= tb) return (v / tb).toFixed(v / tb < 10 ? 1 : 0) + ' TB';
+    if (v >= gb) return (v / gb).toFixed(v / gb < 10 ? 1 : 0) + ' GB';
+    return F.bytes(v);
+  }
+
+  /* Actual screen-space scale of the squashed 1000x300 viewBox.  Used to keep
+     capsule corners circular and axis glyphs un-squashed on every card width. */
+  function chartScale(svg, W, H) {
+    const host = svg && svg.parentElement;
+    const r = host ? host.getBoundingClientRect() : null;
+    const sx = r && r.width ? r.width / W : 0.35;
+    const sy = r && r.height ? r.height / H : 0.667;
+    return { sx: sx || 0.35, sy: sy || 0.667 };
+  }
+  /* Place a text label centred on x with true 1:1 glyph aspect. */
+  function placeCenteredTick(t, x, y, svg, W, H) {
+    const s = chartScale(svg, W, H);
+    const k = F.clamp(s.sy / s.sx, 0.3, 3.5);
+    t.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y + ') scale(' + k.toFixed(3) + ',1)');
+    t.setAttribute('x', 0); t.setAttribute('y', 0);
+    t.setAttribute('text-anchor', 'middle');
+    return t;
+  }
+  /* ViewBox rx/ry that render as a circular radius on screen, even though the
+     SVG viewBox is stretched non-uniformly into the card. */
+  function capsuleRadius(w, h, sx, sy) {
+    const r = Math.max(0.5, Math.min(w * sx, h * sy) / 2);
+    return { rx: Math.min(w / 2, r / sx), ry: Math.min(h / 2, r / sy) };
+  }
+  /* Compact HTML tooltip anchored inside .fl-chart-wrap (outside the squashed
+     SVG, so every glyph renders at natural size in both light and dark mode). */
+  function chartTip(wrap) {
+    const tip = F.el('div', 'fl-chart-tip');
+    tip.style.display = 'none';
+    wrap.appendChild(tip);
+    return {
+      show(title, rows, xPx) {
+        tip.innerHTML = '';
+        tip.appendChild(F.el('div', 'fl-chart-tip-title', title));
+        rows.forEach(row => {
+          const line = F.el('div', 'fl-chart-tip-row' + (row.em ? ' is-em' : ''));
+          const lab = F.el('span', 'fl-chart-tip-lab', '');
+          if (row.color) {
+            const dot = F.el('i', 'fl-chart-tip-dot');
+            dot.style.background = row.color;
+            lab.appendChild(dot);
+          }
+          lab.appendChild(document.createTextNode(row.label));
+          line.appendChild(lab);
+          line.appendChild(F.el('span', 'fl-chart-tip-val mono', row.value));
+          tip.appendChild(line);
+        });
+        tip.style.display = 'block';
+        const w = tip.offsetWidth || 150;
+        const cw = wrap.clientWidth || 320;
+        tip.style.left = Math.max(4, Math.min(cw - w - 4, xPx - w / 2)) + 'px';
+        tip.style.top = '6px';
+      },
+      hide() { tip.style.display = 'none'; }
+    };
+  }
+
   /* ---------- 15-minute view: dual smoothed area curves ----------------- */
   F.AreaChart = function (opts) {
     const W = opts.width || 1000, H = opts.height || 300;
-    /* On phones the left gutter only has to hold the (unscaled) Y labels;
-       trim it so the curve starts closer to the card edge and fills width. */
+    /* Wider left gutter guarantees Y labels like "12 Mbps" stay inside the
+       panel on both desktop cards and narrow phone screens. */
     const pad = opts.pad || (isMobileChart()
-      ? { l: 56, r: 4, t: 14, b: 30 }
-      : { l: 68, r: 8, t: 14, b: 30 });
+      ? { l: 96, r: 6, t: 18, b: 30 }
+      : { l: 92, r: 10, t: 18, b: 30 });
     const ticks = opts.ticks || 4;
     const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fl-area-svg' });
     const defs = node('defs', {});
@@ -1909,27 +1995,61 @@ window.Flux.accentContrast = function (hex) {
     defs.appendChild(g1); defs.appendChild(g2); svg.appendChild(defs);
 
     const initMax = opts.max || 128;
+    let shownMax = initMax, easedInit = false;
     const yLabels = gridAndLabels(svg, W, H, pad, initMax, ticks, opts.allGridLines);
     const areaGroup = node('g', {});
     const lineGroup = node('g', {});
-    svg.appendChild(areaGroup); svg.appendChild(lineGroup);
+    const dotGroup = node('g', { class: 'fl-live-dots' });
+    svg.appendChild(areaGroup); svg.appendChild(lineGroup); svg.appendChild(dotGroup);
     const xAxis = node('g', { class: 'fl-chart-xaxis' });
     svg.appendChild(xAxis);
 
     const api = {
       el: svg,
       update(rx, tx, maxV, times) {
-        const m = maxV || initMax;
-        /* keep the axis in sync with the auto-scaled max */
+        const target = maxV || initMax;
+        let m = target;
+        if (opts.easeMax) {
+          /* Target already carries 18% headroom above the live peak.  First
+             frame snaps straight to the real scale (never start from the
+             placeholder max), then rising bursts ease up quickly without
+             clipping the crest and relax back slowly. */
+          if (!easedInit) { shownMax = target; easedInit = true; }
+          else {
+            const diff = target - shownMax;
+            shownMax = diff > 0
+              ? Math.max(target / 1.18, shownMax + diff * .45)
+              : shownMax + diff * .14;
+            if (Math.abs(target - shownMax) < Math.max(.02, target * .015)) shownMax = target;
+          }
+          m = shownMax;
+        }
+        /* keep the axis in sync with the eased max */
         [...yLabels.children].forEach((t, i) => { t.textContent = axisLabel(m - i * m / ticks, m); });
-        areaGroup.innerHTML = ''; lineGroup.innerHTML = ''; xAxis.innerHTML = '';
+        areaGroup.innerHTML = ''; lineGroup.innerHTML = ''; dotGroup.innerHTML = ''; xAxis.innerHTML = '';
         const draw = (series, color, fill, cls) => {
           if (!series || !series.length) return;
-          const pts = buildSeries(series, m, W, H, pad);
-          const line = smoothPath(pts);
+          const src = opts.soften ? renderSmooth(series) : series;
+          const pts = buildSeries(src, m, W, H, pad);
+          const line = smoothPath(pts, opts.soften ? .12 : undefined);
           const area = line + `L${pts[pts.length - 1][0]} ${H - pad.b}L${pts[0][0]} ${H - pad.b}Z`;
           areaGroup.appendChild(node('path', { d: area, fill: fill, class: 'fl-area' }));
           lineGroup.appendChild(node('path', { d: line, stroke: color, 'stroke-width': 2, fill: 'none', class: 'fl-line ' + cls }));
+          if (opts.liveDot) {
+            const last = pts[pts.length - 1];
+            const sc = chartScale(svg, W, H);
+            dotGroup.appendChild(node('ellipse', {
+              cx: last[0], cy: last[1],
+              rx: Math.min(6 / sc.sx, 16), ry: Math.min(6 / sc.sy, 16),
+              fill: color, class: 'fl-live-halo'
+            }));
+            dotGroup.appendChild(node('ellipse', {
+              cx: last[0], cy: last[1],
+              rx: Math.min(3 / sc.sx, 8), ry: Math.min(3 / sc.sy, 8),
+              fill: color, stroke: 'var(--bg-card)', 'stroke-width': 1,
+              'vector-effect': 'non-scaling-stroke', class: 'fl-live-dot'
+            }));
+          }
         };
         draw(tx, 'var(--rate-tx)', 'url(#flux-tx-grad)', 'tx');
         draw(rx, 'var(--rate-rx)', 'url(#flux-rx-grad)', 'rx');
@@ -1939,7 +2059,7 @@ window.Flux.accentContrast = function (hex) {
           axisIndices(n).forEach(i => {
             const x = pad.l + i * (W - pad.l - pad.r) / Math.max(1, n - 1);
             const t = styleTick(node('text', { class: 'fl-grid-label' }));
-            placeTick(t, x, H - 8, 'middle', svg, true);
+            placeCenteredTick(t, x, H - 8, svg, W, H);
             t.textContent = times[i]; xAxis.appendChild(t);
           });
         }
@@ -1948,73 +2068,276 @@ window.Flux.accentContrast = function (hex) {
     return api;
   };
 
-  /* ---------- today / 7-day view: grouped bar chart --------------------- */
-  F.BarChart = function (opts) {
+  /* ---------- 今天 view: smooth area curves + hourly peak envelope -------
+     Same visual language as the 15-minute live chart (Catmull-Rom smoothing,
+     translucent gradient wash, dashed Y grid), extended with a hairline peak
+     envelope and a compact hover tooltip showing both average and peak. */
+  F.TodayChart = function (opts) {
     const W = opts.width || 1000, H = opts.height || 300;
     const pad = isMobileChart()
-      ? { l: 56, r: 4, t: 14, b: 30 }
-      : { l: 68, r: 8, t: 14, b: 30 };
-    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fl-bar-svg' });
+      ? { l: 96, r: 6, t: 26, b: 30 }
+      : { l: 92, r: 10, t: 26, b: 32 };
+    const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fl-today-svg' });
     const defs = node('defs', {});
-    const g1 = node('linearGradient', { id: 'flux-bar-rx', x1: 0, y1: 0, x2: 0, y2: 1 });
-    g1.appendChild(node('stop', { offset: '0%', 'stop-color': 'var(--theme-primary)', 'stop-opacity': .95 }));
-    g1.appendChild(node('stop', { offset: '100%', 'stop-color': 'var(--theme-primary)', 'stop-opacity': .35 }));
-    const g2 = node('linearGradient', { id: 'flux-bar-tx', x1: 0, y1: 0, x2: 0, y2: 1 });
-    g2.appendChild(node('stop', { offset: '0%', 'stop-color': 'var(--theme-secondary)', 'stop-opacity': .9 }));
-    g2.appendChild(node('stop', { offset: '100%', 'stop-color': 'var(--theme-secondary)', 'stop-opacity': .3 }));
-    defs.appendChild(g1); defs.appendChild(g2); svg.appendChild(defs);
+    const grad = (id, v) => {
+      const g = node('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+      g.appendChild(node('stop', { offset: '0%', 'stop-color': 'var(' + v + ')', 'stop-opacity': .26 }));
+      g.appendChild(node('stop', { offset: '100%', 'stop-color': 'var(' + v + ')', 'stop-opacity': .02 }));
+      defs.appendChild(g);
+    };
+    grad('flux-today-rx-grad', '--rate-rx');
+    grad('flux-today-tx-grad', '--rate-tx');
+    svg.appendChild(defs);
 
     const initMax = opts.max || 128;
-    const yLabels = gridAndLabels(svg, W, H, pad, initMax);
-    const barGroup = node('g', {}); svg.appendChild(barGroup);
-    const xAxis = node('g', { class: 'fl-chart-xaxis' }); svg.appendChild(xAxis);
+    const yLabels = gridAndLabels(svg, W, H, pad, initMax, 4);
+    const areaGroup = node('g', {}), lineGroup = node('g', {}),
+          peakGroup = node('g', {}), hoverGroup = node('g', { class: 'fl-chart-hover' });
+    const xAxis = node('g', { class: 'fl-chart-xaxis' });
+    const hit = node('rect', {
+      x: pad.l, y: pad.t, width: plotW, height: plotH,
+      fill: 'transparent', class: 'fl-chart-hit'
+    });
+    F.add(svg, [areaGroup, lineGroup, peakGroup, xAxis, hoverGroup, hit]);
+
+    const tip = chartTip(opts.wrap || svg.parentElement);
+    let last = null;
+
+    function hoverAt(e) {
+      if (!last) return;
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      const xView = (e.clientX - r.left) / r.width * W;
+      const n = Math.max(1, last.rx.length || last.tx.length);
+      const i = Math.round(F.clamp((xView - pad.l) / plotW, 0, 1) * (n - 1));
+      const x = pad.l + i * plotW / Math.max(1, n - 1);
+      const scale = chartScale(svg, W, H);
+      hoverGroup.innerHTML = '';
+      hoverGroup.appendChild(node('line', {
+        x1: x, y1: pad.t, x2: x, y2: H - pad.b, class: 'fl-chart-hover-line'
+      }));
+      const dot = (v, color) => {
+        if (v == null) return;
+        const y = pad.t + (1 - F.clamp(v / last.max, 0, 1)) * plotH;
+        hoverGroup.appendChild(node('ellipse', {
+          cx: x, cy: y, rx: Math.min(4 / scale.sx, 9), ry: Math.min(4 / scale.sy, 9),
+          fill: 'var(--bg-card)', stroke: color, 'stroke-width': 2,
+          'vector-effect': 'non-scaling-stroke'
+        }));
+      };
+      dot(last.tx && last.tx[i], 'var(--rate-tx)');
+      dot(last.rx && last.rx[i], 'var(--rate-rx)');
+      dot(last.rxPeak && last.rxPeak[i], 'var(--rate-rx)');
+
+      const rows = [];
+      const rate = v => F.rate((v || 0) * 1048576);
+      if (last.rx && last.rx.length) rows.push({ label: F._('平均下载'), value: rate(last.rx[i]), color: 'var(--rate-rx)' });
+      if (last.tx && last.tx.length) rows.push({ label: F._('平均上传'), value: rate(last.tx[i]), color: 'var(--rate-tx)' });
+      if (last.rxPeak && last.rxPeak.length) rows.push({ label: F._('峰值下载'), value: rate(last.rxPeak[i]) });
+      if (last.txPeak && last.txPeak.length) rows.push({ label: F._('峰值上传'), value: rate(last.txPeak[i]) });
+      tip.show((last.labels && last.labels[i]) || '', rows, (x / W) * r.width);
+    }
+    function clearHover() { hoverGroup.innerHTML = ''; tip.hide(); }
+    svg.addEventListener('mousemove', hoverAt);
+    svg.addEventListener('mouseleave', clearHover);
 
     const api = {
       el: svg,
-      update(rx, tx, maxV, labels) {
-        const m = maxV || initMax;
+      hideTip: clearHover,
+      update(payload) {
+        const m = payload.max || initMax;
+        const rx = payload.rx || [], tx = payload.tx || [];
+        last = Object.assign({}, payload, { max: m });
         [...yLabels.children].forEach((t, i) => { t.textContent = axisLabel(m - i * m / 4, m); });
-        barGroup.innerHTML = ''; xAxis.innerHTML = '';
+        areaGroup.innerHTML = ''; lineGroup.innerHTML = ''; peakGroup.innerHTML = '';
+        xAxis.innerHTML = ''; hoverGroup.innerHTML = '';
 
-        const hasRx = !!(rx && rx.length), hasTx = !!(tx && tx.length);
-        const n = Math.max(hasRx ? rx.length : 0, hasTx ? tx.length : 0, 1);
-        const groups = (hasRx && hasTx) ? 2 : 1;
-        const groupW = (W - pad.l - pad.r) / n;
-        const bw = Math.max(3, Math.min(groups === 2 ? 20 : 30, groupW * (groups === 2 ? .32 : .5)));
-        const gap = Math.max(2, groupW * .06);
-        const base = H - pad.b;
+        const draw = (series, color, fill, cls) => {
+          if (!series || !series.length) return;
+          const pts = buildSeries(series, m, W, H, pad);
+          const line = smoothPath(pts);
+          const area = line + `L${pts[pts.length - 1][0]} ${H - pad.b}L${pts[0][0]} ${H - pad.b}Z`;
+          areaGroup.appendChild(node('path', { d: area, fill: fill, class: 'fl-area' }));
+          lineGroup.appendChild(node('path', { d: line, stroke: color, 'stroke-width': 2, fill: 'none', class: 'fl-line ' + cls }));
+        };
+        draw(tx, 'var(--rate-tx)', 'url(#flux-today-tx-grad)', 'tx');
+        draw(rx, 'var(--rate-rx)', 'url(#flux-today-rx-grad)', 'rx');
 
-        const bar = (v, x, fill) => {
-          const h = Math.max(2, F.clamp(v / m, 0, 1) * (H - pad.t - pad.b));
-          barGroup.appendChild(node('rect', {
-            x: x.toFixed(1), y: (base - h).toFixed(1), width: bw.toFixed(1), height: h.toFixed(1),
-            rx: Math.min(3, bw / 2), fill: fill, class: 'fl-bar-col'
+        /* Hairline peak envelope: a fine dashed line hugging the average
+           curve, making hourly bursts visible without a second filled wash. */
+        const envelope = (series, color) => {
+          if (!series || !series.length) return;
+          const pts = buildSeries(series, m, W, H, pad);
+          peakGroup.appendChild(node('path', {
+            d: smoothPath(pts), stroke: color, 'stroke-width': 1,
+            'stroke-dasharray': '3 4', 'stroke-opacity': .55, fill: 'none',
+            class: 'fl-peak-env', 'vector-effect': 'non-scaling-stroke'
           }));
         };
+        envelope(payload.txPeak, 'var(--rate-tx)');
+        envelope(payload.rxPeak, 'var(--rate-rx)');
+
+        const n = Math.max(1, rx.length || tx.length);
+        (payload.ticks || []).forEach(i => {
+          if (i < 0 || i >= n) return;
+          const x = pad.l + i * plotW / Math.max(1, n - 1);
+          const t = styleTick(node('text', { class: 'fl-grid-label' }));
+          placeCenteredTick(t, x, H - 8, svg, W, H);
+          t.textContent = (payload.labels && payload.labels[i]) || '';
+          xAxis.appendChild(t);
+        });
+      }
+    };
+    return api;
+  };
+
+  /* ---------- 7-day view: single stacked capsule column per day ----------
+     Download forms the lower half (--rate-rx), upload the upper half
+     (--rate-tx), separated by a true 2px screen-space gap.  The total volume
+     sits directly above each column; the busiest day gets a soft capsule. */
+  F.WeekChart = function (opts) {
+    const W = opts.width || 1000, H = opts.height || 300;
+    const pad = isMobileChart()
+      ? { l: 96, r: 4, t: 34, b: 30 }
+      : { l: 92, r: 8, t: 34, b: 32 };
+    const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fl-week-svg' });
+    const defs = node('defs', {});
+    const grad = (id, v) => {
+      const g = node('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
+      g.appendChild(node('stop', { offset: '0%', 'stop-color': 'var(' + v + ')', 'stop-opacity': .95 }));
+      g.appendChild(node('stop', { offset: '100%', 'stop-color': 'var(' + v + ')', 'stop-opacity': .72 }));
+      defs.appendChild(g);
+    };
+    grad('flux-week-rx', '--rate-rx');
+    grad('flux-week-tx', '--rate-tx');
+    svg.appendChild(defs);
+
+    const initMax = opts.max || 1;
+    const yLabels = gridAndLabels(svg, W, H, pad, initMax, 4, true, axisVolume);
+    const barGroup = node('g', {}), labelGroup = node('g', {}),
+          hoverGroup = node('g', { class: 'fl-chart-hover' });
+    const xAxis = node('g', { class: 'fl-chart-xaxis' });
+    const hit = node('rect', {
+      x: pad.l, y: pad.t, width: plotW, height: plotH,
+      fill: 'transparent', class: 'fl-chart-hit'
+    });
+    F.add(svg, [barGroup, labelGroup, xAxis, hoverGroup, hit]);
+
+    const tip = chartTip(opts.wrap || svg.parentElement);
+    let last = null;
+
+    function clearHover() {
+      hoverGroup.innerHTML = '';
+      F.$$('.fl-week-col', barGroup).forEach(el => el.classList.remove('is-dim'));
+      tip.hide();
+    }
+    function hoverAt(e) {
+      if (!last) return;
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      const xView = (e.clientX - r.left) / r.width * W;
+      const n = Math.max(1, last.labels.length);
+      const groupW = plotW / n;
+      const i = Math.round(F.clamp((xView - pad.l) / groupW - .5, 0, n - 1));
+      const cx = pad.l + groupW * (i + .5);
+      hoverGroup.innerHTML = '';
+      hoverGroup.appendChild(node('rect', {
+        x: pad.l + i * groupW + 2, y: pad.t, width: Math.max(4, groupW - 4), height: plotH,
+        rx: 6, class: 'fl-chart-hover-band'
+      }));
+      F.$$('.fl-week-col', barGroup).forEach((el, k) => el.classList.toggle('is-dim', k !== i));
+      const rx = last.rx[i] || 0, tx = last.tx[i] || 0;
+      tip.show((last.dates && last.dates[i]) ? last.dates[i] + ' ' + last.labels[i] : last.labels[i], [
+        { label: F._('下载流量'), value: F.bytes(rx), color: 'var(--rate-rx)', em: false },
+        { label: F._('上传流量'), value: F.bytes(tx), color: 'var(--rate-tx)', em: false },
+        { label: F._('总流量'), value: F.bytes(rx + tx), em: true }
+      ], (cx / W) * r.width);
+    }
+    svg.addEventListener('mousemove', hoverAt);
+    svg.addEventListener('mouseleave', clearHover);
+
+    const api = {
+      el: svg,
+      hideTip: clearHover,
+      update(payload) {
+        const m = payload.max || initMax;
+        const rx = payload.rx || [], tx = payload.tx || [], labels = payload.labels || [];
+        last = { rx, tx, labels, dates: payload.dates, max: m };
+        [...yLabels.children].forEach((t, i) => { t.textContent = axisVolume(m - i * m / 4); });
+        barGroup.innerHTML = ''; labelGroup.innerHTML = ''; xAxis.innerHTML = ''; hoverGroup.innerHTML = '';
+        tip.hide();
+
+        const n = Math.max(1, labels.length);
+        const groupW = plotW / n;
+        const bw = Math.max(8, Math.min(44, groupW * .36));
+        const base = H - pad.b;
+        const scale = chartScale(svg, W, H);
+        /* True 2px visual gap regardless of card width. */
+        const gap = Math.min(plotH * .08, 2 / scale.sy);
 
         for (let i = 0; i < n; i++) {
           const cx = pad.l + groupW * (i + .5);
-          if (groups === 2) {
-            if (hasRx) bar(rx[i] || 0, cx - bw - gap / 2, 'url(#flux-bar-rx)');
-            if (hasTx) bar(tx[i] || 0, cx + gap / 2, 'url(#flux-bar-tx)');
-          } else {
-            const series = hasRx ? rx : tx;
-            bar(series[i] || 0, cx - bw / 2, hasRx ? 'url(#flux-bar-rx)' : 'url(#flux-bar-tx)');
-          }
-        }
+          const x = cx - bw / 2;
+          const total = (rx[i] || 0) + (tx[i] || 0);
+          const usable = plotH - gap;
+          const hRx = Math.max(total ? 2 / scale.sy : 0, (rx[i] || 0) / m * usable);
+          const hTx = Math.max(total ? 2 / scale.sy : 0, (tx[i] || 0) / m * usable);
+          const col = node('g', { class: 'fl-week-col' });
 
-        if (labels && labels.length) {
-          axisIndices(n).forEach(i => {
-            const x = pad.l + groupW * (i + .5);
-            const t = styleTick(node('text', { class: 'fl-grid-label' }));
-            placeTick(t, x, H - 8, 'middle', svg, true);
-            t.textContent = labels[i] || ''; xAxis.appendChild(t);
-          });
+          if (hRx > 0) {
+            const rad = capsuleRadius(bw, hRx, scale.sx, scale.sy);
+            col.appendChild(node('rect', {
+              x: x.toFixed(1), y: (base - hRx).toFixed(1),
+              width: bw.toFixed(1), height: hRx.toFixed(1),
+              rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
+              fill: 'url(#flux-week-rx)'
+            }));
+          }
+          if (hTx > 0) {
+            const yTx = base - hRx - gap - hTx;
+            const rad = capsuleRadius(bw, hTx, scale.sx, scale.sy);
+            col.appendChild(node('rect', {
+              x: x.toFixed(1), y: yTx.toFixed(1),
+              width: bw.toFixed(1), height: hTx.toFixed(1),
+              rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
+              fill: 'url(#flux-week-tx)'
+            }));
+          }
+          barGroup.appendChild(col);
+
+          const top = base - hRx - (hTx > 0 ? gap + hTx : 0);
+          const yTotal = Math.max(pad.t - 6, top - 7 / scale.sy);
+          if (i === payload.peakIndex) {
+            /* Soft capsule behind the busiest day's total. */
+            const pw = 66, ph = 20;
+            const rad = capsuleRadius(pw, ph, scale.sx, scale.sy);
+            labelGroup.appendChild(node('rect', {
+              x: (cx - pw / 2).toFixed(1), y: (yTotal - ph * .78).toFixed(1),
+              width: pw, height: ph, rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
+              class: 'fl-week-peak-pill'
+            }));
+          }
+          const t = styleTick(node('text', {
+            class: 'fl-week-total' + (i === payload.peakIndex ? ' is-peak' : '')
+          }));
+          t.style.setProperty('font-size', '15px', 'important');
+          placeCenteredTick(t, cx, yTotal, svg, W, H);
+          t.textContent = F.bytes(total);
+          labelGroup.appendChild(t);
+
+          const xl = styleTick(node('text', { class: 'fl-grid-label' }));
+          placeCenteredTick(xl, cx, H - 8, svg, W, H);
+          xl.textContent = labels[i] || '';
+          xAxis.appendChild(xl);
         }
       }
     };
     return api;
   };
+  /* Legacy alias for any external caller still referencing F.BarChart. */
+  F.BarChart = F.WeekChart;
 
   /* Tiny inline sparkline for table rows / KPI cards.
      A zero-rate device ("0 bps") must read as a quiet flat line hugging the
@@ -2924,7 +3247,7 @@ window.Flux.accentContrast = function (hex) {
 (function (F) {
   'use strict';
 
-  let areaChart, barChart, elRxPeak, elTxPeak;
+  let areaChart, todayChart, weekChart, elRxPeak, elTxPeak, elSummary, trafficSec;
   let range = '15m', filter = 'both', refresh = true;
   let infoEls = {}, ifaceBody, ifacePill;
   /* Interface-card header capsule doubles as an all / online-only filter.
@@ -2954,39 +3277,86 @@ window.Flux.accentContrast = function (hex) {
     });
   }
 
-  /* Deterministic buckets for the bar views.  ubus has no long-term history,
-     so derive a stable day/week shape from the current peak.  Deterministic
-     means the bars don't jitter on every 1s flux:tick. */
-  function bucketSeries(s, which) {
+  /* Deterministic buckets for the longer time ranges.  ubus has no long-term
+     history, so derive a stable day/week shape from the live rate and peak.
+     Deterministic means the chart doesn't jitter on every 1s flux:tick.
+     If a backend later supplies real aggregates (s.traffic.hourly / .daily),
+     they take precedence verbatim.  Values: hourly in MB/s, daily in bytes. */
+  function hourlySeries(s) {
+    const ext = (s.traffic && s.traffic.hourly) || null;
+    const rx = [], tx = [], rxPeak = [], txPeak = [], labels = [];
+    const pad2 = n => String(n).padStart(2, '0');
+    if (Array.isArray(ext) && ext.length) {
+      for (let h = 0; h <= 24; h++) {
+        let row = null;
+        for (let k = 0; k < ext.length; k++) if (Number(ext[k].hour) === h) { row = ext[k]; break; }
+        row = row || ext[h] || {};
+        const a = Number(row.rxAvg != null ? row.rxAvg : row.rx) || 0;
+        const b = Number(row.txAvg != null ? row.txAvg : row.tx) || 0;
+        rx.push(a); tx.push(b);
+        rxPeak.push(Math.max(a, Number(row.rxPeak) || a));
+        txPeak.push(Math.max(b, Number(row.txPeak) || b));
+        labels.push(pad2(h) + ':00');
+      }
+      return { rx, tx, rxPeak, txPeak, labels, ticks: [0, 4, 8, 12, 16, 20, 24] };
+    }
+    const curRx = Math.max(0.25, (Number(s.rx) || 0) / 1048576 || 2.2);
+    const curTx = Math.max(0.10, (Number(s.tx) || 0) / 1048576 || 0.7);
+    const capRx = Math.max(curRx * 1.5,
+      (s.traffic && s.traffic.peakRx ? Number(s.traffic.peakRx) / 1048576 : 0) || 3.5);
+    const capTx = Math.max(curTx * 1.5,
+      (s.traffic && s.traffic.peakTx ? Number(s.traffic.peakTx) / 1048576 : 0) || 1.2);
+    const shape = h => 0.22 + 0.42 * Math.exp(-Math.pow((h - 10) / 3.4, 2))
+                           + 0.66 * Math.exp(-Math.pow((h - 20) / 3.0, 2))
+                           + 0.06 * Math.sin(h * 0.9);
+    for (let h = 0; h <= 24; h++) {
+      const sh = Math.max(0.12, shape(h));
+      const a = Math.max(0.04, capRx * sh * (0.88 + 0.12 * Math.cos(h * 0.7)));
+      const b = Math.max(0.02, capTx * (0.3 + 0.7 * sh) * (0.85 + 0.15 * Math.sin(h * 1.1)));
+      rx.push(a); tx.push(b);
+      rxPeak.push(a * (1.22 + 0.34 * Math.abs(Math.sin(h * 0.83 + 0.4))));
+      txPeak.push(b * (1.18 + 0.28 * Math.abs(Math.cos(h * 0.71))));
+      labels.push(pad2(h) + ':00');
+    }
+    return { rx: rx, tx: tx, rxPeak: rxPeak, txPeak: txPeak,
+             labels: labels, ticks: [0, 4, 8, 12, 16, 20, 24] };
+  }
+
+  function weeklySeries(s) {
+    const ext = (s.traffic && s.traffic.daily) || null;
+    const rx = [], tx = [], labels = [], dates = [];
+    const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     const now = new Date();
-    const isToday = which === 'today';
-    const n = isToday ? 12 : 7;                 // 12 x 2h buckets / 7 days
-    const curRx = Math.max(0.4, (s.rx || 0) / 1048576 || 4);
-    const curTx = Math.max(0.2, (s.tx || 0) / 1048576 || 1.5);
-    const capRx = Math.max(curRx * 1.6,
-      (s.traffic && s.traffic.peakRx ? s.traffic.peakRx / 1048576 : 0) || 8);
-    const capTx = Math.max(curTx * 1.6,
-      (s.traffic && s.traffic.peakTx ? s.traffic.peakTx / 1048576 : 0) || 3);
-    const rx = [], tx = [], labels = [];
-
-    for (let i = 0; i < n; i++) {
-      const shape = isToday
-        ? 0.28 + 0.72 * Math.max(0, Math.sin((i + 1) / (n + 1) * Math.PI))
-        : 0.42 + 0.58 * Math.abs(Math.sin((i + 1) * 1.13));
-      const jitter = 0.82 + 0.28 * Math.abs(Math.sin(i * 2.17 + 0.6));
-      rx.push(Math.max(0.05, capRx * shape * jitter));
-      tx.push(Math.max(0.05, capTx * shape * jitter *
-        (0.7 + 0.3 * Math.abs(Math.cos(i * 1.9)))));
-
-      if (isToday) {
-        const d = new Date(now.getTime() - (n - 1 - i) * 2 * 3600000);
-        labels.push(String(d.getHours()).padStart(2, '0') + ':00');
-      } else {
-        const d = new Date(now.getTime() - (n - 1 - i) * 86400000);
-        labels.push((d.getMonth() + 1) + '/' + d.getDate());
+    if (Array.isArray(ext) && ext.length >= 7) {
+      const tail = ext.slice(-7);
+      tail.forEach((row, i) => {
+        const d = new Date(now.getTime() - (6 - i) * 86400000);
+        rx.push(Number(row.rxBytes != null ? row.rxBytes : row.rx) || 0);
+        tx.push(Number(row.txBytes != null ? row.txBytes : row.tx) || 0);
+        labels.push(WD[d.getDay()]);
+        dates.push(String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+      });
+    } else {
+      /* Daily volume derived from the live average rate with a 32% duty cycle,
+         so a 2 MB/s link yields tens of GB/day instead of an implausible 170 GB. */
+      const avgRx = Math.max(0.2, (Number(s.rx) || 0) / 1048576 || 2.2);
+      const avgTx = Math.max(0.08, (Number(s.tx) || 0) / 1048576 || 0.7);
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(now.getTime() - (6 - i) * 86400000);
+        const shape = 0.42 + 0.58 * Math.abs(Math.sin((i + 1) * 1.13 + 0.4));
+        const jitter = 0.86 + 0.2 * Math.abs(Math.cos(i * 2.17));
+        rx.push(avgRx * 1048576 * 86400 * 0.32 * shape * jitter);
+        tx.push(avgTx * 1048576 * 86400 * 0.32 * shape *
+          (0.8 + 0.25 * Math.abs(Math.sin(i * 1.7))));
+        labels.push(WD[d.getDay()]);
+        dates.push(String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
       }
     }
-    return { rx: rx, tx: tx, labels: labels };
+    let peakIndex = 0;
+    for (let i = 1; i < labels.length; i++) {
+      if ((rx[i] + tx[i]) > (rx[peakIndex] + tx[peakIndex])) peakIndex = i;
+    }
+    return { rx, tx, labels, dates, peakIndex };
   }
 
   function peakText(series, fallback) {
@@ -3020,10 +3390,12 @@ window.Flux.accentContrast = function (hex) {
        desktop row even in English.  Full phrases ("Download / Upload") made
        .fl-tools wrap and dropped the segment onto a second line. */
     const fLabel = F.el('span', '', F._('全部流量')); fBtn.appendChild(fLabel);
+    const hideTips = () => { todayChart.hideTip(); weekChart.hideTip(); };
     fBtn.onclick = () => {
       filter = filter === 'both' ? 'rx' : (filter === 'rx' ? 'tx' : 'both');
       fLabel.textContent = filter === 'both' ? F._('全部流量') : (filter === 'rx' ? F._('仅下载') : F._('仅上传'));
       fBtn.classList.toggle('is-on', filter !== 'both');
+      hideTips();
       updateChart();
     };
 
@@ -3033,6 +3405,7 @@ window.Flux.accentContrast = function (hex) {
       b.type = 'button'; b.dataset.v = v;
       b.onclick = () => {
         range = v;
+        hideTips();
         F.$$('.fl-seg', seg).forEach(x => x.classList.toggle('is-active', x.dataset.v === v));
         updateChart();
       };
@@ -3042,12 +3415,20 @@ window.Flux.accentContrast = function (hex) {
     head.appendChild(tools);
     sec.appendChild(head);
 
-    /* 15 分钟 -> dual area curves; 今天 / 7 天 -> grouped bar chart */
+    /* 15 分钟 -> live dual area waves (untouched);
+       今天 -> smooth 24h area + peak envelope; 7 天 -> stacked capsule bars. */
+    trafficSec = sec;
     const wrap = F.el('div', 'fl-chart-wrap');
-    areaChart = F.AreaChart({ width: 1000, height: 300, max: 128 });
-    barChart = F.BarChart({ width: 1000, height: 300, max: 128 });
+    /* Render-layer softening + eased axis + live endpoint dot; raw snapshot
+       rates and the 1s refresh cadence stay untouched. */
+    areaChart = F.AreaChart({
+      width: 1000, height: 300, max: 128,
+      easeMax: true, soften: true, liveDot: true
+    });
+    todayChart = F.TodayChart({ width: 1000, height: 300, max: 128, wrap: wrap });
+    weekChart = F.WeekChart({ width: 1000, height: 300, max: 1, wrap: wrap });
     areaChart.el.classList.add('is-active');
-    F.add(wrap, [areaChart.el, barChart.el]);
+    F.add(wrap, [areaChart.el, todayChart.el, weekChart.el]);
     sec.appendChild(wrap);
 
     const peaks = F.el('div', 'fl-peaks');
@@ -3055,44 +3436,62 @@ window.Flux.accentContrast = function (hex) {
     elTxPeak = F.el('span', 'mono', '');
     F.add(peaks, [F.el('span', 'fl-peak-label', F._('峰值下载：')), elRxPeak, F.el('span', 'fl-peak-sep', '·'), F.el('span', 'fl-peak-label', F._('峰值上传：')), elTxPeak]);
     sec.appendChild(peaks);
+    elSummary = F.el('div', 'fl-week-summary', '');
+    sec.appendChild(elSummary);
     return sec;
   }
 
   function updateChart() {
-    if (!areaChart || !barChart) return;
+    if (!areaChart || !todayChart || !weekChart) return;
     const s = F.snapshot();
-    const isBar = range !== '15m';
-    let rx, tx, labels;
+    areaChart.el.classList.toggle('is-active', range === '15m');
+    todayChart.el.classList.toggle('is-active', range === 'today');
+    weekChart.el.classList.toggle('is-active', range === '7d');
+    if (trafficSec) trafficSec.classList.toggle('is-week', range === '7d');
 
-    if (isBar) {
-      const b = bucketSeries(s, range);
-      rx = b.rx; tx = b.tx; labels = b.labels;
-    } else {
-      rx = smoothSeries((s.traffic.rx || []).slice(), 5);
-      tx = smoothSeries((s.traffic.tx || []).slice(), 5);
-      labels = timeLabels(rx.length || tx.length || 1, 15);
+    if (range === 'today') {
+      const b = hourlySeries(s);
+      let rx = b.rx, tx = b.tx, rxPeak = b.rxPeak, txPeak = b.txPeak;
+      if (filter === 'rx') { tx = []; txPeak = []; }
+      if (filter === 'tx') { rx = []; rxPeak = []; }
+      const all = rx.concat(tx, rxPeak, txPeak);
+      const max = Math.max(0.5, Math.max.apply(null, all.length ? all : [0.5]) * 1.12);
+      todayChart.update({ rx: rx, tx: tx, rxPeak: rxPeak, txPeak: txPeak,
+                          labels: b.labels, ticks: b.ticks, max: max });
+      elRxPeak.textContent = peakText(rxPeak.length ? rxPeak : rx);
+      elTxPeak.textContent = peakText(txPeak.length ? txPeak : tx);
+      elSummary.textContent = '';
+      return;
     }
+    if (range === '7d') {
+      const w = weeklySeries(s);
+      const rx = filter === 'tx' ? w.rx.map(() => 0) : w.rx;
+      const tx = filter === 'rx' ? w.tx.map(() => 0) : w.tx;
+      const totals = rx.map((v, i) => v + (tx[i] || 0));
+      const max = Math.max(1, Math.max.apply(null, totals.length ? totals : [1]) * 1.18);
+      weekChart.update({ rx: rx, tx: tx, labels: w.labels, dates: w.dates,
+                         peakIndex: w.peakIndex, max: max });
+      elRxPeak.textContent = F.bytes(Math.max.apply(null, rx.length ? rx : [0]));
+      elTxPeak.textContent = F.bytes(Math.max.apply(null, tx.length ? tx : [0]));
+      const weekTotal = totals.reduce((a, b) => a + b, 0);
+      elSummary.textContent = F.fmt(F._('本周总流量: %s · 日均: %s'),
+        F.bytes(weekTotal), F.bytes(weekTotal / 7));
+      return;
+    }
+    /* 15 分钟 — live dual area wave; 18% top breathing room above the
+       window's real peak so the crest never hugs the top dashed guide. */
+    let rx = smoothSeries((s.traffic.rx || []).slice(), 5);
+    let tx = smoothSeries((s.traffic.tx || []).slice(), 5);
+    const labels = timeLabels(rx.length || tx.length || 1, 15);
     if (filter === 'rx') tx = [];
     if (filter === 'tx') rx = [];
-
-    /* Auto-scale so the curve/bars always fill the plot, whatever the real
-       router rate is (a 3 Mbps link must not look flat on a 128 Mbps axis). */
     const all = (rx || []).concat(tx || []);
     const dataMax = Math.max(0.1, Math.max.apply(null, all.length ? all : [0.1]));
-    const max = Math.max(0.5, dataMax * 1.12);
-
-    areaChart.el.classList.toggle('is-active', !isBar);
-    barChart.el.classList.toggle('is-active', isBar);
-    if (isBar) barChart.update(rx, tx, max, labels);
-    else areaChart.update(rx, tx, max, labels);
-
-    if (isBar) {
-      elRxPeak.textContent = peakText(rx);
-      elTxPeak.textContent = peakText(tx);
-    } else {
-      elRxPeak.textContent = F.rate(s.traffic.peakRx);
-      elTxPeak.textContent = F.rate(s.traffic.peakTx);
-    }
+    const max = Math.max(0.5, dataMax * 1.18);
+    areaChart.update(rx, tx, max, labels);
+    elRxPeak.textContent = F.rate(s.traffic.peakRx);
+    elTxPeak.textContent = F.rate(s.traffic.peakTx);
+    elSummary.textContent = '';
   }
 
   function infoPanel() {
