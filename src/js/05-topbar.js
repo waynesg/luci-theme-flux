@@ -120,7 +120,7 @@
     set: function (mode) {
       mode = mode === 'compact' ? 'compact' : 'detailed';
       try { localStorage.setItem(KPI_KEY, mode); } catch (e) {}
-      if (stripEl) stripEl.dataset.cardStyle = mode;
+      if (stripEl) { stripEl.dataset.cardStyle = mode; stripEl.dataset.kpiMode = mode; }
       if (F.renderTop) F.renderTop();
       document.dispatchEvent(new CustomEvent('flux:kpistylechange', { detail: { style: mode } }));
       return mode;
@@ -194,24 +194,8 @@
     const d = String((wan && wan.natDetail) || '');
     const t = natType(wan);
     if (/symmetric|对称/i.test(d) || /NAT\s*4/i.test(t)) return 'nat-sym';
-    if (natIsVerified(wan) && /NAT\s*1/i.test(t)) return 'nat-full';
+    if (natIsVerified(wan) && (/NAT\s*1/i.test(t) || /full[\s-]?cone|完全/i.test(d))) return 'nat-full';
     return 'nat-plain';
-  }
-  function natCone(wan) {
-    if (natIsCgnatUnverified(wan)) return F._('受限于 CGNAT');
-    if (natType(wan) === 'NAT?') return F._('未验证');
-    if (natIsVerified(wan)) {
-      const d = String((wan && wan.natDetail) || '');
-      if (/full[\s-]?cone|完全/i.test(d) || /NAT\s*1/i.test(String(wan.nat))) return F._('完全锥形');
-      if (/symmetric|对称/i.test(d)) return F._('对称型');
-      if (/restricted|受限/i.test(d)) return F._('端口受限锥形');
-    }
-    /* Legacy snapshot without method info: report generically, never full cone. */
-    return F._('未验证');
-  }
-  function natDesc(wan) {
-    const upnp = /UPnP/i.test(String((wan && wan.natDetail) || '')) ? ' · UPnP' : '';
-    return natCone(wan) + upnp;
   }
   function clientCounts(s) {
     const list = (s.clients || []).filter(x => x.online);
@@ -320,31 +304,51 @@
     const p = loadParts(s);
     return F.fmt(F._('5m: %s · 15m: %s · %d 核'), p.l5.toFixed(2), p.l15.toFixed(2), p.cores);
   }
-  /* v3.9.176 — compact card hero needs a SHORT cone word so it never clips.
-     "Port-Restricted Cone NAT (NAT3)" overflowed the 2-line card; the hero is
-     now "NAT · Port-Restricted" and the detailed cone type moves to the foot.
-     Return an msgid (not a pre-translated string) so it resolves at render. */
-  function natConeShort(wan) {
-    if (natIsCgnatUnverified(wan)) return '受限于 CGNAT';
-    if (natType(wan) === 'NAT?') return '未验证';
-    if (natIsVerified(wan)) {
-      const d = String((wan && wan.natDetail) || '');
-      if (/symmetric|对称/i.test(d)) return '对称型';
-      if (/full/i.test(d) || /NAT\s*1/i.test(String(wan.nat))) return '完全锥形';
-      if (/restricted|受限/i.test(d)) return '端口受限';
-      if (/cone|锥形/i.test(d)) return '锥形';
+  /* Unified NAT card view (compact + detailed).  The hero holds ONLY the short
+     type token ("NAT · CGNAT" / "NAT · NAT1"), a capsule on the right carries
+     the status verdict ("● 受限于连接" / "● 公网直连"), and the foot gives one
+     non-repeating explanation.  Honesty-first: only STUN-verified data may
+     claim a cone type or a direct public mapping. */
+  function natCard(wan, s) {
+    const d = String((wan && wan.natDetail) || '');
+    const t = natType(wan);
+    const verified = natIsVerified(wan);
+    const mappings = (s && s.conntrack || []).length || 0;
+    const verifiedFoot = () => F.fmt(F._('STUN 已验证 · 映射 %d 条'), mappings);
+    const hero = token => F.fmt(F._('NAT · %s'), token);
+
+    if (natIsCgnatUnverified(wan)) {
+      return {
+        hero: hero(F._('CGNAT')), badge: F._('● 受限于连接'),
+        tone: 'warn', foot: F._('无法验证外部映射'), grade: 'nat-plain'
+      };
     }
-    return '未验证';
-  }
-  /* Detailed-mode NAT hero: localize BOTH halves.  natConeEn() used to leak
-     English tokens such as "CGNAT-limited (NAT?)" into the Chinese UI.  The
-     cone word is an msgid (natConeShort) and the raw NAT type is kept only
-     when it carries information (NAT1..NAT4); unknown/NAT? becomes 未验证. */
-  function natHero(wan) {
-    const cone = F._(natConeShort(wan));
-    let nt = natType(wan);
-    if (nt === 'NAT?' || nt === '—' || nt === 'Unverified') nt = F._('未验证');
-    return cone === nt ? cone : `${cone} (${nt})`;
+    if (verified && (/NAT\s*1/i.test(t) || /full[\s-]?cone|完全/i.test(d))) {
+      return {
+        hero: hero('NAT1'), badge: F._('● 公网直连'),
+        tone: 'ok', foot: verifiedFoot(), grade: 'nat-full'
+      };
+    }
+    if (verified && (/symmetric|对称/i.test(d) || /NAT\s*4/i.test(t))) {
+      return {
+        hero: hero(/NAT\s*4/i.test(t) ? 'NAT4' : F._('对称型')),
+        badge: F._('● 对称型'), tone: 'alert',
+        foot: verifiedFoot(), grade: 'nat-sym'
+      };
+    }
+    if (verified) {
+      const cone = /restricted|受限/i.test(d) ? F._('端口受限')
+                 : /cone|锥形/i.test(d) ? F._('锥形')
+                 : F._('受限型');
+      return {
+        hero: hero(cone), badge: F._('● 受限连接'),
+        tone: 'warn', foot: verifiedFoot(), grade: 'nat-plain'
+      };
+    }
+    return {
+      hero: hero(F._('未验证')), badge: F._('● 未验证'),
+      tone: 'live', foot: F._('等待 STUN 验证'), grade: 'nat-plain'
+    };
   }
 
   /* Inline prefix icon shared by both card densities: 14x14, 1.75 stroke.
@@ -352,6 +356,111 @@
      slate ink so the glyph never grows the line box or steals value colour. */
   function kpiIco(id) {
     return F.icon('kpi-' + id, 'kpi-ico', '1.75', 14);
+  }
+
+  /* Shared category labels — used by compact's 10x1 three-tier stack and
+     detailed's top row so both densities speak the exact same vocabulary. */
+  const KPI_CAT = {
+    online: '网络状态', clients: '设备在线', rx: '实时下载', tx: '实时上传',
+    conns: '连接数', temp: 'CPU 温度', mem: '内存占用',
+    netinfo: 'WAN 信息', wan: 'WAN 信息', nat: 'NAT 类型', load: '系统负载'
+  };
+  function kpiCatText(id, s) {
+    if (id === 'temp' && !hasTemp(s)) return F._('CPU 负载');
+    return F._(KPI_CAT[id] || id.toUpperCase());
+  }
+
+  /* Lightweight 34px SVG mini ring for the detailed card's mid row.  The arc
+     follows the theme --accent by default and switches to the warn/alert ink
+     at the same thresholds as the badge, so colour always carries meaning. */
+  function ringLabel(pct) {
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    if (p === 0) return '0%';
+    if (p < 10) return p.toFixed(1) + '%';
+    return Math.round(p) + '%';
+  }
+  function miniRing(pct, color, label) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    const R = 14, C = 2 * Math.PI * R;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 36 36');
+    svg.setAttribute('class', 'kpi-d-ring');
+    svg.setAttribute('aria-hidden', 'true');
+    const track = document.createElementNS(NS, 'circle');
+    track.setAttribute('cx', 18); track.setAttribute('cy', 18); track.setAttribute('r', R);
+    track.setAttribute('class', 'kpi-ring-track');
+    track.setAttribute('transform', 'rotate(-90 18 18)');
+    const arc = document.createElementNS(NS, 'circle');
+    arc.setAttribute('cx', 18); arc.setAttribute('cy', 18); arc.setAttribute('r', R);
+    arc.setAttribute('class', 'kpi-ring-arc');
+    arc.setAttribute('transform', 'rotate(-90 18 18)');
+    arc.setAttribute('stroke', color || 'var(--accent)');
+    arc.setAttribute('stroke-dasharray', (C * p / 100).toFixed(2) + ' ' + C.toFixed(2));
+    svg.appendChild(track);
+    svg.appendChild(arc);
+    /* Center readout stays upright: only the circles are rotated above, so
+       the SVG itself is never rotated and the digits remain horizontal. */
+    const txt = document.createElementNS(NS, 'text');
+    txt.setAttribute('x', 18); txt.setAttribute('y', 18);
+    txt.setAttribute('dy', '.34em'); txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('class', 'kpi-ring-txt');
+    txt.textContent = label || ringLabel(p);
+    svg.appendChild(txt);
+    return svg;
+  }
+  /* Minimal ECG-style pulse line for the network status card, matching the
+     size, stroke and translucent area wash of the download/upload sparklines. */
+  function miniHeartbeat(down) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const W = 96, H = 32, color = down ? 'var(--pill-warn-fg)' : 'var(--ok)';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('class', 'fl-spark kpi-d-pulse');
+    svg.setAttribute('aria-hidden', 'true');
+    const defs = document.createElementNS(NS, 'defs');
+    const g = document.createElementNS(NS, 'linearGradient');
+    g.setAttribute('id', 'fl-pulse-' + Math.random().toString(36).slice(2, 8));
+    g.setAttribute('x1', 0); g.setAttribute('y1', 0); g.setAttribute('x2', 0); g.setAttribute('y2', 1);
+    const st1 = document.createElementNS(NS, 'stop');
+    st1.setAttribute('offset', '0%'); st1.setAttribute('stop-color', color); st1.setAttribute('stop-opacity', '.26');
+    const st2 = document.createElementNS(NS, 'stop');
+    st2.setAttribute('offset', '100%'); st2.setAttribute('stop-color', color); st2.setAttribute('stop-opacity', '.02');
+    g.appendChild(st1); g.appendChild(st2); defs.appendChild(g); svg.appendChild(defs);
+    const d = down
+      ? 'M2 25L94 25'
+      : 'M2 25H24L29 19L34 28L40 6L45 30L50 17L55 25H72L77 19L82 28L88 6L93 30L94 25';
+    const area = document.createElementNS(NS, 'path');
+    area.setAttribute('d', down ? '' : d + `L94 ${H}L2 ${H}Z`);
+    area.setAttribute('fill', 'url(#fl-pulse-grad)');
+    const line = document.createElementNS(NS, 'path');
+    line.setAttribute('d', d);
+    line.setAttribute('stroke', color);
+    line.setAttribute('stroke-width', down ? 1.4 : 2);
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-linejoin', 'round');
+    line.setAttribute('stroke-opacity', down ? .55 : 1);
+    svg.appendChild(area); svg.appendChild(line);
+    return svg;
+  }
+  /* Compact wired/wireless device counts for the right side of the detailed
+     "设备在线" card, balancing the left-aligned hero metric. */
+  function deviceCounts(cl) {
+    const wrap = F.el('span', 'kpi-d-devcounts');
+    [['network', cl.lan], ['wifi', cl.wifi]].forEach(([ico, n]) => {
+      const item = F.el('span', 'kpi-d-devcount');
+      item.appendChild(F.icon(ico, 'kpi-d-dev-ico', '1.75', 13));
+      item.appendChild(F.el('span', 'mono', String(n == null ? 0 : n)));
+      wrap.appendChild(item);
+    });
+    return wrap;
+  }
+  function severityColor(ratio, warnAt, alertAt) {
+    return ratio >= alertAt ? 'var(--pill-alert-fg)'
+         : ratio >= warnAt ? 'var(--pill-warn-fg)'
+         : 'var(--accent)';
   }
 
   /* Privacy-aware formatter: fills a %s/%d template like F.fmt, but wraps the
@@ -461,15 +570,9 @@
         second.appendChild(fmtPrivate(F._('%s · 网关 %s'), [wan.proto, wan.gateway], [1]));
         break;
       case 'nat': {
-        /* v1.0.1 — short hero + honest foot.  When the mapping type could not
-           be verified by STUN (CGNAT upstream, no tool), a UPnP on/off flag is
-           misleading: it describes this box, not the carrier NAT.  Show the
-           verification state instead of asserting a cone type. */
-        const unverified = natIsCgnatUnverified(wan) || natType(wan) === 'NAT?' || !natIsVerified(wan);
-        first = mk(F.fmt(F._('NAT · %s'), F._(natConeShort(wan))), natGrade(wan));
-        second = foot(unverified
-          ? F._('STUN 未验证 · 类型未知')
-          : F.fmt(F._('%s · 已验证'), natType(wan)));
+        const nv = natCard(wan, s);
+        first = mk(nv.hero, nv.grade);
+        second = foot(nv.foot);
         break;
       }
       case 'load': {
@@ -489,7 +592,11 @@
        row is already flex + gap:6px + align-items:center, so the 14px SVG
        sits flush before the value with zero added height. */
     first.insertBefore(kpiIco(id), first.firstChild);
-    F.add(card, [first, second]);
+    /* Third (top) tier of the >=1920px 10x1 compact stack: hidden below that
+       breakpoint so the classic two-tier 60px card is unchanged there. */
+    const catRow = F.el('div', 'kpi-c-cat');
+    F.add(catRow, [kpiIco(id), F.el('span', 'kpi-c-cat-text', kpiCatText(id, s))]);
+    F.add(card, [catRow, first, second]);
   }
 
   /* ---------- Style B: detailed — category / hero metric / detail ------ */
@@ -513,6 +620,7 @@
         main.appendChild(F.el('i', 'fl-dot' + (down ? ' fl-dot-warn' : '')));
         main.appendChild(document.createTextNode(down ? F._('连接中断 · 正在重连...') : (F._('在线 ·') + ' ')));
         if (!down) main.appendChild(F.el('span', 'kpi-ok-word', F._('100% 健康')));
+        extra = miniHeartbeat(!!down);
         if (down) {
           bot.textContent = F._('等待路由器响应');
         } else {
@@ -527,19 +635,20 @@
         cat = F._('设备在线'); badge = F._('● 在线'); badgeTone = 'live';
         main = F.el('span', 'kpi-d-main', F.fmt(F._('%d 台设备在线'), cl.total));
         bot.textContent = F.fmt(F._('%d 台有线 · %d 台无线'), cl.lan, cl.wifi);
+        extra = deviceCounts(cl);
         /* Detailed card keeps its own top row; band badges appended there. */
         if (F.wireless(s)) detailBandBadges = bandBadges(s);
         break;
       case 'rx':
         cat = F._('实时下载');
         main = F.el('span', 'kpi-d-main mono rx', F.rate(s.rx));
-        extra = F.sparkline((s.traffic && s.traffic.rx || []).slice(-28), 'var(--theme-primary)', { width: 96, height: 18, area: true });
+        extra = F.sparkline((s.traffic && s.traffic.rx || []).slice(-28), 'var(--theme-primary)', { width: 96, height: 32, area: true });
         bot.textContent = F.fmt(F._('峰值: %s'), F.rate(s.traffic && s.traffic.peakRx));
         break;
       case 'tx':
         cat = F._('实时上传');
         main = F.el('span', 'kpi-d-main mono tx', F.rate(s.tx));
-        extra = F.sparkline((s.traffic && s.traffic.tx || []).slice(-28), 'var(--theme-secondary)', { width: 96, height: 18, area: true });
+        extra = F.sparkline((s.traffic && s.traffic.tx || []).slice(-28), 'var(--theme-secondary)', { width: 96, height: 32, area: true });
         bot.textContent = F.fmt(F._('峰值: %s'), F.rate(s.traffic && s.traffic.peakTx));
         break;
       case 'conns': {
@@ -547,8 +656,8 @@
         cat = F._('连接数');
         main = F.el('span', 'kpi-d-main mono conns-value', `${F.num(s.conns)} / ${F.num(s.connsMax)}`);
         bot.textContent = F.fmt(F._('负载: %s%'), pct.toFixed(1));
-        tail = progress(pct, 6);
-        tail.className = 'fl-bar kpi-d-conns-bar';
+        /* Mini Ring is the single progress indicator — no duplicate bar below. */
+        extra = miniRing(pct, severityColor(pct, 70, 90));
         break;
       }
       case 'temp': {
@@ -563,6 +672,13 @@
           main = F.el('span', 'kpi-d-main mono', cpuText);
         }
         bot.textContent = F.fmt(F._('CPU 负载: %s · %d 核'), cpuText, (hw.cores || 4));
+        if (hasTemp(s)) {
+          const tv = Number(hw.temp), tw = Number(hw.tempWarn) || 70;
+          extra = miniRing(tv / tw * 100, severityColor(tv / tw, 0.85, 1));
+        } else {
+          const cpuPct = Number(hw.cpu) || 0;
+          extra = miniRing(cpuPct, severityColor(cpuPct, 70, 90));
+        }
         break;
       }
       case 'mem': {
@@ -571,8 +687,7 @@
         cat = F._('内存占用'); badge = `${m.pct.toFixed(1)}%`; badgeTone = 'live';
         main = F.el('span', 'kpi-d-main mono mem-value', `${m.used} / ${m.total}`);
         bot.textContent = F.fmt(F._('可用: %s'), m.free);
-        tail = progress(m.pct);
-        tail.className = 'fl-bar kpi-d-conns-bar';
+        extra = miniRing(m.pct, severityColor(m.pct, 75, 90));
         break;
       }
       case 'netinfo':
@@ -585,15 +700,16 @@
         bot.appendChild(fmtPrivate(F._('网关: %s · IPv6 已就绪'), [wan.gateway], [0]));
         bot.title = wan.gateway || '';
         break;
-      case 'nat':
+      case 'nat': {
+        const nv = natCard(wan, s);
         cat = F._('NAT 类型');
-        main = F.el('span', 'kpi-d-main sm ' + natGrade(wan), natHero(wan));
-        /* Only a STUN-verified verdict earns a mapping/UPnP claim.  For CGNAT
-           or unknown mappings say so plainly rather than inventing cone type. */
-        bot.textContent = natIsVerified(wan)
-          ? F.fmt(F._('STUN 已验证 · 映射 %d 条'), (s.conntrack || []).length || 0)
-          : (natIsCgnatUnverified(wan) ? F._('受限于 CGNAT · 无法验证外部映射') : F._('STUN 未验证 · 类型未知'));
+        main = F.el('span', 'kpi-d-main sm ' + nv.grade, nv.hero);
+        /* Right-hand status capsule balances the hero and carries the verdict
+           without repeating the type word shown in the headline. */
+        extra = F.el('span', 'kpi-d-badge kpi-d-nat-badge badge-' + nv.tone, nv.badge);
+        bot.textContent = nv.foot;
         break;
+      }
       case 'load': {
         const g = loadGrade(s);
         /* Capsule text + tone and the hero ink share one severity tier. */
@@ -602,6 +718,10 @@
         badgeTone = g.cls === 'good' ? 'live' : g.cls;
         main = F.el('span', 'kpi-d-main mono load-' + g.cls, g.v.toFixed(2));
         bot.textContent = loadSubLine(s);
+        const ratio = g.v / (loadParts(s).cores || 2);
+        extra = miniRing(ratio * 100, g.cls === 'alert' ? 'var(--pill-alert-fg)'
+                                     : g.cls === 'warn' ? 'var(--pill-warn-fg)'
+                                     : 'var(--accent)');
         break;
       }
       default:
@@ -663,7 +783,14 @@
     const layoutKey = mobile + '|' + style + '|' + visible.join(',');
 
     stripEl.dataset.cardStyle = style;
+    stripEl.dataset.kpiMode = style;
     stripEl.dataset.rows = plan.single ? '1' : '2';
+    /* Mirror the mode onto the content canvas so the >=1640px detailed-mode
+       max-width rule can stay CSS-only without :has().  Some LuCI views wrap
+       the strip in an extra div, so walk up to the actual canvas as well. */
+    if (stripEl.parentElement) stripEl.parentElement.dataset.kpiMode = style;
+    const canvas = stripEl.closest('.fl-content.main-content');
+    if (canvas) canvas.dataset.kpiMode = style;
 
     visible.forEach(id => {
       if (!cardNodes[id]) cardNodes[id] = F.el('div');
@@ -693,6 +820,7 @@
   F.initTopbar = function (mount) {
     stripEl = F.el('div', 'fl-status-strip kpi-strip');
     stripEl.dataset.cardStyle = readStyle();
+    stripEl.dataset.kpiMode = readStyle();
     rowTop = F.el('div', 'kpi-row kpi-row-top');
     rowBottom = F.el('div', 'kpi-row kpi-row-bottom');
     F.add(stripEl, [rowTop, rowBottom]);

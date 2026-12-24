@@ -118,6 +118,7 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
   display: grid;
   grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
   gap: 12px;
+  align-items: stretch;
   min-width: 0;
 }
 .kpi-row-bottom { display: none; }
@@ -167,7 +168,15 @@ html[data-mode="dark"] .fl-status-card {
   padding: 8px 12px;
   gap: 2px; justify-content: center;
 }
-.kpi-c-row { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.kpi-c-row { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+/* Category tier of the 10x1 compact stack; hidden at narrower widths where
+   compact keeps its legacy two-tier 60px card. */
+.kpi-c-cat {
+  display: none; align-items: center; gap: 5px;
+  min-width: 0; font-size: 11px; font-weight: 600;
+  color: var(--kpi-title-ink); line-height: 14px;
+}
+.kpi-c-cat-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Status dots (online health / device online) stay green in every palette —
    they signal live state, not the chosen theme accent. */
 .kpi-c-primary .fl-dot { color: var(--ok); }
@@ -176,11 +185,13 @@ html[data-mode="dark"] .fl-status-card {
 .kpi-c-primary.is-tx .kpi-c-strong { color: var(--theme-secondary); }
 .kpi-c-strong {
   min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.25;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .kpi-c-primary.mono .kpi-c-strong { font-size: 13.5px; letter-spacing: -.01em; }
 .kpi-c-secondary {
   min-width: 0; font-size: 11px; line-height: 1.25; color: var(--faint);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .kpi-c-spark .fl-spark { display: block; width: 100%; height: 14px; }
@@ -238,6 +249,13 @@ html[data-mode="dark"] { --kpi-title-ink: #94A3B8; }
   color: var(--pill-cyan-fg); background: var(--pill-cyan-bg);
   border-color: var(--pill-cyan-line);
 }
+/* Healthy public direct (STUN-verified NAT1) uses the theme's fixed emerald
+   health token with a soft tint and hairline border. */
+.kpi-d-badge.badge-ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 30%, transparent);
+}
 .kpi-d-badge.badge-warn {
   color: var(--pill-warn-fg); background: var(--pill-warn-bg);
   border-color: var(--pill-warn-line);
@@ -264,10 +282,14 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 }
 .kpi-strip[data-card-style="compact"] .kpi-card-clients { position: relative; }
 
-.kpi-d-mid { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* Mid row is a left/right pair: hero metric on the left, sparkline or mini
+   ring pinned to the right so every card fills its width instead of piling
+   everything at the left edge on wide screens. */
+.kpi-d-mid { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .kpi-d-main {
   min-width: 0; flex: 0 1 auto;
   font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .kpi-d-main.sm { font-size: 16px; }
@@ -280,10 +302,47 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 .kpi-d-main.rx { color: var(--theme-primary); }
 .kpi-d-main.tx { color: var(--theme-secondary); }
 .kpi-d-main .fl-dot { color: var(--ok); margin-right: 5px; vertical-align: middle; }
-.kpi-d-mid .fl-spark { flex: 1 1 44px; width: auto; min-width: 0; max-width: 46%; height: 18px; }
+.kpi-d-mid .fl-spark { flex: 0 1 96px; width: 96px; min-width: 0; max-width: 52%; height: 32px; }
 .kpi-d-mid .fl-bar { flex: 1 1 40px; min-width: 24px; height: 4px; }
+/* Mid-row status capsule (NAT card): same skin as top-row capsules, pinned to
+   the right of the hero value so the card has a balanced right-hand anchor. */
+.kpi-d-mid .kpi-d-badge {
+  flex: 0 0 auto; max-width: 52%;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+/* Mini Ring: 34px lightweight gauge for temperature, memory, connections
+   and system load.  Only the circles are rotated (-90deg in JS) so the
+   centered percentage readout stays upright; arc colour follows --accent /
+   warn / alert from JS. */
+.kpi-d-ring {
+  flex: 0 0 34px; width: 34px; height: 34px;
+  pointer-events: none; overflow: visible;
+}
+.kpi-ring-track { fill: none; stroke: var(--surface-3); stroke-width: 3.5; }
+.kpi-ring-arc {
+  fill: none; stroke-width: 3.5; stroke-linecap: round;
+  transition: stroke-dasharray .45s ease, stroke .25s ease;
+}
+.kpi-ring-txt {
+  fill: var(--ink); font-family: var(--font-mono);
+  font-size: 9.5px; font-weight: 700; letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+/* Heartbeat pulse on the network status card matches the download/upload
+   sparkline geometry and translucent area fill. */
+.kpi-d-mid .kpi-d-pulse { flex: 0 1 96px; width: 96px; max-width: 52%; height: 32px; }
+/* Compact wired / wireless counts on the right of the device count card. */
+.kpi-d-devcounts {
+  display: inline-flex; align-items: center; gap: 8px;
+  flex: 0 0 auto; color: var(--faint);
+  font-size: 11px; font-weight: 650;
+}
+.kpi-d-devcount { display: inline-flex; align-items: center; gap: 3px; }
+.kpi-d-devcount .kpi-d-dev-ico { width: 13px; height: 13px; color: var(--accent); flex: 0 0 auto; }
+.kpi-d-devcount .mono { font-variant-numeric: tabular-nums; }
 .kpi-d-bottom {
   min-width: 0; font-size: 11px; line-height: 1.25; color: var(--faint);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
@@ -360,6 +419,65 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 
 /* KPI label micro-icons never outgrow the 13px text they sit beside. */
 .fl-status-card .fl-ico-sm, .kpi-c-primary .fl-ico-sm, .kpi-d-cat .fl-ico-sm { width: 13px; height: 13px; }
+
+/* ---------- Wide-screen KPI layout (compact vs detailed) --------------
+   [data-kpi-mode] mirrors [data-card-style] and owns the breakpoint switch:
+   compact uses 5x2 from 1280-1919px and a single 10x1 row at >=1920px;
+   detailed stays 5x2 on desktop so badges and subtitles never get crushed. */
+@media (min-width: 1280px) and (max-width: 1919px) {
+  .kpi-strip[data-kpi-mode="compact"] .kpi-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) {
+  .kpi-strip[data-kpi-mode="detailed"] .kpi-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .kpi-strip[data-kpi-mode="detailed"] .kpi-row { align-items: stretch; }
+}
+/* Detailed mode caps the dashboard canvas on very wide monitors so 5 cards
+   are never stretched into flat, empty strips with a big blank right margin.
+   Compact's 10x1 row keeps using the full canvas width. */
+@media (min-width: 1640px) {
+  .fl-main { background: var(--bg-strip); }
+  /* flux-luci.css forces #maincontent full-bleed with !important; beat it
+     only in detailed mode so 5 cards never stretch into flat strips. */
+  .fl-content.main-content[data-kpi-mode="detailed"],
+  body.flux-luci[data-page="admin-dashboard"] #maincontent.fl-content.main-content[data-kpi-mode="detailed"] {
+    max-width: 1640px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+/* >=1920px compact: display:contents flattens both .kpi-row containers so
+   all 10 cards become direct grid items of the strip — one seamless 10x1 row
+   without any JS row rebalancing on resize.  Three compact vertical tiers:
+   category / hero value / detail line, all clipped with ellipsis. */
+@media (min-width: 1920px) {
+  .kpi-strip[data-kpi-mode="compact"] {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 10px;
+    align-items: stretch;
+  }
+  .kpi-strip[data-kpi-mode="compact"] .kpi-row {
+    display: contents !important;
+  }
+  .kpi-strip[data-kpi-mode="compact"] .fl-status-card {
+    height: 76px; min-height: 76px; max-height: 76px;
+    padding: 8px 10px; gap: 3px;
+  }
+  .kpi-strip[data-kpi-mode="compact"] .kpi-c-cat { display: flex; }
+  .kpi-strip[data-kpi-mode="compact"] .kpi-c-primary > .kpi-ico { display: none; }
+  .kpi-strip[data-kpi-mode="compact"] .kpi-c-cat-text,
+  .kpi-strip[data-kpi-mode="compact"] .kpi-c-strong,
+  .kpi-strip[data-kpi-mode="compact"] .kpi-c-secondary {
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .kpi-strip[data-kpi-mode="compact"] .kpi-c-secondary { max-width: 100%; }
+  .kpi-strip[data-kpi-mode="compact"] .kpi-card-clients .kpi-c-cat { max-width: calc(100% - 52px); }
+  .kpi-strip[data-kpi-mode="compact"] .kpi-band-badges.is-compact { top: 8px; right: 8px; }
+}
 
 /* progress bar — shared by both densities (and the hardware load rows) */
 .fl-bar { height: 4px; background: var(--surface-3); border-radius: 999px; overflow: hidden; width: 100%; }

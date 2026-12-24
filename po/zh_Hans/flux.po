@@ -1270,6 +1270,33 @@ msgstr "STUN 已验证 · 映射 %d 条"
 msgid "受限于 CGNAT · 无法验证外部映射"
 msgstr "受限于 CGNAT · 无法验证外部映射"
 
+msgid "● 受限于连接"
+msgstr "● 受限于连接"
+
+msgid "● 公网直连"
+msgstr "● 公网直连"
+
+msgid "● 对称型"
+msgstr "● 对称型"
+
+msgid "● 受限连接"
+msgstr "● 受限连接"
+
+msgid "● 未验证"
+msgstr "● 未验证"
+
+msgid "无法验证外部映射"
+msgstr "无法验证外部映射"
+
+msgid "等待 STUN 验证"
+msgstr "等待 STUN 验证"
+
+msgid "锥形"
+msgstr "锥形"
+
+msgid "受限型"
+msgstr "受限型"
+
 msgid "系统负载模块样式"
 msgstr "系统负载模块样式"
 

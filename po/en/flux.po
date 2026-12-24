@@ -1272,6 +1272,33 @@ msgstr "STUN verified · %d mappings"
 msgid "受限于 CGNAT · 无法验证外部映射"
 msgstr "CGNAT-limited · external mapping cannot be verified"
 
+msgid "● 受限于连接"
+msgstr "● Connection limited"
+
+msgid "● 公网直连"
+msgstr "● Public direct"
+
+msgid "● 对称型"
+msgstr "● Symmetric"
+
+msgid "● 受限连接"
+msgstr "● Restricted"
+
+msgid "● 未验证"
+msgstr "● Unverified"
+
+msgid "无法验证外部映射"
+msgstr "External mapping cannot be verified"
+
+msgid "等待 STUN 验证"
+msgstr "Awaiting STUN verification"
+
+msgid "锥形"
+msgstr "Cone"
+
+msgid "受限型"
+msgstr "Restricted NAT"
+
 msgid "系统负载模块样式"
 msgstr "System Load Style"
 
