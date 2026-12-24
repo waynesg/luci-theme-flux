@@ -1299,6 +1299,9 @@ msgstr "Cone"
 msgid "受限型"
 msgstr "Restricted NAT"
 
+msgid "温度占告警阈值 %d°C 的比例"
+msgstr "Share of the %d°C thermal warning threshold"
+
 msgid "系统负载模块样式"
 msgstr "System Load Style"
 

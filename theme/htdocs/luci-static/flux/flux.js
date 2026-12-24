@@ -2447,7 +2447,7 @@ window.Flux.accentContrast = function (hex) {
     if (p < 10) return p.toFixed(1) + '%';
     return Math.round(p) + '%';
   }
-  function miniRing(pct, color, label) {
+  function miniRing(pct, color, label, tip) {
     const NS = 'http://www.w3.org/2000/svg';
     const p = Math.max(0, Math.min(100, Number(pct) || 0));
     const R = 14, C = 2 * Math.PI * R;
@@ -2455,6 +2455,14 @@ window.Flux.accentContrast = function (hex) {
     svg.setAttribute('viewBox', '0 0 36 36');
     svg.setAttribute('class', 'kpi-d-ring');
     svg.setAttribute('aria-hidden', 'true');
+    /* Standard SVG <title> + global title attribute: native hover tooltip
+       explaining what the arc's percentage actually measures. */
+    if (tip) {
+      svg.setAttribute('title', tip);
+      const t = document.createElementNS(NS, 'title');
+      t.textContent = tip;
+      svg.appendChild(t);
+    }
     const track = document.createElementNS(NS, 'circle');
     track.setAttribute('cx', 18); track.setAttribute('cy', 18); track.setAttribute('r', R);
     track.setAttribute('class', 'kpi-ring-track');
@@ -2741,8 +2749,16 @@ window.Flux.accentContrast = function (hex) {
         }
         bot.textContent = F.fmt(F._('CPU 负载: %s · %d 核'), cpuText, (hw.cores || 4));
         if (hasTemp(s)) {
+          /* Arc = current temperature / thermal warning threshold (flux_telemetry
+             temp_warn when available, 70 °C otherwise); centre shows the rounded
+             temperature in degrees instead of a redundant second percentage. */
           const tv = Number(hw.temp), tw = Number(hw.tempWarn) || 70;
-          extra = miniRing(tv / tw * 100, severityColor(tv / tw, 0.85, 1));
+          const ratio = Math.min(100, Math.max(0, tv / tw * 100));
+          const arcColor = ratio >= 100 ? 'var(--pill-alert-fg)'
+                         : ratio >= 85  ? 'var(--pill-warn-fg)'
+                         : 'var(--ok)';
+          extra = miniRing(ratio, arcColor, Math.round(tv) + '°',
+            F.fmt(F._('温度占告警阈值 %d°C 的比例'), tw));
         } else {
           const cpuPct = Number(hw.cpu) || 0;
           extra = miniRing(cpuPct, severityColor(cpuPct, 70, 90));

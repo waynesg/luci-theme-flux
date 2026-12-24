@@ -1297,6 +1297,9 @@ msgstr "锥形"
 msgid "受限型"
 msgstr "受限型"
 
+msgid "温度占告警阈值 %d°C 的比例"
+msgstr "温度占告警阈值 %d°C 的比例"
+
 msgid "系统负载模块样式"
 msgstr "系统负载模块样式"
 

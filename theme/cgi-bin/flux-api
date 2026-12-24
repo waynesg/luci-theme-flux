@@ -100,7 +100,16 @@ fi
 # hard-coded private subnet, which showed one site's network at another).
 LAN_IP=$(ubus call network.interface.lan status 2>/dev/null | jq -r '.["ipv4-address"][0].address // ""' 2>/dev/null)
 
-printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS" --arg lanip "$LAN_IP" ' 
+# Thermal warning threshold: honour flux_telemetry's temp_warn UCI option when
+# the plugin is installed, otherwise default to 70 °C.  The dashboard's CPU
+# temperature Mini Ring uses it for both arc scale and hover tooltip.
+TEMP_WARN=70
+if [ -r /etc/config/flux_telemetry ]; then
+	_tw=$(uci -q get flux_telemetry.global.temp_warn 2>/dev/null)
+	case "$_tw" in ''|*[!0-9]*) ;; *) [ "$_tw" -gt 0 ] && TEMP_WARN=$_tw ;; esac
+fi
+
+printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS" --arg lanip "$LAN_IP" --argjson tempwarn "$TEMP_WARN" '
   def num: if . == null then 0 elif (type=="number") then . elif (type=="string") then (tonumber? // 0) else 0 end;
   def ver_of: (. // "") | split(" ") | (.[1] // "") | split("-") | .[0];
   . as $s
@@ -208,7 +217,8 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
         memTotal: ((($mem.total // 0) / 1048576) | floor),
         diskUsed: ((((($st.btotal // 0) - ($st.bavail // 0)) * ($st.frsize // 1024) / 1073741824) * 10) | round / 10),
         diskTotal: ((((($st.btotal // 0) * ($st.frsize // 1024) / 1073741824) * 10) | round / 10)),
-        temp: (if ($s.temperature // null) == null then -1 else ($s.temperature | tonumber? // -1) end)
+        temp: (if ($s.temperature // null) == null then -1 else ($s.temperature | tonumber? // -1) end),
+        tempWarn: ($tempwarn | num)
       },
       traffic: { rx: [], tx: [], peakRx: 0, peakTx: 0 },
       clients: (
