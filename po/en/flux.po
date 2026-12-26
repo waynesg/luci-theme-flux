@@ -1419,6 +1419,18 @@ msgstr "Today total %s"
 msgid "已显示 %d / %d 台在线设备"
 msgstr "Showing %d / %d online devices"
 
+msgid "已显示 %d 台离线设备"
+msgstr "%d offline devices shown"
+
+msgid "已显示 %d / %d 台离线设备"
+msgstr "Showing %d / %d offline devices"
+
+msgid "已显示 %d 台设备 · 在线 %d · 离线 %d"
+msgstr "Showing %d devices · %d online · %d offline"
+
+msgid "已显示 %d / %d 台设备 · 在线 %d · 离线 %d"
+msgstr "Showing %d / %d devices · %d online · %d offline"
+
 msgid "展开剩余 %d 台"
 msgstr "Show %d more"
 

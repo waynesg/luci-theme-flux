@@ -1417,6 +1417,18 @@ msgstr "今日合计 %s"
 msgid "已显示 %d / %d 台在线设备"
 msgstr "已显示 %d / %d 台在线设备"
 
+msgid "已显示 %d 台离线设备"
+msgstr "已显示 %d 台离线设备"
+
+msgid "已显示 %d / %d 台离线设备"
+msgstr "已显示 %d / %d 台离线设备"
+
+msgid "已显示 %d 台设备 · 在线 %d · 离线 %d"
+msgstr "已显示 %d 台设备 · 在线 %d · 离线 %d"
+
+msgid "已显示 %d / %d 台设备 · 在线 %d · 离线 %d"
+msgstr "已显示 %d / %d 台设备 · 在线 %d · 离线 %d"
+
 msgid "展开剩余 %d 台"
 msgstr "展开剩余 %d 台"
 

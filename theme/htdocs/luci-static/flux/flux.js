@@ -4880,15 +4880,41 @@ window.Flux.accentContrast = function (hex) {
     return foot;
   }
 
-  function updateFooter(s, counts, shownRows, totalRows) {
-    if (!footerEl) return;
-    const shown = (totalRows > PAGE_SIZE && !listExpanded)
-      ? F.fmt(F._('已显示 %d / %d 台在线设备'), Math.min(shownRows, PAGE_SIZE), totalRows)
-      : F.fmt(F._('已显示 %d 台在线设备'), shownRows);
-    if (footCount.textContent !== shown) footCount.textContent = shown;
+  /* Footer describes what is ACTUALLY rendered on screen.  The "online" tab
+     intentionally appends up to 4 recent-offline rows when few devices are
+     online (see renderTable), so the visible row count can include offline
+     devices — calling all of them "online devices" contradicted the tab
+     badges.  Branch on the rendered online/offline breakdown instead. */
+  function footerCountText(shownRows, totalRows, online, offline) {
+    const paged = totalRows > PAGE_SIZE && !listExpanded;
+    const cap = Math.min(shownRows, PAGE_SIZE);
+    if (!offline) {
+      return paged
+        ? F.fmt(F._('已显示 %d / %d 台在线设备'), cap, totalRows)
+        : F.fmt(F._('已显示 %d 台在线设备'), shownRows);
+    }
+    if (!online) {
+      return paged
+        ? F.fmt(F._('已显示 %d / %d 台离线设备'), cap, totalRows)
+        : F.fmt(F._('已显示 %d 台离线设备'), shownRows);
+    }
+    return paged
+      ? F.fmt(F._('已显示 %d / %d 台设备 · 在线 %d · 离线 %d'), cap, totalRows, online, offline)
+      : F.fmt(F._('已显示 %d 台设备 · 在线 %d · 离线 %d'), shownRows, online, offline);
+  }
+
+  function footerRateText() {
     const ms = F.Settings && F.Settings.refreshMs ? F.Settings.refreshMs() : 1000;
     const rate = (Math.round(ms / 100) / 10) + 's';
-    const live = ' · ' + F.fmt(F._('实时遥测 %s 刷新'), rate);
+    return ' · ' + F.fmt(F._('实时遥测 %s 刷新'), rate);
+  }
+
+  function updateFooter(s, counts, shownRows, totalRows, breakdown) {
+    if (!footerEl) return;
+    const bd = breakdown || { online: shownRows, offline: 0 };
+    const shown = footerCountText(shownRows, totalRows, bd.online, bd.offline);
+    if (footCount.textContent !== shown) footCount.textContent = shown;
+    const live = footerRateText();
     if (footRate.textContent !== live) footRate.textContent = live;
     let today = '';
     if (clientRange === 'today') {
@@ -5111,6 +5137,8 @@ window.Flux.accentContrast = function (hex) {
       }
     }
     const shownRows = plan.filter(slot => slot.kind === 'row').length;
+    const shownOnline = plan.filter(slot => slot.kind === 'row' && slot.c.online).length;
+    const breakdown = { online: shownOnline, offline: shownRows - shownOnline };
     syncMoreButton(totalRows);
 
     if (!plan.length) {
@@ -5128,7 +5156,7 @@ window.Flux.accentContrast = function (hex) {
         tbody.appendChild(F.el('div', 'fl-empty', F._('暂无设备')));
       }
       fitClientRows();
-      updateFooter(s, counts, 0, 0);
+      updateFooter(s, counts, 0, 0, { online: 0, offline: 0 });
       return;
     }
 
@@ -5197,7 +5225,7 @@ window.Flux.accentContrast = function (hex) {
       cell.title = txt !== '--' ? F._('在线时长') + ' ' + txt : '';
     });
     fitClientRows();
-    updateFooter(s, counts, shownRows, totalRows);
+    updateFooter(s, counts, shownRows, totalRows, breakdown);
   }
 
   /* 12x12 linear chevron in its own coordinate space so stroke-width 1.75
@@ -6039,10 +6067,9 @@ window.Flux.accentContrast = function (hex) {
     bindClientFit();
     renderTable();
     document.addEventListener('flux:refreshchange', function () {
-      const s = F.snapshot();
-      if (!footerEl || !s) return;
-      const list = Array.isArray(s.clients) ? s.clients : [];
-      updateFooter(s, { online: list.filter(c => c.online).length });
+      if (!footerEl) return;
+      const live = footerRateText();
+      if (footRate.textContent !== live) footRate.textContent = live;
     });
   };
   F.renderClients = renderTable;
