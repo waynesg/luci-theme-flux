@@ -2778,9 +2778,9 @@ window.Flux.accentContrast = function (hex) {
     return F._(KPI_CAT[id] || id.toUpperCase());
   }
 
-  /* Lightweight 34px SVG mini ring for the detailed card's mid row.  The arc
-     follows the theme --accent by default and switches to the warn/alert ink
-     at the same thresholds as the badge, so colour always carries meaning. */
+  /* Lightweight 34px SVG mini ring for the detailed card's mid row.  Arc ink
+     follows one shared status palette (emerald / amber / red) across all rings
+     so colour always carries the same meaning in both light and dark modes. */
   function ringLabel(pct) {
     const p = Math.max(0, Math.min(100, Number(pct) || 0));
     if (p === 0) return '0%';
@@ -2873,10 +2873,14 @@ window.Flux.accentContrast = function (hex) {
     });
     return wrap;
   }
-  function severityColor(ratio, warnAt, alertAt) {
-    return ratio >= alertAt ? 'var(--pill-alert-fg)'
-         : ratio >= warnAt ? 'var(--pill-warn-fg)'
-         : 'var(--accent)';
+  /* Unified status palette for every dashboard mini ring: restrained emerald
+     at normal load, amber escalation, red warning — independent of the theme's
+     rose accent so all rings speak the same visual language in both modes. */
+  const RING_OK = '#10b981', RING_WARN = '#f59e0b', RING_ALERT = '#ef4444';
+  function ringColor(value, warnAt, alertAt) {
+    return value > alertAt ? RING_ALERT
+         : value >= warnAt ? RING_WARN
+         : RING_OK;
   }
 
   /* Privacy-aware formatter: fills a %s/%d template like F.fmt, but wraps the
@@ -3092,7 +3096,7 @@ window.Flux.accentContrast = function (hex) {
         main = F.el('span', 'kpi-d-main mono conns-value', `${F.num(s.conns)} / ${F.num(s.connsMax)}`);
         bot.textContent = F.fmt(F._('负载: %s%'), pct.toFixed(1));
         /* Mini Ring is the single progress indicator — no duplicate bar below. */
-        extra = miniRing(pct, severityColor(pct, 70, 90));
+        extra = miniRing(pct, ringColor(pct, 60, 80));
         break;
       }
       case 'temp': {
@@ -3111,17 +3115,15 @@ window.Flux.accentContrast = function (hex) {
           /* Fixed 0–100 °C linear scale: 52 °C is 52% of the ring, matching the
              system-load temperature bar (tempPct = min(100, temp)).  Centre
              shows rounded degrees; the tooltip names the full scale so the arc
-             is never mistaken for a share of the warning threshold. */
+             is never mistaken for a share of the warning threshold.  Colour
+             uses the unified ring thresholds: <60 green, 60–75 amber, >75 red. */
           const tv = Number(hw.temp);
           const ratio = Math.min(Math.max(tv, 0), 100);
-          const arcColor = ratio >= 85 ? 'var(--pill-alert-fg)'
-                         : ratio >= 70 ? 'var(--pill-warn-fg)'
-                         : 'var(--ok)';
-          extra = miniRing(ratio, arcColor, Math.round(tv) + '°',
+          extra = miniRing(ratio, ringColor(tv, 60, 75), Math.round(tv) + '°',
             F.fmt(F._('CPU 温度量程 0-100°C（当前 %d°C）'), Math.round(tv)));
         } else {
           const cpuPct = Number(hw.cpu) || 0;
-          extra = miniRing(cpuPct, severityColor(cpuPct, 70, 90));
+          extra = miniRing(cpuPct, ringColor(cpuPct, 60, 80));
         }
         break;
       }
@@ -3131,7 +3133,7 @@ window.Flux.accentContrast = function (hex) {
         cat = F._('内存占用'); badge = `${m.pct.toFixed(1)}%`; badgeTone = 'live';
         main = F.el('span', 'kpi-d-main mono mem-value', `${m.used} / ${m.total}`);
         bot.textContent = F.fmt(F._('可用: %s'), m.free);
-        extra = miniRing(m.pct, severityColor(m.pct, 75, 90));
+        extra = miniRing(m.pct, ringColor(m.pct, 60, 80));
         break;
       }
       case 'netinfo':
@@ -3163,9 +3165,7 @@ window.Flux.accentContrast = function (hex) {
         main = F.el('span', 'kpi-d-main mono load-' + g.cls, g.v.toFixed(2));
         bot.textContent = loadSubLine(s);
         const ratio = g.v / (loadParts(s).cores || 2);
-        extra = miniRing(ratio * 100, g.cls === 'alert' ? 'var(--pill-alert-fg)'
-                                     : g.cls === 'warn' ? 'var(--pill-warn-fg)'
-                                     : 'var(--accent)');
+        extra = miniRing(ratio * 100, ringColor(ratio * 100, 60, 80));
         break;
       }
       default:
@@ -4834,6 +4834,7 @@ window.Flux.accentContrast = function (hex) {
     }
     return '1.1.1';
   }
+  F.themeVersion = themeVersion;
 
   /* 14px GitHub mark, fill:currentColor so it tracks the footer ink and its
      hover highlight without a separate colour rule. */
@@ -4863,13 +4864,19 @@ window.Flux.accentContrast = function (hex) {
     footToday = F.el('span', 'fl-footer-today');
     F.add(text, [footCount, footRate, footToday]);
     left.appendChild(text);
-    const link = F.el('a', 'fl-footer-brand');
+    /* Quiet brand slot doubles as the update check trigger: same low-key ink
+       until a newer release is detected, then a minimal badge appears beside
+       the version.  F.Updates decorates this button once built. */
+    const link = F.el('button', 'fl-footer-brand');
+    link.type = 'button';
+    link.title = F._('检查更新');
+    link.setAttribute('aria-label', F._('检查更新'));
     link.appendChild(githubIcon());
     link.appendChild(F.el('span', 'fl-footer-brand-txt', 'luci-theme-flux v' + themeVersion()));
-    link.href = REPO_URL;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
+    link.appendChild(F.el('span', 'fl-footer-update', ''));
+    link.onclick = () => { if (F.Updates) F.Updates.open(); };
     F.add(foot, [left, link]);
+    if (F.Updates) F.Updates.bind(link);
     return foot;
   }
 
@@ -5170,6 +5177,13 @@ window.Flux.accentContrast = function (hex) {
     rowCache.forEach((entry, key) => {
       if (!wanted.has(key)) { if (entry.el.parentNode) entry.el.parentNode.removeChild(entry.el); rowCache.delete(key); }
     });
+    /* The 近期离线终端 divider owns the only seam above its heading.  Drop the
+       preceding row's solid bottom border so it never stacks with the divider's
+       dashed top border; recomputed every tick so reused nodes stay in sync. */
+    for (let i = 0; i < tbody.children.length - 1; i++) {
+      const el = tbody.children[i], next = tbody.children[i + 1];
+      el.classList.toggle('fl-before-seam', next.classList.contains('fl-client-divider'));
+    }
     /* Uptime ticks at 1s granularity: patch the text in place instead of
        including it in sigOf (which would rebuild every row + sparkline each
        second).  Reused rows get their fresh value here too. */
@@ -8669,4 +8683,417 @@ window.Flux.accentContrast = function (hex) {
     document.addEventListener('DOMContentLoaded', start);
   else
     start();
+})(window.Flux);
+
+
+/* ---- 12-updates.js ---- */
+/* luci-theme-flux — minimal update check & root-gated one-click upgrade.
+   Quiet by default: jsDelivr's static version.json is tried first (no GitHub
+   API rate limit), with the Releases API as fallback.  A 12h localStorage
+   cache keeps dashboard reloads free of network requests; only an explicit
+   "Check for updates" click forces a fresh fetch. */
+(function (F) {
+  'use strict';
+
+  const CDN_JSON = 'https://cdn.jsdelivr.net/gh/waynesg/luci-theme-flux@main/version.json';
+  const API = 'https://api.github.com/repos/waynesg/luci-theme-flux/releases/latest';
+  const REPO = 'https://github.com/waynesg/luci-theme-flux';
+  const RELEASES = REPO + '/releases';
+  const CGI = '/cgi-bin/flux-upgrade';
+  const CACHE_KEY = 'flux_update_check_v1';
+  const MIRROR_KEY = 'flux_update_mirror_v1';
+  const TTL = 12 * 3600 * 1000;
+  /* Mirrors the CGI bridge's strict allow-list; untrusted URLs never reach
+     the upgrade endpoint, and only verified URLs build manual commands. */
+  const ALLOWED_URL = /^https:\/\/github\.com\/waynesg\/luci-theme-flux\/releases\/download\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.(?:ipk|apk)$/;
+  /* Host-only HTTPS accelerator prefix: no path, query, userinfo or shell meta. */
+  const ALLOWED_MIRROR = /^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{2,5})?\/?$/;
+
+  let brandEl = null, badgeEl = null, ui = null, overlay = null;
+  let inflight = null, lastFetch = 0, cached = null, busy = false, currentRes = null;
+
+  function currentVersion() {
+    return (F.themeVersion && F.themeVersion()) || '1.1.1';
+  }
+  function parseVer(v) {
+    const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  }
+  function cmpVer(a, b) {
+    const x = parseVer(a), y = parseVer(b);
+    if (!x || !y) return 0;
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+    return 0;
+  }
+  function readCache() {
+    try {
+      const o = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      return o && typeof o.checkedAt === 'number' && Date.now() - o.checkedAt <= TTL ? o : null;
+    } catch (e) { return null; }
+  }
+  function writeCache(o) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(o)); } catch (e) {}
+  }
+  function readMirror() {
+    try {
+      const m = String(localStorage.getItem(MIRROR_KEY) || '').trim();
+      return validMirror(m) ? m : '';
+    } catch (e) { return ''; }
+  }
+  function writeMirror(m) {
+    try {
+      if (m) localStorage.setItem(MIRROR_KEY, m);
+      else localStorage.removeItem(MIRROR_KEY);
+    } catch (e) {}
+  }
+  function validMirror(m) {
+    m = String(m || '').trim();
+    if (!m || m.length > 128) return false;
+    if (!ALLOWED_MIRROR.test(m)) return false;
+    if (m.indexOf('..') >= 0 || /github\.com|githubusercontent\.com/.test(m)) return false;
+    return true;
+  }
+  function fetchJson(url, opts, ms) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms || 8000) : null;
+    const init = Object.assign({}, opts || {});
+    if (ctrl) init.signal = ctrl.signal;
+    return fetch(url, init).then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).finally(() => { if (timer) clearTimeout(timer); });
+  }
+  function safeAssets(urls) {
+    return (urls || []).filter(u => typeof u === 'string' && ALLOWED_URL.test(u))
+      .map(browser_download_url => ({ browser_download_url }));
+  }
+  function pickAsset(assets, manager) {
+    const ext = manager === 'apk' ? '.apk' : manager === 'opkg' ? '.ipk' : '';
+    let fallback = '';
+    for (let i = 0; i < assets.length; i++) {
+      const u = assets[i] && assets[i].browser_download_url;
+      if (!u || !ALLOWED_URL.test(u)) continue;
+      if (!fallback) fallback = u;
+      if (ext && u.toLowerCase().endsWith(ext)) return u;
+    }
+    return ext ? '' : fallback;
+  }
+  function anyAsset(assets) {
+    for (let i = 0; i < assets.length; i++) {
+      const u = assets[i] && assets[i].browser_download_url;
+      if (u && ALLOWED_URL.test(u)) return u;
+    }
+    return '';
+  }
+  function mirrorPrefix(m) {
+    return validMirror(m) ? m.replace(/\/+$/, '') : '';
+  }
+  function manualCommand(url, manager, mirror) {
+    if (!ALLOWED_URL.test(url || '') || !manager) return '';
+    const p = mirrorPrefix(mirror);
+    const dl = p ? p + '/' + url : url;
+    const file = url.split('/').pop();
+    if (manager === 'apk') return 'wget -O /tmp/' + file + ' "' + dl + '" && apk add --allow-untrusted /tmp/' + file;
+    return 'wget -O /tmp/' + file + ' "' + dl + '" && opkg install --force-reinstall /tmp/' + file;
+  }
+  function setText(el, txt) {
+    const s = txt == null ? '' : String(txt);
+    if (el.textContent !== s) el.textContent = s;
+    el.hidden = !s;
+  }
+  function decorate(res) {
+    if (badgeEl) {
+      badgeEl.textContent = '';
+      if (res && res.update) {
+        badgeEl.appendChild(F.el('i', 'fl-footer-update-dot'));
+        badgeEl.appendChild(document.createTextNode(' ' + F.fmt(F._('有新版本 %s'), 'v' + res.latest)));
+        badgeEl.classList.add('is-visible');
+      } else {
+        badgeEl.classList.remove('is-visible');
+      }
+    }
+    return res;
+  }
+
+  function buildResult(rel, manager, source) {
+    const current = currentVersion();
+    const latest = rel ? String(rel.latest || '').replace(/^v/, '') : '';
+    const result = {
+      checkedAt: Date.now(), current, latest,
+      tag: rel ? (rel.tag || '') : '',
+      name: rel ? (rel.name || '') : '',
+      body: rel ? String(rel.body || '').slice(0, 2000) : '',
+      htmlUrl: (rel && rel.htmlUrl) || RELEASES,
+      assets: (rel && Array.isArray(rel.assets)) ? rel.assets : [],
+      manager,
+      source: source || '',
+      error: rel ? '' : 'network error',
+      update: latest ? cmpVer(latest, current) > 0 : false
+    };
+    result.asset = pickAsset(result.assets, manager);
+    result.manualUrl = result.asset || anyAsset(result.assets);
+    return result;
+  }
+
+  async function check(force) {
+    if (!force) {
+      const c = readCache();
+      if (c) return decorate(c);
+    }
+    if (inflight) return inflight;
+    if (!force && Date.now() - lastFetch < 8000) return decorate(cached || { error: 'rate limited' });
+    lastFetch = Date.now();
+    inflight = (async () => {
+      let manager = '';
+      if (/^https?:/.test(location.protocol)) {
+        try {
+          const g = await fetchJson(CGI, { credentials: 'same-origin' }, 4000);
+          manager = (g && g.manager) || '';
+        } catch (e) { /* bridge absent: still show release info */ }
+      }
+      let rel = null, err = '', source = '';
+      /* 1) Static version.json via jsDelivr — no api.github.com rate limit. */
+      try {
+        const vj = await fetchJson(CDN_JSON, { cache: 'no-store' }, 6000);
+        if (!vj || !vj.version) throw new Error('invalid version.json');
+        const urls = safeAssets([vj.ipk_url, vj.apk_url]);
+        if (!urls.length) throw new Error('no package urls in version.json');
+        rel = {
+          latest: vj.version,
+          tag: 'v' + String(vj.version).replace(/^v/, ''),
+          name: '',
+          body: String(vj.notes || ''),
+          htmlUrl: REPO + '/releases/tag/v' + String(vj.version).replace(/^v/, ''),
+          assets: urls
+        };
+        source = 'jsDelivr CDN';
+      } catch (e) {
+        err = (e && e.message) || 'network error';
+        /* 2) Fallback to the official Releases API. */
+        try {
+          const api = await fetchJson(API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }, 7000);
+          if (!api || !api.tag_name) throw new Error('invalid release payload');
+          rel = {
+            latest: api.tag_name,
+            tag: api.tag_name,
+            name: api.name || '',
+            body: String(api.body || ''),
+            htmlUrl: api.html_url || RELEASES,
+            assets: Array.isArray(api.assets) ? api.assets : []
+          };
+          source = 'GitHub API';
+          err = '';
+        } catch (e2) { err = (e2 && e2.message) || err; }
+      }
+      const result = buildResult(rel, manager, source);
+      result.error = rel ? '' : err;
+      if (rel) writeCache(result);
+      cached = result;
+      return decorate(result);
+    })().finally(() => { inflight = null; });
+    return inflight;
+  }
+
+  function buildOverlay() {
+    if (overlay) return;
+    overlay = F.el('div', 'fl-upd-wrap');
+    overlay.hidden = true;
+    const dlg = F.el('div', 'fl-upd-dialog');
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+
+    const head = F.el('div', 'fl-upd-head');
+    const title = F.el('span', 'fl-upd-title');
+    const close = F.el('button', 'fl-upd-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', F._('关闭弹窗'));
+    close.onclick = closeOverlay;
+    F.add(head, [title, close]);
+
+    const body = F.el('div', 'fl-upd-body');
+    const ver = F.el('div', 'fl-upd-ver');
+    const notes = F.el('div', 'fl-upd-notes');
+    const msg = F.el('div', 'fl-upd-msg');
+    const manual = F.el('div', 'fl-upd-manual');
+    const log = F.el('pre', 'fl-upd-log');
+    const mirrorRow = F.el('label', 'fl-upd-mirror-row');
+    const mirrorLabel = F.el('span', 'fl-upd-mirror-label', F._('下载加速前缀（可选）'));
+    const mirrorInput = F.el('input', 'fl-upd-mirror');
+    mirrorInput.type = 'text';
+    mirrorInput.placeholder = F._('如 https://ghproxy.net/，留空自动回退');
+    mirrorInput.value = readMirror();
+    mirrorInput.setAttribute('spellcheck', 'false');
+    mirrorInput.addEventListener('input', () => {
+      const v = mirrorInput.value.trim();
+      if (!v || validMirror(v)) writeMirror(v);
+      if (currentRes && currentRes.update && currentRes.asset && !ui.primary.disabled) {
+        showManual(currentRes, mirrorInput.value);
+      }
+    });
+    F.add(mirrorRow, [mirrorLabel, mirrorInput]);
+    F.add(body, [ver, notes, msg, mirrorRow, manual, log]);
+
+    const foot = F.el('div', 'fl-upd-foot');
+    const link = F.el('a', 'fl-upd-link', F._('查看 Release'));
+    link.href = RELEASES; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    const actions = F.el('span', 'fl-upd-actions');
+    const cancel = F.el('button', 'fl-upd-btn fl-upd-btn-ghost', F._('关闭弹窗'));
+    cancel.type = 'button';
+    cancel.onclick = closeOverlay;
+    const primary = F.el('button', 'fl-upd-btn fl-upd-btn-primary', F._('一键升级'));
+    primary.type = 'button';
+    primary.hidden = true;
+    F.add(actions, [cancel, primary]);
+    F.add(foot, [link, actions]);
+
+    F.add(dlg, [head, body, foot]);
+    overlay.appendChild(dlg);
+    overlay.onclick = e => { if (e.target === overlay && !busy) closeOverlay(); };
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !overlay.hidden && !busy) closeOverlay();
+    });
+    ui = { title, ver, notes, msg, mirrorRow, mirrorInput, manual, log, link, primary };
+  }
+
+  function closeOverlay() {
+    if (overlay && !busy) overlay.hidden = true;
+  }
+  function openOverlay() {
+    buildOverlay();
+    overlay.hidden = false;
+    ui.title.textContent = F._('检查更新');
+    setText(ui.ver, F._('正在检查更新...'));
+    setText(ui.notes, '');
+    setText(ui.msg, '');
+    ui.mirrorRow.hidden = true;
+    ui.mirrorInput.value = readMirror();
+    setText(ui.manual, '');
+    setText(ui.log, '');
+    ui.primary.hidden = true;
+    ui.primary.disabled = false;
+    ui.primary.textContent = F._('一键升级');
+    ui.primary.onclick = null;
+    ui.link.href = RELEASES;
+  }
+
+  function showManual(res, mirror) {
+    ui.manual.textContent = '';
+    if (!res || !res.manualUrl || !ALLOWED_URL.test(res.manualUrl)) {
+      ui.manual.hidden = true;
+      return;
+    }
+    const link = F.el('a', 'fl-upd-manual-link', res.manualUrl);
+    link.href = res.manualUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    const cmd = manualCommand(res.manualUrl, res.manager, mirror);
+    ui.manual.appendChild(F.el('span', '', F._('手动下载与安装命令：')));
+    ui.manual.appendChild(link);
+    if (cmd) ui.manual.appendChild(F.el('code', 'fl-upd-cmd', cmd));
+    ui.manual.hidden = false;
+  }
+
+  function render(res) {
+    if (!ui || overlay.hidden) return;
+    currentRes = res;
+    ui.link.href = (res && res.htmlUrl) || RELEASES;
+    ui.title.textContent = res && res.update ? F._('发现新版本') : F._('检查更新');
+    const cur = 'v' + (res && res.current ? res.current : currentVersion());
+    if (!res || res.error) {
+      setText(ui.ver, F._('无法连接更新源，请稍后重试或手动升级'));
+      setText(ui.notes, '');
+      setText(ui.msg, (res && res.error) ? String(res.error) : F._('网络错误'));
+      ui.mirrorRow.hidden = true;
+      showManual(res, ui.mirrorInput.value);
+      ui.primary.hidden = true;
+      return;
+    }
+    if (res.update) {
+      setText(ui.ver, F.fmt(F._('当前版本 %s → 最新版本 %s'), cur, 'v' + res.latest));
+      setText(ui.notes, res.body ? F._('更新摘要') + '\n' + res.body : '');
+    } else {
+      setText(ui.ver, F.fmt(F._('当前已是最新版本（%s）'), cur));
+      setText(ui.notes, '');
+    }
+    setText(ui.log, '');
+    ui.mirrorRow.hidden = !res.update;
+    if (res.update && res.asset) {
+      setText(ui.msg, '');
+      showManual(null, ui.mirrorInput.value);
+      ui.primary.hidden = false;
+      ui.primary.disabled = false;
+      ui.primary.textContent = F._('一键升级');
+      ui.primary.onclick = () => doUpgrade(res.asset, ui.mirrorInput.value);
+    } else {
+      setText(ui.msg, res.update ? F._('未找到适用于本设备的安装包') : '');
+      showManual(res.update ? res : null, ui.mirrorInput.value);
+      ui.primary.hidden = true;
+      ui.primary.onclick = null;
+    }
+  }
+
+  async function doUpgrade(url, mirror) {
+    if (busy || !ALLOWED_URL.test(url || '')) return;
+    const m = String(mirror || '').trim();
+    if (m && !validMirror(m)) {
+      setText(ui.msg, F._('加速前缀格式无效') + '：' + F._('如 https://ghproxy.net/，留空自动回退'));
+      return;
+    }
+    writeMirror(m);
+    busy = true;
+    ui.primary.disabled = true;
+    ui.primary.textContent = F._('正在下载并安装...');
+    setText(ui.msg, '');
+    setText(ui.log, '');
+    try {
+      const res = await fetchJson(CGI, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, mirror: m })
+      }, 180000);
+      if (!res || !res.ok) {
+        setText(ui.msg, F._('下载或安装失败') + (res && res.error ? '：' + res.error : ''));
+        setText(ui.log, (res && res.log) || '');
+        showManual(currentRes, m);
+        ui.primary.disabled = false;
+        ui.primary.textContent = F._('一键升级');
+        ui.primary.onclick = () => doUpgrade(url, ui.mirrorInput.value);
+        return;
+      }
+      ui.title.textContent = F._('升级完成');
+      setText(ui.msg, F._('升级完成，请刷新页面生效'));
+      setText(ui.log, res.log || '');
+      ui.mirrorRow.hidden = true;
+      showManual(null, m);
+      ui.primary.disabled = false;
+      ui.primary.textContent = F._('立即刷新');
+      ui.primary.onclick = () => { window.location.reload(); };
+    } catch (e) {
+      setText(ui.msg, F._('下载或安装失败') + '：' + ((e && e.message) || F._('网络错误')));
+      showManual(currentRes, m);
+      ui.primary.disabled = false;
+      ui.primary.textContent = F._('一键升级');
+      ui.primary.onclick = () => doUpgrade(url, ui.mirrorInput.value);
+    } finally {
+      busy = false;
+    }
+  }
+
+  F.Updates = {
+    bind(btn) {
+      brandEl = btn;
+      badgeEl = btn.querySelector('.fl-footer-update');
+      /* Initial paint uses the 12h cached verdict; only when the cache is
+         absent/expired do we run one quiet CDN-first check after 3s. */
+      const c = readCache();
+      if (c) decorate(c);
+      else setTimeout(() => { check(false); }, 3000);
+    },
+    async open() {
+      openOverlay();
+      const res = await check(true);
+      render(res);
+    },
+    check
+  };
 })(window.Flux);

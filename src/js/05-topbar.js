@@ -370,9 +370,9 @@
     return F._(KPI_CAT[id] || id.toUpperCase());
   }
 
-  /* Lightweight 34px SVG mini ring for the detailed card's mid row.  The arc
-     follows the theme --accent by default and switches to the warn/alert ink
-     at the same thresholds as the badge, so colour always carries meaning. */
+  /* Lightweight 34px SVG mini ring for the detailed card's mid row.  Arc ink
+     follows one shared status palette (emerald / amber / red) across all rings
+     so colour always carries the same meaning in both light and dark modes. */
   function ringLabel(pct) {
     const p = Math.max(0, Math.min(100, Number(pct) || 0));
     if (p === 0) return '0%';
@@ -465,10 +465,14 @@
     });
     return wrap;
   }
-  function severityColor(ratio, warnAt, alertAt) {
-    return ratio >= alertAt ? 'var(--pill-alert-fg)'
-         : ratio >= warnAt ? 'var(--pill-warn-fg)'
-         : 'var(--accent)';
+  /* Unified status palette for every dashboard mini ring: restrained emerald
+     at normal load, amber escalation, red warning — independent of the theme's
+     rose accent so all rings speak the same visual language in both modes. */
+  const RING_OK = '#10b981', RING_WARN = '#f59e0b', RING_ALERT = '#ef4444';
+  function ringColor(value, warnAt, alertAt) {
+    return value > alertAt ? RING_ALERT
+         : value >= warnAt ? RING_WARN
+         : RING_OK;
   }
 
   /* Privacy-aware formatter: fills a %s/%d template like F.fmt, but wraps the
@@ -684,7 +688,7 @@
         main = F.el('span', 'kpi-d-main mono conns-value', `${F.num(s.conns)} / ${F.num(s.connsMax)}`);
         bot.textContent = F.fmt(F._('负载: %s%'), pct.toFixed(1));
         /* Mini Ring is the single progress indicator — no duplicate bar below. */
-        extra = miniRing(pct, severityColor(pct, 70, 90));
+        extra = miniRing(pct, ringColor(pct, 60, 80));
         break;
       }
       case 'temp': {
@@ -703,17 +707,15 @@
           /* Fixed 0–100 °C linear scale: 52 °C is 52% of the ring, matching the
              system-load temperature bar (tempPct = min(100, temp)).  Centre
              shows rounded degrees; the tooltip names the full scale so the arc
-             is never mistaken for a share of the warning threshold. */
+             is never mistaken for a share of the warning threshold.  Colour
+             uses the unified ring thresholds: <60 green, 60–75 amber, >75 red. */
           const tv = Number(hw.temp);
           const ratio = Math.min(Math.max(tv, 0), 100);
-          const arcColor = ratio >= 85 ? 'var(--pill-alert-fg)'
-                         : ratio >= 70 ? 'var(--pill-warn-fg)'
-                         : 'var(--ok)';
-          extra = miniRing(ratio, arcColor, Math.round(tv) + '°',
+          extra = miniRing(ratio, ringColor(tv, 60, 75), Math.round(tv) + '°',
             F.fmt(F._('CPU 温度量程 0-100°C（当前 %d°C）'), Math.round(tv)));
         } else {
           const cpuPct = Number(hw.cpu) || 0;
-          extra = miniRing(cpuPct, severityColor(cpuPct, 70, 90));
+          extra = miniRing(cpuPct, ringColor(cpuPct, 60, 80));
         }
         break;
       }
@@ -723,7 +725,7 @@
         cat = F._('内存占用'); badge = `${m.pct.toFixed(1)}%`; badgeTone = 'live';
         main = F.el('span', 'kpi-d-main mono mem-value', `${m.used} / ${m.total}`);
         bot.textContent = F.fmt(F._('可用: %s'), m.free);
-        extra = miniRing(m.pct, severityColor(m.pct, 75, 90));
+        extra = miniRing(m.pct, ringColor(m.pct, 60, 80));
         break;
       }
       case 'netinfo':
@@ -755,9 +757,7 @@
         main = F.el('span', 'kpi-d-main mono load-' + g.cls, g.v.toFixed(2));
         bot.textContent = loadSubLine(s);
         const ratio = g.v / (loadParts(s).cores || 2);
-        extra = miniRing(ratio * 100, g.cls === 'alert' ? 'var(--pill-alert-fg)'
-                                     : g.cls === 'warn' ? 'var(--pill-warn-fg)'
-                                     : 'var(--accent)');
+        extra = miniRing(ratio * 100, ringColor(ratio * 100, 60, 80));
         break;
       }
       default:

@@ -310,15 +310,17 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
   flex: 0 0 auto; max-width: 52%;
   display: inline-flex; align-items: center; gap: 4px;
 }
-/* Mini Ring: 34px lightweight gauge for temperature, memory, connections
-   and system load.  Only the circles are rotated (-90deg in JS) so the
-   centered percentage readout stays upright; arc colour follows --accent /
-   warn / alert from JS. */
+/* Mini Ring: 34px lightweight gauge for temperature, memory, connections,
+   CPU and system load.  Only the circles are rotated (-90deg in JS) so the
+   centered percentage readout stays upright; arcs share one status palette
+   (emerald / amber / red) from JS.  The track stays a soft neutral rail —
+   #e2e8f0 in day, 8% white in night — so the ring is a quiet status cue. */
 .kpi-d-ring {
   flex: 0 0 34px; width: 34px; height: 34px;
   pointer-events: none; overflow: visible;
 }
-.kpi-ring-track { fill: none; stroke: var(--surface-3); stroke-width: 3.5; }
+.kpi-ring-track { fill: none; stroke: #e2e8f0; stroke-width: 3.5; }
+html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
 .kpi-ring-arc {
   fill: none; stroke-width: 3.5; stroke-linecap: round;
   transition: stroke-dasharray .45s ease, stroke .25s ease;
@@ -1167,6 +1169,10 @@ html[data-mode="dark"] .fl-client-tip { background: rgba(255, 255, 255, 0.02); }
    the footer's 1px top border is the only line separating list and footer. */
 .fl-clients .fl-tbody > :last-child { border-bottom: 0; }
 .fl-clients .fl-tbody > .fl-client-divider:last-child { border-top: 0; }
+/* The 近期离线终端 divider owns the only seam above its heading: suppress the
+   immediately preceding online row's solid bottom border so a solid + dashed
+   double line never appears between the two blocks. */
+.fl-clients .fl-tbody > .fl-tr.fl-before-seam { border-bottom: 0; }
 
 /* Page-bottom footer: one restrained line directly under the last client
    row, anchored to the bottom of the console.  Fixed slate ink in both

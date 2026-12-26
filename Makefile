@@ -84,6 +84,7 @@ define Package/luci-theme-flux/install
 	$(CP) $(PKG_BUILD_DIR)/cgi-bin/flux-settings $(1)/www/cgi-bin/
 	$(CP) $(PKG_BUILD_DIR)/cgi-bin/flux-snapshot-native.sh $(1)/www/cgi-bin/
 	$(CP) $(PKG_BUILD_DIR)/cgi-bin/flux-wireless $(1)/www/cgi-bin/
+	$(CP) $(PKG_BUILD_DIR)/cgi-bin/flux-upgrade $(1)/www/cgi-bin/
 	chmod 0755 $(1)/www/cgi-bin/flux-*
 
 	$(INSTALL_DIR) $(1)/etc/config

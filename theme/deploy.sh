@@ -58,6 +58,12 @@ if [ -f "$STAGE/cgi-bin/flux-api" ]; then
   chmod 755 /www/cgi-bin/flux-api
   log "installed /www/cgi-bin/flux-api"
 fi
+# One-click upgrade bridge: root-gated, allow-listed GitHub Release packages.
+if [ -f "$STAGE/cgi-bin/flux-upgrade" ]; then
+  cp -f "$STAGE/cgi-bin/flux-upgrade" /www/cgi-bin/flux-upgrade
+  chmod 755 /www/cgi-bin/flux-upgrade
+  log "installed /www/cgi-bin/flux-upgrade"
+fi
 # UCI cannot create a brand-new package with `uci set` — the config file
 # must exist first.  Seed only when missing; never clobber saved settings.
 mkdir -p /etc/config

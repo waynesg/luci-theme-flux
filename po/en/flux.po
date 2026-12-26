@@ -1446,3 +1446,72 @@ msgstr "Show %d more"
 msgid "收起列表"
 msgstr "Collapse list"
 
+msgid "检查更新"
+msgstr "Check for updates"
+
+msgid "有新版本 %s"
+msgstr "New version %s"
+
+msgid "发现新版本"
+msgstr "New version available"
+
+msgid "正在检查更新..."
+msgstr "Checking for updates..."
+
+msgid "当前版本 %s → 最新版本 %s"
+msgstr "Current %s → Latest %s"
+
+msgid "当前已是最新版本（%s）"
+msgstr "Already up to date (%s)"
+
+msgid "更新摘要"
+msgstr "Release notes"
+
+msgid "一键升级"
+msgstr "Upgrade now"
+
+msgid "正在下载并安装..."
+msgstr "Downloading and installing..."
+
+msgid "升级完成"
+msgstr "Upgrade complete"
+
+msgid "升级完成，请刷新页面生效"
+msgstr "Upgrade complete — reload to apply"
+
+msgid "立即刷新"
+msgstr "Reload now"
+
+msgid "查看 Release"
+msgstr "View release"
+
+msgid "无法连接 GitHub，请稍后重试或手动升级"
+msgstr "Cannot reach GitHub. Try again later or upgrade manually."
+
+msgid "网络错误"
+msgstr "Network error"
+
+msgid "手动下载与安装命令："
+msgstr "Manual download & install command:"
+
+msgid "未找到适用于本设备的安装包"
+msgstr "No package found for this device"
+
+msgid "下载或安装失败"
+msgstr "Download or installation failed"
+
+msgid "关闭弹窗"
+msgstr "Close"
+
+msgid "下载加速前缀（可选）"
+msgstr "Download mirror prefix (optional)"
+
+msgid "如 https://ghproxy.net/，留空自动回退"
+msgstr "e.g. https://ghproxy.net/ — blank = automatic fallback"
+
+msgid "加速前缀格式无效"
+msgstr "Invalid mirror prefix"
+
+msgid "无法连接更新源，请稍后重试或手动升级"
+msgstr "Cannot reach the update source. Try again later or upgrade manually."
+

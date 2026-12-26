@@ -2742,6 +2742,9 @@ body.flux-luci .flux-dashboard-footer.is-seamless {
 }
 body.flux-luci .fl-clients .fl-tbody > :last-child { border-bottom: 0 !important; }
 body.flux-luci .fl-clients .fl-tbody > .fl-client-divider:last-child { border-top: 0 !important; }
+/* Only the dashed divider seam above 近期离线终端 — no solid row border under
+   the preceding online row. */
+body.flux-luci .fl-clients .fl-tbody > .fl-tr.fl-before-seam { border-bottom: 0 !important; }
 
 /* ==========================================================================
    v3.9.161 — Third-party plugin page isolation
@@ -2883,4 +2886,45 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
   body.flux-luci[data-page="admin-dashboard"] .fl-hw-load-card > .flux-sysload-panel {
     height: auto !important; min-height: 0 !important; max-height: none !important;
   }
+}
+
+/* ============================================================
+   UPDATE CHECK / UPGRADE MODAL — LuCI chrome reset
+   Keeps the footer brand button invisible as chrome and shields
+   the modal controls from LuCI's global button/pre/code rules.
+   ============================================================ */
+body.flux-luci .fl-footer-brand {
+  border: 0 !important; background: transparent !important;
+  box-shadow: none !important; min-height: 0 !important; height: auto !important;
+  padding: 0 !important; margin: 0 !important; line-height: 1 !important;
+}
+body.flux-luci .fl-footer-update { display: none !important; }
+body.flux-luci .fl-footer-update.is-visible { display: inline-flex !important; }
+body.flux-luci .fl-upd-wrap[hidden],
+body.flux-luci .fl-upd-dialog [hidden] { display: none !important; }
+body.flux-luci .fl-upd-close {
+  border: 0 !important; background: none !important; box-shadow: none !important;
+  min-height: 0 !important; height: auto !important; padding: 0 2px !important;
+  line-height: 1 !important;
+}
+body.flux-luci .fl-upd-btn {
+  border-radius: 7px !important; box-shadow: none !important;
+  min-height: 0 !important; height: auto !important;
+  text-shadow: none !important;
+}
+body.flux-luci .fl-upd-cmd,
+body.flux-luci .fl-upd-log {
+  border-radius: 6px !important; box-shadow: none !important;
+  min-height: 0 !important;
+}
+body.flux-luci .fl-upd-mirror {
+  height: 26px !important; min-height: 26px !important;
+  line-height: 1.4 !important; padding: 3px 8px !important;
+  font-size: 10.5px !important; border-radius: 6px !important;
+  border: 1px solid var(--grid-line-strong) !important;
+  background: var(--surface) !important; color: var(--ink) !important;
+  box-shadow: none !important;
+}
+body.flux-luci .fl-upd-mirror:focus {
+  border-color: var(--accent) !important; outline: none !important;
 }

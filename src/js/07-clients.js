@@ -314,6 +314,7 @@
     }
     return '1.1.1';
   }
+  F.themeVersion = themeVersion;
 
   /* 14px GitHub mark, fill:currentColor so it tracks the footer ink and its
      hover highlight without a separate colour rule. */
@@ -343,13 +344,19 @@
     footToday = F.el('span', 'fl-footer-today');
     F.add(text, [footCount, footRate, footToday]);
     left.appendChild(text);
-    const link = F.el('a', 'fl-footer-brand');
+    /* Quiet brand slot doubles as the update check trigger: same low-key ink
+       until a newer release is detected, then a minimal badge appears beside
+       the version.  F.Updates decorates this button once built. */
+    const link = F.el('button', 'fl-footer-brand');
+    link.type = 'button';
+    link.title = F._('检查更新');
+    link.setAttribute('aria-label', F._('检查更新'));
     link.appendChild(githubIcon());
     link.appendChild(F.el('span', 'fl-footer-brand-txt', 'luci-theme-flux v' + themeVersion()));
-    link.href = REPO_URL;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
+    link.appendChild(F.el('span', 'fl-footer-update', ''));
+    link.onclick = () => { if (F.Updates) F.Updates.open(); };
     F.add(foot, [left, link]);
+    if (F.Updates) F.Updates.bind(link);
     return foot;
   }
 
@@ -650,6 +657,13 @@
     rowCache.forEach((entry, key) => {
       if (!wanted.has(key)) { if (entry.el.parentNode) entry.el.parentNode.removeChild(entry.el); rowCache.delete(key); }
     });
+    /* The 近期离线终端 divider owns the only seam above its heading.  Drop the
+       preceding row's solid bottom border so it never stacks with the divider's
+       dashed top border; recomputed every tick so reused nodes stay in sync. */
+    for (let i = 0; i < tbody.children.length - 1; i++) {
+      const el = tbody.children[i], next = tbody.children[i + 1];
+      el.classList.toggle('fl-before-seam', next.classList.contains('fl-client-divider'));
+    }
     /* Uptime ticks at 1s granularity: patch the text in place instead of
        including it in sigOf (which would rebuild every row + sparkline each
        second).  Reused rows get their fresh value here too. */

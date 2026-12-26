@@ -136,7 +136,7 @@ if (fs.existsSync(fontSrc)) {
  *                              "接口读取失败" (no data bridge at all).
  * CGI scripts must be executable (0755) after install; cp -pR preserves the
  * mode, so set it on the root/ copy here AND defensively in postinst. */
-const CGI_FILES = ['flux-api', 'flux-wireless', 'flux-settings', 'flux-client', 'flux-snapshot-native.sh'];
+const CGI_FILES = ['flux-api', 'flux-wireless', 'flux-settings', 'flux-client', 'flux-snapshot-native.sh', 'flux-upgrade'];
 const cgiSrc = path.join(ROOT, 'theme', 'cgi-bin');
 const cgiFlat = path.join(OUT, 'cgi-bin');
 const cgiPkg = path.join(OUT, 'root', 'www', 'cgi-bin');

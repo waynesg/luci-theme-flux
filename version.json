@@ -1,0 +1,6 @@
+{
+  "version": "1.1.1",
+  "notes": "校准温度圆环为 0-100°C 线性量程；统一仪表盘环形语义色；嵌入分隔线式展开条与单线表尾；修复近期离线终端双横线；新增检查更新与一键升级。\nCalibrated temperature ring to 0-100°C; unified ring status palette; embedded hairline expand bar and single-seam footer; fixed duplicate divider; added update check & one-click upgrade.",
+  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.1.1/luci-theme-flux_1.1.1-r1_all.ipk",
+  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.1.1/luci-theme-flux-1.1.1-r1.apk"
+}
