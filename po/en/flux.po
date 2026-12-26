@@ -1305,6 +1305,18 @@ msgstr "Restricted NAT"
 msgid "CPU 温度量程 0-100°C（当前 %d°C）"
 msgstr "CPU temperature on a 0-100°C scale (now %d°C)"
 
+msgid "散热良好"
+msgstr "Optimal"
+
+msgid "温度正常"
+msgstr "Normal"
+
+msgid "温度偏高"
+msgstr "Warm"
+
+msgid "注意散热"
+msgstr "Hot"
+
 msgid "正常"
 msgstr "Normal"
 

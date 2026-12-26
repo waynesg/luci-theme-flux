@@ -1303,6 +1303,18 @@ msgstr "受限型"
 msgid "CPU 温度量程 0-100°C（当前 %d°C）"
 msgstr "CPU 温度量程 0-100°C（当前 %d°C）"
 
+msgid "散热良好"
+msgstr "散热良好"
+
+msgid "温度正常"
+msgstr "温度正常"
+
+msgid "温度偏高"
+msgstr "温度偏高"
+
+msgid "注意散热"
+msgstr "注意散热"
+
 msgid "正常"
 msgstr "正常"
 

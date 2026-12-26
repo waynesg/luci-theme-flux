@@ -18,8 +18,19 @@
   function L() {
     return {
       cpu: F._('CPU 负载'), mem: F._('内存'), disk: F._('磁盘'), temp: F._('温度'),
-      cores: F._('核'), noSensor: F._('无传感器')
+      cores: F._('核'), noSensor: F._('无传感器'),
+      tempOpt: F._('散热良好'), tempNorm: F._('温度正常'),
+      tempWarm: F._('温度偏高'), tempHot: F._('注意散热')
     };
+  }
+
+  /* Temperature subtitle bands (absolute °C, inclusive upper bounds):
+     <45 Optimal, 45-65 Normal, 65-75 Warm, >75 Hot. */
+  function tempStatus(t, Lb) {
+    if (t < 45) return Lb.tempOpt;
+    if (t <= 65) return Lb.tempNorm;
+    if (t <= 75) return Lb.tempWarm;
+    return Lb.tempHot;
   }
 
   /* ---- data normaliser ------------------------------------------------- */
@@ -173,7 +184,7 @@
          Thresholds are absolute: <70 theme accent, 70-84 amber, >=85 red. */
       var ratio = d.hasTemp ? Math.min(1, d.temp / 100) : 0;
       var level = !d.hasTemp ? 'off' : (d.temp >= 85 ? 'hot' : (d.temp >= 70 ? 'warm' : 'ok'));
-      setBar(t, ratio * 100, '',
+      setBar(t, ratio * 100, d.hasTemp ? tempStatus(d.temp, Lb) : '',
         d.hasTemp ? d.temp.toFixed(1) + ' °C' : Lb.noSensor, level);
     }
   }
