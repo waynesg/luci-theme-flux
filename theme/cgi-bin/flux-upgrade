@@ -78,7 +78,7 @@ case "$SID" in
 	''|*[!A-Za-z0-9_-]*) fail 'unauthorized' ;;
 esac
 SESS=$(ubus call session get "{\"ubus_rpc_session\":\"$SID\"}" 2>/dev/null)
-printf '%s' "$SESS" | jq -e 'select((.username // "") == "root" and (.token // "") != "")' >/dev/null 2>&1 || fail 'root privileges required'
+printf '%s' "$SESS" | jq -e 'select(((.values.username // .username // "") == "root") and ((.values.token // .token // "") != ""))' >/dev/null 2>&1 || fail 'root privileges required'
 
 [ -n "$MGR" ] || fail 'no supported package manager (apk/opkg)'
 
