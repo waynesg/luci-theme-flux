@@ -12,7 +12,7 @@
 .flux-sysload-panel {
   --sl-row: 27px;
   --sl-gap: 12px;
-  --sl-h: calc(var(--sl-row) * 4 + var(--sl-gap) * 3); /* 144px */
+  --sl-h: 184px; /* 2x2 crystal bays: 2*86 + 12 */
   height: var(--sl-h);
   min-height: var(--sl-h);
   max-height: var(--sl-h);
@@ -21,7 +21,29 @@
   overflow: hidden;
   font-family: var(--flux-font-global);
   font-variant-numeric: tabular-nums;
+  --sl-row-line: rgba(148, 163, 184, .12);
+  --sl-icon: #64748b;
+  --sl-sub: #64748b;
+  --sl-seg-off: #e2e8f0;
+  --sl-seg-on: var(--accent);      /* one theme colour for all four rows */
+  --sl-bar-warm: #f59e0b;          /* temperature 70–84°C */
+  --sl-bar-hot: #ef4444;           /* temperature >= 85°C */
+  /* Balanced double-layer wireframe: the outer frame is a soft mid-grey that
+     echoes the RJ45 slate face on the left (present but never louder than the
+     segmented bars); the inner track stays hairline-pale so the two layers
+     keep a readable step in both modes. */
+  --sl-frame-border: #94a3b8;
+  --sl-track-bg: #f8fafc;
+  --sl-track-border: #e2e8f0;
   contain: layout style;
+}
+html[data-mode="dark"] .flux-sysload-panel {
+  --sl-icon: #94a3b8;
+  --sl-sub: #94a3b8;
+  --sl-seg-off: rgba(255, 255, 255, .08);
+  --sl-frame-border: rgba(148, 163, 184, .35);
+  --sl-track-bg: rgba(255, 255, 255, .03);
+  --sl-track-border: rgba(255, 255, 255, .06);
 }
 .flux-sysload-panel * { font-variant-numeric: tabular-nums; }
 
@@ -36,13 +58,110 @@
 .flux-sl-wave { color: var(--accent); }
 
 /* ==========================================================================
-   1) classic — the original 4-row layout, unchanged
+   1) classic (default) — 4 horizontal rows + soft inset track, 18 rounded
+      capsules, 16px neutral hairline icons and a breathing tip light.
+      Built ONCE; live ticks only flip `.active` / `.is-tip` and write text.
    ========================================================================== */
-.flux-sysload-panel[data-style="classic"] .fl-loads {
-  display: flex; flex-direction: column; gap: var(--sl-gap); height: 100%;
+.flux-sysload-panel[data-style="classic"] {
+  height: 100%; min-height: 0; max-height: none;
 }
-.flux-sysload-panel[data-style="classic"] .fl-load-row { height: var(--sl-row); }
-/* Keep the pre-existing .fl-load-* rules authoritative in classic mode. */
+.flux-sysload-panel[data-style="classic"] .flux-sl-bars-grid {
+  display: flex; flex-direction: column; justify-content: center;
+  align-self: center; gap: 10px; height: 100%;
+}
+.flux-sl-bar-row {
+  display: grid;
+  grid-template-columns: minmax(138px, 0.95fr) minmax(160px, 1.35fr) 74px;
+  align-items: center; gap: 12px;
+  min-width: 0; min-height: 42px; box-sizing: border-box;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--sl-row-line);
+}
+.flux-sl-bar-row:last-child { border-bottom: none; }
+.flux-sl-bar-left {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+}
+.flux-sl-bar-text {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  flex: 1; min-width: 0;
+}
+.flux-sl-bar-title {
+  display: flex; align-items: center;
+  font-size: 12px; font-weight: 650; line-height: 1.15; color: var(--crystal-head);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 16px pure linear SVG icon in neutral slate (#64748b / #94a3b8):
+   no pad, no tint, no border — never shifts with theme or temperature alerts. */
+.flux-sl-bar-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; flex: none; box-sizing: border-box;
+  border: 0; background: transparent; color: var(--sl-icon);
+}
+.flux-sl-bar-ico svg {
+  display: block; width: 16px; height: 16px;
+  color: var(--sl-icon);
+}
+.flux-sl-bar-sub {
+  font-size: 11px; line-height: 1.15; color: var(--sl-sub);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.flux-sl-bar-sub:empty { display: none; }
+/* Outer soft wireframe: 1px hairline echo of the RJ45 face, low contrast. */
+.load-bar-frame {
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--sl-frame-border);
+  background: transparent;
+  box-sizing: border-box;
+  width: 100%; min-width: 0;
+}
+/* Inner recessed capsule track: 1px hairline + very pale neutral well. */
+.flux-sl-segs, .load-bar-track {
+  display: flex; align-items: center; gap: 3px;
+  padding: 3px 4px; border-radius: 5px; box-sizing: border-box;
+  background: var(--sl-track-bg);
+  border: 1px solid var(--sl-track-border);
+  width: 100%; min-width: 0;
+}
+.flux-sl-seg, .load-seg {
+  flex: 1; min-width: 0; height: 12px;
+  border-radius: 999px; background: var(--sl-seg-off);
+  transition: background-color .25s ease, opacity .25s ease, box-shadow .25s ease;
+}
+.flux-sl-seg.active, .load-seg.active {
+  background: var(--sl-seg-on);
+  opacity: var(--seg-op, 1);
+}
+/* Breathing tip light: the last lit capsule glows softly like live telemetry. */
+.flux-sl-seg.active.is-tip, .load-seg.active.is-tip {
+  opacity: 1;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--sl-seg-on) 45%, transparent);
+  animation: seg-pulse 2.4s ease-in-out infinite;
+}
+@keyframes seg-pulse {
+  0%, 100% {
+    opacity: .85;
+    box-shadow: 0 0 4px color-mix(in srgb, var(--sl-seg-on) 32%, transparent);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 7px color-mix(in srgb, var(--sl-seg-on) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flux-sl-seg.active.is-tip, .load-seg.active.is-tip { animation: none; }
+}
+/* Temperature graded by absolute °C on a 0–100°C scale:
+   <70 theme accent (default), 70–84 soft amber, >=85 alert red.
+   Icons stay neutral slate in every state. */
+.flux-sl-bar-temp[data-level="warm"] { --sl-seg-on: var(--sl-bar-warm); }
+.flux-sl-bar-temp[data-level="hot"]  { --sl-seg-on: var(--sl-bar-hot); }
+.flux-sl-bar-val {
+  text-align: right; font-size: 13px; font-weight: 600;
+  color: var(--crystal-head); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Keep the pre-existing .fl-load-* rules authoritative in the legacy rows. */
 
 /* ==========================================================================
    2) rings — 4 compact rounded micro-cards
@@ -177,8 +296,30 @@
   .flux-sysload-panel {
     --sl-row: 25px;
     --sl-gap: 9px;
-    --sl-h: calc(var(--sl-row) * 4 + var(--sl-gap) * 3); /* 127px */
+    --sl-h: 166px; /* 2x 78.5 + 9 */
   }
+  .flux-sl-bar-row {
+    grid-template-columns: minmax(116px, 1.05fr) minmax(96px, 1.3fr) 62px;
+    gap: 8px; min-height: 44px;
+  }
+  .flux-sl-bar-left { gap: 8px; }
+  .flux-sl-bar-title { font-size: 11px; }
+  .flux-sl-bar-sub { font-size: 10px; }
+  .flux-sl-bar-val { font-size: 12px; }
+  .flux-sl-segs, .load-bar-track { gap: 2px; }
+  .flux-sl-seg, .load-seg { min-width: 1.5px; }
+}
+@media (max-width: 420px) {
+  .flux-sl-bar-row {
+    grid-template-columns: minmax(104px, 1fr) minmax(78px, 1.15fr) 58px;
+    gap: 6px;
+  }
+  .flux-sl-bar-left { gap: 6px; }
+  .flux-sl-bar-title { font-size: 10.5px; }
+  .flux-sl-bar-sub { font-size: 9.5px; }
+  .flux-sl-bar-val { font-size: 11.5px; }
+  .flux-sl-segs, .load-bar-track { gap: 2px; }
+  .flux-sl-seg, .load-seg { min-width: 1.5px; }
   .flux-sl-rrow { padding: 0 7px; gap: 7px; border-radius: 7px; }
   .flux-sl-ring, .flux-sl-thermo { width: 24px; height: 24px; }
   .flux-sl-rname { font-size: 11px; }

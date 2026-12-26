@@ -597,6 +597,9 @@ msgstr "接口链路与地址"
 msgid "搜索设备"
 msgstr "搜索设备"
 
+msgid "MAC 地址"
+msgstr "MAC 地址"
+
 msgid "搜索设备 / IP / MAC"
 msgstr "搜索设备 / IP / MAC"
 
@@ -1307,7 +1310,37 @@ msgid "SYSTEM LOAD STYLE"
 msgstr "SYSTEM LOAD STYLE"
 
 msgid "经典条形"
-msgstr "经典条形"
+msgstr "分段灯条"
+
+msgid "晶体分段"
+msgstr "环形微图"
+
+msgid "正常"
+msgstr "正常"
+
+msgid "偏高"
+msgstr "偏高"
+
+msgid "高温"
+msgstr "高温"
+
+msgid "半双工"
+msgstr "半双工"
+
+msgid "物理网口"
+msgstr "物理网口"
+
+msgid "%d/%d 已连"
+msgstr "%d/%d 已连"
+
+msgid "全双工"
+msgstr "全双工"
+
+msgid "双工模式"
+msgstr "双工模式"
+
+msgid "链路速率"
+msgstr "链路速率"
 
 msgid "环形微图"
 msgstr "环形微图"
@@ -1341,3 +1374,55 @@ msgstr "总流量"
 
 msgid "本周总流量: %s · 日均: %s"
 msgstr "本周总流量: %s · 日均: %s"
+
+msgid "运行平稳"
+msgstr "运行平稳"
+
+msgid "总链路"
+msgstr "总链路"
+
+msgid "总吞吐"
+msgstr "总吞吐"
+
+msgid "全双工模式"
+msgstr "全双工模式"
+
+msgid "网络接口详情"
+msgstr "网络接口详情"
+
+msgid "点击查看全部网络接口详情"
+msgstr "点击查看全部网络接口详情"
+
+msgid "%d/%d 在线"
+msgstr "%d/%d 在线"
+
+msgid "在线时长"
+msgstr "在线时长"
+
+msgid "累计接收"
+msgstr "累计接收"
+
+msgid "累计发送"
+msgstr "累计发送"
+
+msgid "发射功率"
+msgstr "发射功率"
+
+msgid "底噪"
+msgstr "底噪"
+
+msgid "%d天 %d小时"
+msgstr "%d天 %d小时"
+
+msgid "%d小时 %d分"
+msgstr "%d小时 %d分"
+
+msgid "%d分 %d秒"
+msgstr "%d分 %d秒"
+
+msgid "%d秒"
+msgstr "%d秒"
+
+msgid "Docker 容器"
+msgstr "Docker 容器"
+

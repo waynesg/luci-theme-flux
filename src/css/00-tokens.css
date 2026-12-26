@@ -168,6 +168,17 @@
   --accent-primary: var(--theme-primary);
   --border-subtle: #e2e8f0;
   --grid-line: #e2e8f0;
+  --panel-seam: #e2e8f0;            /* Open Grid 1px cross dividers (day) */
+  --hw-foot-line: rgba(148, 163, 184, 0.12); /* Physical ports footer hairline (day) */
+  /* Right-hand network interface details drawer (day). */
+  --ifdraw-mask: rgba(15, 23, 42, 0.18);
+  --ifdraw-bg: #ffffff;
+  --ifdraw-border: #e2e8f0;
+  --ifdraw-shadow: -16px 0 48px rgba(15, 23, 42, 0.14);
+  --ifdraw-card: #f8fafc;
+  --ifdraw-line: #e2e8f0;
+  --ifdraw-sub: #64748b;
+  --ifdraw-close-hover: rgba(15, 23, 42, 0.06);
   /* Extra-fine guide lines: info rows + chart guides share #E2E8F0. */
   --row-line: #e2e8f0;
   /* Public alias used by the compact info / interface rows. */
@@ -255,6 +266,39 @@
      Only a genuine overload (value >=85 % / temp >=80 °C) tints the numeric
      value and shows a discreet marker, using this single alert red. */
   --hw-alert: #ef4444;
+  /* ---- Breathing-link minimal hardware console (light) ------------------ */
+  --crystal-bg: #ffffff;
+  --crystal-border: #e2e8f0;
+  --crystal-shadow: 0 1px 2px rgba(15, 23, 42, .03), 0 6px 18px rgba(15, 23, 42, .035);
+  --crystal-head: #334155;
+  --crystal-sub: #64748b;
+  --rj-line: #cbd5e1;
+  --rj-ink: #475569;       /* neutral slate RJ45 frame / socket / pins */
+  --rj-slot-bg: #f1f5f9;   /* very light socket interior */
+  --rj-off: #cbd5e1;       /* unconnected RJ45 outline / gold fingers */
+  --bus-off: #e2e8f0;      /* unconnected topology bus segment (1px) */
+  --rj-pin-off: #94a3b8;
+  --rj-wire-off: #cbd5e1;
+  --rj-pulse-hi: rgba(255, 255, 255, .95);
+  --port-off-bg: #f1f5f9;
+  --port-off-fg: #64748b;
+  --port-off-line: rgba(100, 116, 139, .18);
+  --port-gig-bg: #ecfdf5;
+  --port-gig-fg: #059669;
+  --port-gig-line: rgba(5, 150, 105, .22);
+  --port-multi-bg: #f0f9ff;
+  --port-multi-fg: #0284c7;
+  --port-multi-line: rgba(2, 132, 199, .22);
+  --cs-green: #10b981;   /* theme green: 1000M link / CPU / normal temp */
+  --cs-cyan: #0284c7;    /* 2500M / 10G link / memory */
+  --cs-amber: #d97706;   /* disk / warm temp */
+  --cs-red: #ef4444;     /* alert temp */
+  --cs-slot: #e2e8f0;
+  --cs-card-bg: #f8fafc;
+  --cs-pill-gig-bg: rgba(16, 185, 129, .10);
+  --cs-pill-gig-fg: #059669;
+  --cs-pill-multi-bg: rgba(2, 132, 199, .10);
+  --cs-pill-multi-fg: #0284c7;
   --bar-gradient: linear-gradient(90deg, var(--theme-primary), var(--theme-secondary));
   --area-primary: linear-gradient(180deg, color-mix(in srgb, var(--theme-primary) 26%, transparent), transparent 92%);
   --area-secondary: linear-gradient(180deg, color-mix(in srgb, var(--theme-secondary) 20%, transparent), transparent 92%);
@@ -318,6 +362,17 @@ html[data-mode="dark"] {
   --offline-seg-bg: #334155;
   --offline-seg-fg: #CBD5E1;      /* light grey ink on the slate capsule */
   --grid-line: var(--border-subtle);
+  --panel-seam: rgba(255, 255, 255, 0.06); /* Open Grid 1px cross dividers (night) */
+  --hw-foot-line: rgba(148, 163, 184, 0.14); /* Physical ports footer hairline (night) */
+  /* Right-hand network interface details drawer (night). */
+  --ifdraw-mask: rgba(2, 6, 23, 0.52);
+  --ifdraw-bg: var(--bg-card, #101420);
+  --ifdraw-border: rgba(255, 255, 255, 0.08);
+  --ifdraw-shadow: -18px 0 48px rgba(0, 0, 0, 0.56);
+  --ifdraw-card: rgba(255, 255, 255, 0.025);
+  --ifdraw-line: rgba(255, 255, 255, 0.08);
+  --ifdraw-sub: #94a3b8;
+  --ifdraw-close-hover: rgba(255, 255, 255, 0.08);
   --row-line: var(--border-subtle);
   --border-hairline: var(--border-subtle);
   /* Same structure as day — only the hairline alpha source flips. */
@@ -374,6 +429,39 @@ html[data-mode="dark"] {
   --accent-fg: #ffffff;
   --accent-shadow: 0 1px 1px rgba(0, 0, 0, .2);
   --on-primary: var(--accent-fg);
+  /* ---- Breathing-link minimal hardware console (dark) ------------------- */
+  --crystal-bg: var(--bg-card, #162033);
+  --crystal-border: rgba(255, 255, 255, .09);
+  --crystal-shadow: 0 1px 2px rgba(2, 6, 23, .35), 0 8px 24px rgba(2, 6, 23, .28);
+  --crystal-head: #e2e8f0;
+  --crystal-sub: #94a3b8;
+  --rj-line: rgba(148, 163, 184, .32);
+  --rj-ink: #94a3b8;       /* neutral slate RJ45 frame / socket / pins */
+  --rj-slot-bg: rgba(255, 255, 255, .04);
+  --rj-off: #475569;       /* unconnected RJ45 outline / gold fingers */
+  --bus-off: #334155;      /* unconnected topology bus segment (1px) */
+  --rj-pin-off: #64748b;
+  --rj-wire-off: rgba(148, 163, 184, .28);
+  --rj-pulse-hi: rgba(255, 255, 255, .90);
+  --port-off-bg: rgba(148, 163, 184, .10);
+  --port-off-fg: #94a3b8;
+  --port-off-line: rgba(148, 163, 184, .18);
+  --port-gig-bg: rgba(16, 185, 129, .12);
+  --port-gig-fg: #34d399;
+  --port-gig-line: rgba(52, 211, 153, .26);
+  --port-multi-bg: rgba(56, 189, 248, .14);
+  --port-multi-fg: #38bdf8;
+  --port-multi-line: rgba(56, 189, 248, .26);
+  --cs-green: #22c55e;
+  --cs-cyan: #38bdf8;
+  --cs-amber: #f59e0b;
+  --cs-red: #ef4444;
+  --cs-slot: rgba(255, 255, 255, .10);
+  --cs-card-bg: rgba(255, 255, 255, .03);
+  --cs-pill-gig-bg: rgba(34, 197, 94, .14);
+  --cs-pill-gig-fg: #4ade80;
+  --cs-pill-multi-bg: rgba(56, 189, 248, .14);
+  --cs-pill-multi-fg: #7dd3fc;
   --shadow-pop: 0 18px 48px rgba(2, 6, 23, 0.6), 0 2px 8px rgba(2, 6, 23, 0.45);
 }
 

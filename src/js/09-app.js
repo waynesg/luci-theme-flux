@@ -288,8 +288,9 @@
     core.appendChild(mid);
 
     const bottom = F.el('div', 'fl-grid-block fl-grid-bottom');
-    F.initClients(bottom);
+    /* Physical ports + system load first, clients full-width below. */
     F.initHardware(bottom);
+    F.initClients(bottom);
     core.appendChild(bottom);
 
     mount.appendChild(core);

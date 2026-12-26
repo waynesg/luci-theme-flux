@@ -2,16 +2,16 @@
    luci-theme-flux — Charts: area telemetry + sparklines
    ============================================================ */
 
-/* Tightened canvas (200px, inside the 195-210px band) so the telemetry row
-   is no longer stretched by an over-tall chart and the three columns keep
-   their natural proportions with no dead space at the bottom. */
-.fl-area-svg  { width: 100%; height: 200px; display: block; overflow: visible; }
-.fl-today-svg { width: 100%; height: 200px; display: block; overflow: visible; }
-.fl-week-svg  { width: 100%; height: 200px; display: block; overflow: visible; }
+/* Tightened 176px canvas (paired with the 264-unit SVG viewBox so axis text
+   keeps its exact 0.667 vertical scale) so the telemetry row closes flush
+   under the peak labels with no dead band at the bottom. */
+.fl-area-svg  { width: 100%; height: 176px; display: block; overflow: visible; }
+.fl-today-svg { width: 100%; height: 176px; display: block; overflow: visible; }
+.fl-week-svg  { width: 100%; height: 176px; display: block; overflow: visible; }
 
 /* Only the chart matching the active range is displayed; all three share
    the same geometry so switching never jumps. */
-.fl-chart-wrap { position: relative; min-height: 200px; }
+.fl-chart-wrap { position: relative; height: auto; min-height: 0; }
 .fl-chart-wrap > svg { display: none; }
 .fl-chart-wrap > svg.is-active { display: block; }
 /* NOTE: do not reuse .fl-bar — that class is the 4px progress strip.
@@ -69,13 +69,15 @@
 .fl-chart-tip-lab { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); }
 .fl-chart-tip-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 .fl-chart-tip-val { color: var(--text-primary); font-variant-numeric: tabular-nums; }
-/* Fixed-height summary row keeps the panel height stable across ranges. */
+/* Only occupies space in 7-day mode; hidden ranges add ZERO blank height
+   below the peak row (no reserved invisible line). */
 .fl-week-summary {
+  display: none;
   height: 18px; line-height: 18px; margin-top: 6px; font-size: 11px;
   color: var(--text-muted); font-variant-numeric: tabular-nums;
-  visibility: hidden; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.fl-traffic.is-week .fl-week-summary { visibility: visible; }
+.fl-traffic.is-week .fl-week-summary { display: block; }
 /* Axis ticks: authored at 13px in the squashed SVG viewBox so they paint as
    a true ~11px on screen.  JS (styleTick) re-asserts this inline + fill from
    --chart-tick (#64748B day / #94A3B8 night) at draw time; these rules keep

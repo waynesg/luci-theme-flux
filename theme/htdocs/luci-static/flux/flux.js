@@ -113,6 +113,7 @@ window.Flux.accentContrast = function (hex) {
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
     activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     network: '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M7.6 7.7l3.2 8.1M16.4 7.7l-3.2 8.1M8.4 6h7.2"/>',
+    ethernet: '<rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M7 8.5h10v6.5h-3.2v2.5h-3.6V15H7z"/><path d="M9.2 8.5v3M12 8.5v3M14.8 8.5v3"/>',
     shield: '<path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6z"/>',
     file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 13h6M9 17h6"/>',
     chart: '<path d="M4 19V9M9 19V5M14 19v-7M19 19V7"/>',
@@ -296,7 +297,11 @@ window.Flux.accentContrast = function (hex) {
     'kpi-wan': '<circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18"/>',
     'kpi-nat': '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 10h6l-2-2M15 14H9l2 2"/>',
     'kpi-mem': '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11v2M10.5 11v2M14 11v2M17.5 11v2M6 17v2M10 17v2M14 17v2M18 17v2"/>',
-    'kpi-load': '<path d="M3 12h3l2-5 3 10 2.5-7 2 4h5.5"/>'
+    'kpi-load': '<path d="M3 12h3l2-5 3 10 2.5-7 2 4h5.5"/>',
+    /* Docker container / whale — minimal 24x24 outline matching the 1.6
+       stroke device set: stacked shipping containers over a whale hull with
+       a small tail fin and eye dot.  Auto-selected for 02:42:* MACs. */
+    docker: '<rect x="9.4" y="2.8" width="3.2" height="2.6" rx=".3"/><rect x="13" y="2.8" width="3.2" height="2.6" rx=".3"/><rect x="16.6" y="2.8" width="3.2" height="2.6" rx=".3"/><rect x="5.8" y="6" width="3.2" height="2.6" rx=".3"/><rect x="9.4" y="6" width="3.2" height="2.6" rx=".3"/><rect x="13" y="6" width="3.2" height="2.6" rx=".3"/><rect x="16.6" y="6" width="3.2" height="2.6" rx=".3"/><path d="M2.6 11.4h15.6c2.3 0 3.8 1.3 3.8 3 0 2.1-2.3 3.8-5.7 3.8H7.8C4.8 18.2 2.6 16.5 2.6 14.1z"/><path d="M21.6 12.4l1.5-2.1-2.5.6"/><circle cx="6.1" cy="14.2" r=".55" fill="currentColor" stroke="none"/>'
   };
 
   /* Back-compat aliases: earlier builds saved these names.  Do NOT alias the
@@ -512,7 +517,19 @@ window.Flux.accentContrast = function (hex) {
      instead, so this is intentionally a light fallback, not a hard rule. */
   const APPLE_OUI = /^(00:03:93|00:0a:27|00:16:cb|00:17:f2|00:19:e3|00:1b:63|00:1c:b3|00:1e:c2|00:25:00|00:26:08|00:26:b0|08:00:07|10:9a:dd|3c:22:fb|40:30:04|54:26:96|58:55:ca|64:20:9c|7c:6d:62|a4:83:e7|a8:5e:45)/i;
 
+  /* Docker bridge networks assign locally-administered MACs derived from the
+     container IP: 02:42:<ipv4 in hex>.  Normalise to 12 lowercase hex digits
+     so ':' / '-' / dotted forms all match, while requiring the full length
+     so short strings never produce a false positive. */
+  F.isDockerMac = function (mac) {
+    const m = String(mac || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+    return /^0242[0-9a-f]{8}$/.test(m);
+  };
+
   F.detectDeviceIcon = function (hostname, mac) {
+    /* Docker MAC wins over hostname keyword rules, but a manually configured
+       profile icon still takes precedence upstream in F.Profiles.iconName(). */
+    if (F.isDockerMac(mac)) return 'docker';
     const name = String(hostname || '').toLowerCase();
     for (let i = 0; i < DEVICE_RULES.length; i++) {
       if (DEVICE_RULES[i][0].test(name)) return DEVICE_RULES[i][1];
@@ -3249,10 +3266,14 @@ window.Flux.accentContrast = function (hex) {
 
   let areaChart, todayChart, weekChart, elRxPeak, elTxPeak, elSummary, trafficSec;
   let range = '15m', filter = 'both', refresh = true;
-  let infoEls = {}, ifaceBody, ifacePill;
-  /* Interface-card header capsule doubles as an all / online-only filter.
-     Default 'all' keeps every interface visible, UP interfaces first. */
-  let ifaceOnlineOnly = false;
+  let infoEls = {}, ifaceBody, ifacePill, ifacePillCount, ifaceSec;
+  let ifaceDrawer = null, ifaceMask = null, ifaceDrawerBadge = null, ifaceDrawerBody = null;
+  /* Zero-placeholder header entry: only the first 4 interfaces live in document
+     flow; clicking the header capsule opens a fixed right-hand side drawer
+     showing every interface with extended telemetry. */
+  const IFACE_DEFAULT_N = 4;
+  let ifaceOpen = false, ifaceCloseTimer = null;
+  let ifaceEntries = [];
 
   function timeLabels(n, spanMin) {
     const now = new Date(), out = [];
@@ -3421,12 +3442,14 @@ window.Flux.accentContrast = function (hex) {
     const wrap = F.el('div', 'fl-chart-wrap');
     /* Render-layer softening + eased axis + live endpoint dot; raw snapshot
        rates and the 1s refresh cadence stay untouched. */
+    /* 264-unit viewBox + 176px CSS height keeps the exact 0.667 axis-text
+       scale while removing 24px of vertical dead space from the row. */
     areaChart = F.AreaChart({
-      width: 1000, height: 300, max: 128,
+      width: 1000, height: 264, max: 128,
       easeMax: true, soften: true, liveDot: true
     });
-    todayChart = F.TodayChart({ width: 1000, height: 300, max: 128, wrap: wrap });
-    weekChart = F.WeekChart({ width: 1000, height: 300, max: 1, wrap: wrap });
+    todayChart = F.TodayChart({ width: 1000, height: 264, max: 128, wrap: wrap });
+    weekChart = F.WeekChart({ width: 1000, height: 264, max: 1, wrap: wrap });
     areaChart.el.classList.add('is-active');
     F.add(wrap, [areaChart.el, todayChart.el, weekChart.el]);
     sec.appendChild(wrap);
@@ -3668,25 +3691,21 @@ window.Flux.accentContrast = function (hex) {
   }
 
   function interfacesPanel() {
-    const sec = F.el('section', 'fl-panel fl-ifaces');
+    ifaceSec = F.el('section', 'fl-panel fl-ifaces');
     const head = F.el('div', 'fl-panel-head');
 
-    /* Header capsule doubles as the all / online-only filter toggle. */
-    /* Count capsule = neutral information. The accent is reserved for the
-       ENGAGED filter state (.is-filtered), which stays solid-primary. */
-    ifacePill = F.el('button', 'fl-pill fl-pill-neutral fl-iface-filter', F._('接口在线'));
+    /* Zero-placeholder header entry: the online counter capsule becomes the
+       drawer trigger with a slim chevron and accent hover feedback. */
+    ifacePill = F.el('button', 'fl-pill fl-pill-neutral fl-iface-filter', '');
     ifacePill.type = 'button';
-    ifacePill.setAttribute('aria-pressed', 'false');
-    ifacePill.title = F._('点击：仅看在线 / 全部接口');
-    ifacePill.onclick = () => {
-      ifaceOnlineOnly = !ifaceOnlineOnly;
-      ifacePill.classList.toggle('is-filtered', ifaceOnlineOnly);
-      ifacePill.setAttribute('aria-pressed', ifaceOnlineOnly ? 'true' : 'false');
-      ifacePill.title = ifaceOnlineOnly ? F._('当前：仅看在线 · 点击显示全部') : F._('当前：全部接口 · 点击仅看在线');
-      /* Force the signature guard to rebuild even if data didn't change. */
-      ifaceBody.dataset.sig = '';
-      updateIfaces();
-    };
+    ifacePill.setAttribute('aria-haspopup', 'dialog');
+    ifacePill.setAttribute('aria-expanded', 'false');
+    ifacePill.title = F._('点击查看全部网络接口详情');
+    ifacePill.onclick = () => openDrawer();
+    ifacePillCount = F.el('span', 'fl-iface-trigger-count', '');
+    const caret = F.el('span', 'fl-iface-trigger-caret', '›');
+    caret.setAttribute('aria-hidden', 'true');
+    F.add(ifacePill, [ifacePillCount, caret]);
 
     F.add(head, [
       F.add(F.el('div', 'fl-panel-title'), [
@@ -3698,33 +3717,105 @@ window.Flux.accentContrast = function (hex) {
       ]),
       ifacePill
     ]);
-    sec.appendChild(head);
+    ifaceSec.appendChild(head);
     ifaceBody = F.el('div', 'fl-iface-rows');
-    /* Reveal the full last row once the user scrolls to the end; while rows
-       are hidden below, the CSS mask fades the bottom edge as a hint. */
-    ifaceBody.addEventListener('scroll', () => {
-      if (ifaceBody.dataset.more !== '1') return;
-      const atEnd = ifaceBody.scrollTop + ifaceBody.clientHeight >= ifaceBody.scrollHeight - 2;
-      ifaceBody.classList.toggle('at-end', atEnd);
-    }, { passive: true });
-    sec.appendChild(ifaceBody);
-    return sec;
+    ifaceSec.appendChild(ifaceBody);
+    return ifaceSec;
   }
 
-  /* Recompute the overflow hint after layout settles. Runs on every render
-     (and on sig-hit ticks, cheaply) so a resize or filter toggle keeps the
-   fade flag in sync with the actual scrollable height. */
-  function syncIfaceFade() {
-    if (!ifaceBody) return;
-    const more = ifaceBody.scrollHeight - ifaceBody.clientHeight > 2;
-    if (more) {
-      ifaceBody.dataset.more = '1';
-      const atEnd = ifaceBody.scrollTop + ifaceBody.clientHeight >= ifaceBody.scrollHeight - 2;
-      ifaceBody.classList.toggle('at-end', atEnd);
-    } else {
-      delete ifaceBody.dataset.more;
-      ifaceBody.classList.remove('at-end');
+  function isV6Addr(a) { return String(a || '').indexOf(':') >= 0; }
+  function fmtBytes(n) {
+    const v = Number(n) || 0;
+    if (!v) return '0 B';
+    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0, x = v;
+    while (x >= 1024 && i < u.length - 1) { x /= 1024; i += 1; }
+    return (i === 0 ? Math.round(x) : x.toFixed(x >= 100 ? 0 : 1)) + ' ' + u[i];
+  }
+  function fmtUptime(sec) {
+    const v = Math.max(0, Math.floor(Number(sec) || 0));
+    if (v >= 86400) return F.fmt(F._('%d天 %d小时'), Math.floor(v / 86400), Math.floor((v % 86400) / 3600));
+    if (v >= 3600) return F.fmt(F._('%d小时 %d分'), Math.floor(v / 3600), Math.floor((v % 3600) / 60));
+    if (v >= 60) return F.fmt(F._('%d分 %d秒'), Math.floor(v / 60), v % 60);
+    return F.fmt(F._('%d秒'), v);
+  }
+
+  /* Right-hand slide-out drawer — fixed to the viewport and appended to body,
+     so opening it NEVER participates in the telemetry row's layout. */
+  function ensureDrawer() {
+    if (ifaceDrawer) return ifaceDrawer;
+    ifaceMask = F.el('div', 'fl-iface-drawer-mask');
+    ifaceMask.hidden = true;
+    ifaceMask.onclick = () => closeDrawer();
+
+    ifaceDrawer = F.el('aside', 'fl-iface-drawer');
+    ifaceDrawer.hidden = true;
+    ifaceDrawer.setAttribute('role', 'dialog');
+    ifaceDrawer.setAttribute('aria-modal', 'true');
+    ifaceDrawer.setAttribute('aria-label', F._('网络接口详情'));
+
+    const title = F.add(F.el('div', 'fl-iface-drawer-title'), [
+      F.icon('network', 'fl-iface-drawer-ico', '1.5', 16),
+      F.el('strong', '', F._('网络接口详情'))
+    ]);
+    ifaceDrawerBadge = F.el('span', 'fl-pill fl-pill-neutral fl-iface-drawer-badge', '');
+    const close = F.el('button', 'fl-iface-drawer-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', F._('关闭'));
+    close.onclick = () => closeDrawer();
+    const head = F.add(F.el('div', 'fl-iface-drawer-head'), [title, ifaceDrawerBadge, close]);
+    ifaceDrawerBody = F.el('div', 'fl-iface-drawer-body');
+    F.add(ifaceDrawer, [head, ifaceDrawerBody]);
+    document.body.appendChild(ifaceMask);
+    document.body.appendChild(ifaceDrawer);
+
+    /* Event delegation lets live ticks update the address text without
+       rebinding copy handlers or rebuilding rows. */
+    ifaceDrawerBody.addEventListener('click', e => {
+      const btn = e.target.closest ? e.target.closest('.fl-copy-pill') : null;
+      if (btn && btn.dataset.copy) F.copy(btn.dataset.copy, F._('已复制'));
+    });
+    document.addEventListener('keydown', e => {
+      if (ifaceOpen && e.key === 'Escape') {
+        e.preventDefault();
+        closeDrawer();
+        if (ifacePill) ifacePill.focus();
+      }
+    });
+    return ifaceDrawer;
+  }
+
+  function openDrawer() {
+    if (ifaceOpen) return;
+    ensureDrawer();
+    if (ifaceCloseTimer) { clearTimeout(ifaceCloseTimer); ifaceCloseTimer = null; }
+    ifaceOpen = true;
+    ifaceMask.hidden = false;
+    ifaceDrawer.hidden = false;
+    /* Flush layout so the slide-in transition starts from translateX(100%). */
+    void ifaceDrawer.offsetWidth;
+    ifaceMask.classList.add('is-open');
+    ifaceDrawer.classList.add('is-open');
+    ifacePill.setAttribute('aria-expanded', 'true');
+    if (ifaceDrawerBadge) {
+      ifaceDrawerBadge.textContent = F.fmt(F._('%d/%d 在线'),
+        ifaceEntries.filter(e => e.online).length, ifaceEntries.length);
     }
+    syncDrawerRows(ifaceEntries);
+  }
+
+  function closeDrawer() {
+    if (!ifaceOpen) return;
+    ifaceOpen = false;
+    ifaceMask.classList.remove('is-open');
+    ifaceDrawer.classList.remove('is-open');
+    ifacePill.setAttribute('aria-expanded', 'false');
+    ifaceCloseTimer = setTimeout(() => {
+      if (ifaceOpen) return;
+      ifaceMask.hidden = true;
+      ifaceDrawer.hidden = true;
+      ifaceCloseTimer = null;
+    }, 300);
   }
 
   /* v3.9.146 — scheme B: rank radios so 5GHz / 6GHz lead and 2.4GHz trails. */
@@ -3771,6 +3862,229 @@ window.Flux.accentContrast = function (hex) {
     return row;
   }
 
+  function ifaceRow(i) {
+    const row = F.el('div', 'fl-iface-row');
+    /* v3.9.155 — WAN / WAN6 public addresses are redacted in privacy mode.
+       Only the address span carries .fl-private; proto / dev stay legible.
+       The full unabridged address remains in title for hover + copy. */
+    const isWan = /^WAN/i.test(String(i.name || ''));
+    const sub = F.el('span', 'fl-iface-sub mono');
+    sub.dataset.tpl = `${i.proto} · ${i.dev} · `;
+    sub.appendChild(document.createTextNode(sub.dataset.tpl));
+    sub.appendChild(F.el('span', isWan ? 'fl-private' : '', F.compactAddr(i.addr)));
+    sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+    const left = F.add(F.el('div', 'fl-iface-left'), [
+      F.el('strong', '', i.name),
+      sub
+    ]);
+    row.appendChild(left);
+    row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'flux-pill-cyan' : 'fl-pill-neutral'), i.state === 'up' ? F._('已连接') : F._('待机')));
+    return row;
+  }
+
+  function entryKey(e) {
+    return e.type === 'radio' ? 'radio:' + e.data.id : 'iface:' + e.data.name;
+  }
+  function setPill(pill, good, text) {
+    if (!pill) return;
+    pill.classList.toggle('flux-pill-cyan', !!good);
+    pill.classList.toggle('fl-pill-neutral', !good);
+    if (pill.textContent !== text) pill.textContent = text;
+  }
+  /* Live ticks touch ONLY text nodes / state classes — never rebuild rows. */
+  function patchEntry(el, e) {
+    const pill = el.querySelector(':scope > .fl-pill');
+    if (e.type === 'radio') {
+      const r = e.data, up = !!r.up;
+      el.classList.toggle('is-up', up);
+      el.classList.toggle('is-off', !up);
+      const nameSpan = el.querySelector('.fl-radio-iface-name > span');
+      const name = 'WIFI ' + (F.bandShort ? F.bandShort(r.band) : String(r.band || '')) +
+        ' · ' + (r.ssid || r.id || '—');
+      if (nameSpan && nameSpan.textContent !== name) nameSpan.textContent = name;
+      const bits = [];
+      if (r.channel) bits.push('CH ' + r.channel);
+      if (r.width) bits.push(shortWidth(r.width));
+      bits.push(F.fmt(F._('%d 终端'), r.clients || 0));
+      const sub = el.querySelector('.fl-radio-iface-sub');
+      if (sub && sub.textContent !== bits.join(' · ')) sub.textContent = bits.join(' · ');
+      const detail = [];
+      if (r.proto) detail.push(F.fmt(F._('协议 %s'), r.proto));
+      if (r.txpower) detail.push(F.fmt(F._('发射功率 %s dBm'), r.txpower));
+      if (r.noise) detail.push(F.fmt(F._('底噪 %s dBm'), r.noise));
+      if (r.id) detail.push(r.id + (r.iface ? ' / ' + r.iface : ''));
+      if (sub) sub.title = detail.join(' · ');
+      setPill(pill, up, up ? F._('运行中') : F._('已禁用'));
+    } else {
+      const i = e.data, isWan = /^WAN/i.test(String(i.name || ''));
+      const sub = el.querySelector('.fl-iface-sub');
+      const tpl = `${i.proto} · ${i.dev} · `;
+      if (sub) {
+        if (sub.dataset.tpl !== tpl) {
+          sub.dataset.tpl = tpl;
+          if (sub.firstChild) sub.firstChild.nodeValue = tpl;
+          else sub.insertBefore(document.createTextNode(tpl), sub.firstChild);
+        }
+        const addr = sub.querySelector('span');
+        const txt = F.compactAddr(i.addr);
+        if (addr && addr.textContent !== txt) addr.textContent = txt;
+        if (!addr) sub.appendChild(F.el('span', isWan ? 'fl-private' : '', txt));
+        else addr.classList.toggle('fl-private', isWan);
+        sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+      }
+      const strong = el.querySelector('.fl-iface-left strong');
+      if (strong && strong.textContent !== String(i.name || '')) strong.textContent = i.name;
+      setPill(pill, i.state === 'up', i.state === 'up' ? F._('已连接') : F._('待机'));
+    }
+  }
+  function syncIfaceRows(container, entries, limit) {
+    if (!container) return;
+    const target = limit > 0 ? entries.slice(0, limit) : entries;
+    const keys = target.map(entryKey).join('|');
+    if (container.dataset.keys !== keys) {
+      container.dataset.keys = keys;
+      container.innerHTML = '';
+      if (!target.length) {
+        container.appendChild(F.el('div', 'fl-iface-empty', F._('暂无接口数据')));
+      } else {
+        target.forEach(e => container.appendChild(e.type === 'radio' ? radioRow(e.data) : ifaceRow(e.data)));
+      }
+      return;
+    }
+    const kids = container.children;
+    target.forEach((e, idx) => { if (kids[idx]) patchEntry(kids[idx], e); });
+  }
+
+  /* ---- Drawer rows: richer fields, identical incremental-update discipline ---- */
+  function drawerCopyRow(tag, addr, priv) {
+    const line = F.el('div', 'fl-iface-drawer-addr');
+    line.appendChild(F.el('span', 'fl-iface-drawer-addr-tag', tag));
+    const btn = F.el('button', 'fl-copy-pill mono');
+    btn.type = 'button';
+    btn.title = F._('点击复制');
+    btn.dataset.copy = addr;
+    btn.appendChild(F.el('span', priv ? 'fl-private' : '', addr));
+    btn.appendChild(F.icon('copy', 'fl-ico-sm'));
+    line.appendChild(btn);
+    return line;
+  }
+  function drawerKv(key, label, value, priv) {
+    const kv = F.el('div', 'fl-iface-drawer-kv');
+    kv.appendChild(F.el('span', 'fl-iface-drawer-kv-label', label));
+    const val = F.el('span', 'fl-iface-drawer-kv-val' + (priv ? ' fl-private' : ''), value);
+    val.dataset.kv = key;
+    kv.appendChild(val);
+    return kv;
+  }
+  /* Optional telemetry is rendered ONLY when the backend actually reports it. */
+  function drawerModel(e) {
+    if (e.type === 'radio') {
+      const r = e.data, up = !!r.up;
+      const bits = [];
+      if (r.channel) bits.push('CH ' + r.channel);
+      if (r.width) bits.push(shortWidth(r.width));
+      bits.push(F.fmt(F._('%d 终端'), r.clients || 0));
+      const extra = [];
+      if (r.proto) extra.push({ key: 'proto', label: F._('协议'), val: String(r.proto) });
+      if (r.txpower) extra.push({ key: 'txpower', label: F._('发射功率'), val: r.txpower + ' dBm' });
+      if (r.noise) extra.push({ key: 'noise', label: F._('底噪'), val: r.noise + ' dBm' });
+      return {
+        name: 'WIFI ' + (F.bandShort ? F.bandShort(r.band) : String(r.band || '')) +
+          ' · ' + (r.ssid || r.id || '—'),
+        wifi: true, good: up, pill: up ? F._('运行中') : F._('已禁用'),
+        meta: bits.join(' · '), addrs: [], extra: extra
+      };
+    }
+    const i = e.data, up = i.state === 'up', isWan = /^WAN/i.test(String(i.name || ''));
+    const meta = [i.proto, i.dev].filter(Boolean).join(' · ');
+    const v4 = !isV6Addr(i.addr) ? String(i.addr || '') : String(i.ipv4 || '');
+    const v6 = String(i.ipv6 || (isV6Addr(i.addr) ? i.addr : ''));
+    const addrs = [];
+    if (v4) addrs.push({ tag: 'IPv4', addr: v4, priv: isWan });
+    if (v6 && v6 !== v4) addrs.push({ tag: 'IPv6', addr: v6, priv: isWan });
+    const extra = [];
+    if (i.mac) extra.push({ key: 'mac', label: 'MAC', val: i.mac, priv: true });
+    if (i.mtu) extra.push({ key: 'mtu', label: 'MTU', val: String(i.mtu) });
+    if (Number(i.uptime) > 0) extra.push({ key: 'uptime', label: F._('在线时长'), val: fmtUptime(i.uptime) });
+    if (i.rx != null || i.tx != null) {
+      extra.push({ key: 'rx', label: F._('累计接收'), val: fmtBytes(i.rx) });
+      extra.push({ key: 'tx', label: F._('累计发送'), val: fmtBytes(i.tx) });
+    }
+    return {
+      name: String(i.name || ''), wifi: false, good: up,
+      pill: up ? F._('已连接') : F._('待机'),
+      meta: meta, addrs: addrs, extra: extra
+    };
+  }
+  function patchDrawerItem(item, e) {
+    const m = drawerModel(e);
+    const nameSpan = item.querySelector('.fl-iface-drawer-name > span');
+    if (nameSpan && nameSpan.textContent !== m.name) nameSpan.textContent = m.name;
+    const wifiIco = item.querySelector('.fl-iface-drawer-name > svg');
+    if (wifiIco) wifiIco.style.display = m.wifi ? '' : 'none';
+    setPill(item.querySelector(':scope > .fl-iface-drawer-item-top > .fl-pill'), m.good, m.pill);
+    const meta = item.querySelector('.fl-iface-drawer-meta');
+    if (meta && meta.textContent !== m.meta) meta.textContent = m.meta;
+    const addrsEl = item.querySelector('.fl-iface-drawer-addrs');
+    const extraEl = item.querySelector('.fl-iface-drawer-extra');
+    const sig = JSON.stringify([m.addrs, m.extra]);
+    if (addrsEl.dataset.sig !== sig) {
+      addrsEl.dataset.sig = sig;
+      addrsEl.innerHTML = '';
+      m.addrs.forEach(a => addrsEl.appendChild(drawerCopyRow(a.tag, a.addr, a.priv)));
+      extraEl.innerHTML = '';
+      m.extra.forEach(x => extraEl.appendChild(drawerKv(x.key, x.label, x.val, x.priv)));
+      return;
+    }
+    /* Same field shape: only value nodes change, preserving DOM & scroll. */
+    const addrBtns = addrsEl.querySelectorAll('.fl-copy-pill');
+    m.addrs.forEach((a, idx) => {
+      const btn = addrBtns[idx];
+      if (!btn) return;
+      if (btn.dataset.copy !== a.addr) btn.dataset.copy = a.addr;
+      const span = btn.querySelector('span');
+      if (span) {
+        if (span.textContent !== a.addr) span.textContent = a.addr;
+        span.classList.toggle('fl-private', !!a.priv);
+      }
+    });
+    const kvVals = extraEl.querySelectorAll('.fl-iface-drawer-kv-val');
+    m.extra.forEach((x, idx) => {
+      const val = kvVals[idx];
+      if (!val) return;
+      if (val.textContent !== x.val) val.textContent = x.val;
+      val.classList.toggle('fl-private', !!x.priv);
+    });
+  }
+  function drawerItem(e) {
+    const item = F.el('div', 'fl-iface-drawer-item');
+    const name = F.add(F.el('div', 'fl-iface-drawer-name'), [
+      e.type === 'radio' ? F.icon('wifi', 'fl-radio-iface-ico', '1.75', 14) : null,
+      F.el('span', '', '')
+    ].filter(Boolean));
+    const top = F.add(F.el('div', 'fl-iface-drawer-item-top'), [name, F.el('span', 'fl-pill', '')]);
+    F.add(item, [top, F.el('div', 'fl-iface-drawer-meta', ''),
+      F.el('div', 'fl-iface-drawer-addrs'), F.el('div', 'fl-iface-drawer-extra')]);
+    patchDrawerItem(item, e);
+    return item;
+  }
+  function syncDrawerRows(entries) {
+    if (!ifaceDrawerBody) return;
+    const keys = entries.map(entryKey).join('|');
+    if (ifaceDrawerBody.dataset.keys !== keys) {
+      ifaceDrawerBody.dataset.keys = keys;
+      ifaceDrawerBody.innerHTML = '';
+      if (!entries.length) {
+        ifaceDrawerBody.appendChild(F.el('div', 'fl-iface-empty', F._('暂无接口数据')));
+        return;
+      }
+      entries.forEach(e => ifaceDrawerBody.appendChild(drawerItem(e)));
+      return;
+    }
+    const kids = ifaceDrawerBody.children;
+    entries.forEach((e, idx) => { if (kids[idx]) patchDrawerItem(kids[idx], e); });
+  }
+
   function updateIfaces() {
     if (!ifaceBody) return;
     const s = F.snapshot();
@@ -3778,64 +4092,22 @@ window.Flux.accentContrast = function (hex) {
     const w = F.wireless(s);
     const radios = w ? w.radios.slice().sort((a, b) => radioRank(a) - radioRank(b)) : [];
 
-    /* UP interfaces first (stable within each group), DOWN/standby below.
-       The filter then optionally drops the DOWN group entirely. */
+    /* UP/online first (stable within each group), standby/disconnected below. */
     const sorted = all.slice().sort((a, b) =>
       (a.state === 'up' ? 0 : 1) - (b.state === 'up' ? 0 : 1));
-    const shown = ifaceOnlineOnly ? sorted.filter(i => i.state === 'up') : sorted;
-    const shownRadios = ifaceOnlineOnly ? radios.filter(r => r.up) : radios;
-    const onlineCount = sorted.filter(i => i.state === 'up').length;
-    const enabledRadios = radios.filter(r => r.up).length;
-    /* v3.9.152 — ≤5 rows share the panel height evenly (flex:1, min 255px),
-       so the last link's bottom edge sits flush with the info card's IPv6
-       row and four rows fill instead of leaving a gap. Only >5 rows switch
-       to fixed 51px rows with an internal 260px scroll. */
-    const rowCount = shown.length + shownRadios.length;
-    if (rowCount > 5) ifaceBody.dataset.scroll = '1';
-    else delete ifaceBody.dataset.scroll;
-    /* Capsule reports links that are actually up regardless of the current
-       filter.  With wireless present it also counts enabled radios, e.g.
-       "5 接口在线" = 3 wired UP + 2 radios running. */
-    if (ifacePill) ifacePill.textContent = F.fmt(F._('%d 接口在线'), onlineCount + (w ? enabledRadios : 0));
 
-    ifaceBody.dataset.sig = ifaceBody.dataset.sig || '';
-    /* Include the filter flag and the radio signature so a filter toggle or
-       a radio state change both rebuild the list. */
-    const radioSig = radios.map(r => [r.id, r.ssid, r.band, r.up, r.channel, r.width, r.clients]);
-    const sig = JSON.stringify([ifaceOnlineOnly, shown.map(i => [i.name, i.addr, i.state]), radioSig]);
-    if (ifaceBody.dataset.sig === sig) { requestAnimationFrame(syncIfaceFade); return; }
-    ifaceBody.dataset.sig = sig;
-    ifaceBody.innerHTML = '';
-    if (!shown.length && !shownRadios.length) {
-      const emptyMsg = s.interfacesReadError
-        ? F._('接口读取失败：ubus/rpcd 权限不足或数据桥不可用')
-        : (ifaceOnlineOnly ? F._('暂无在线接口') : F._('暂无接口数据'));
-      ifaceBody.appendChild(F.el('div', 'fl-iface-empty', emptyMsg));
-      requestAnimationFrame(syncIfaceFade);
-      return;
-    }
-    shown.forEach(i => {
-      const row = F.el('div', 'fl-iface-row');
-      /* v3.9.155 — WAN / WAN6 public addresses are redacted in privacy mode.
-         Only the address span carries .fl-private; proto / dev stay legible.
-         The full unabridged address remains in title for hover + copy. */
-      const isWan = /^WAN/i.test(String(i.name || ''));
-      const sub = F.el('span', 'fl-iface-sub mono');
-      sub.appendChild(document.createTextNode(`${i.proto} · ${i.dev} · `));
-      sub.appendChild(F.el('span', isWan ? 'fl-private' : '', F.compactAddr(i.addr)));
-      /* Full, unabridged address stays available on hover / for copy. */
-      sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
-      const left = F.add(F.el('div', 'fl-iface-left'), [
-        F.el('strong', '', i.name),
-        sub
-      ]);
-      row.appendChild(left);
-      row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'flux-pill-cyan' : 'fl-pill-neutral'), i.state === 'up' ? F._('已连接') : F._('待机')));
-      ifaceBody.appendChild(row);
-    });
-    /* Wireless rows follow the logical interfaces in the same list. */
-    shownRadios.forEach(r => ifaceBody.appendChild(radioRow(r)));
-    requestAnimationFrame(syncIfaceFade);
+    const entries = [];
+    sorted.forEach(i => entries.push({ type: 'iface', online: i.state === 'up', data: i }));
+    radios.forEach(r => entries.push({ type: 'radio', online: !!r.up, data: r }));
+    entries.sort((a, b) => Number(b.online) - Number(a.online));
+    ifaceEntries = entries;
+
+    const badge = F.fmt(F._('%d/%d 在线'), entries.filter(e => e.online).length, entries.length);
+    if (ifacePillCount && ifacePillCount.textContent !== badge) ifacePillCount.textContent = badge;
+    if (ifaceDrawerBadge && ifaceDrawerBadge.textContent !== badge) ifaceDrawerBadge.textContent = badge;
+
+    syncIfaceRows(ifaceBody, entries, IFACE_DEFAULT_N);
+    if (ifaceOpen) syncDrawerRows(entries);
   }
 
   F.initTelemetry = function (mount) {
@@ -4053,11 +4325,19 @@ window.Flux.accentContrast = function (hex) {
      Main title: alias (UI display name) > DHCP/reported hostname > MAC.
      Subtitle: only a *valid* hostname (never a MAC).  When the main title is
      already the hostname, fall back to IPv4 (or hide). */
+  function isDockerClient(c) {
+    return typeof F.isDockerMac === 'function' && F.isDockerMac(c && (c.mac || c.id));
+  }
   function primaryName(c) {
     const p = getSafe(c);
     if (p.alias) return p.alias;
     const h = reportedHostname(c);
     if (h) return h;
+    /* Docker containers usually report no hostname (or repeat their MAC).
+       Show a calm semantic title instead of the raw 02:42:* address; the
+       subtitle keeps the IPv4 and the dedicated MAC column keeps the full
+       address.  A DHCP static lease or user alias still wins above. */
+    if (isDockerClient(c)) return F._('Docker 容器');
     return (c && c.mac) || (c && c.ip) || F._('未知设备');
   }
   function subtitle(c) {
@@ -4107,6 +4387,7 @@ window.Flux.accentContrast = function (hex) {
     primaryName: primaryName,
     subtitle: subtitle,
     isMacLike: isMacLike,
+    isDockerClient: isDockerClient,
     reportedHostname: reportedHostname,
     effectiveHostname: effectiveHostname,
 
@@ -4399,6 +4680,27 @@ window.Flux.accentContrast = function (hex) {
            c.icon || 'iot';
   }
 
+  /* Final column ('在线时长'): derived from the snapshot's first-seen epoch
+     (c.since) so it needs no extra backend field.  Compact tiers down to
+     seconds: 3d 14h / 45m / 12s; offline or missing since → '--'. */
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600),
+          m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (d > 0) return d + 'd ' + h + 'h';
+    if (h > 0) return h + 'h ' + m + 'm';
+    if (m > 0) return m + 'm';
+    return s + 's';
+  }
+  function rowUptimeText(c, nowSec) {
+    if (!c.online) return '--';
+    const since = Number(c.since) || 0;
+    if (since <= 0) return '--';
+    const elapsed = nowSec - since;
+    if (!isFinite(elapsed) || elapsed < 0) return '--';
+    return fmtDur(elapsed);
+  }
+
   function clientPanel() {
     const sec = F.el('section', 'fl-panel fl-clients');
     const head = F.el('div', 'fl-panel-head fl-clients-head');
@@ -4451,9 +4753,23 @@ window.Flux.accentContrast = function (hex) {
 
     const table = F.el('div', 'fl-table');
     const th = F.el('div', 'fl-tr fl-th');
-    [F._('设备'), F._('接入方式'), F._('下载'), F._('上传'), clientRange === '7d' ? F._('近 7 天流量') : F._('今日流量')].forEach((h, i) => {
-      const c = F.el('div', 'fl-td', h);
-      if (i === 4) { c.style.textAlign = 'right'; flowHead = c; }
+    /* 7 columns: device · MAC (always on desktop/laptop) · access · download
+       · upload · today total · uptime (last).  Uptime hides below 1600px;
+       MAC + uptime hide on phone cards (<=768px), so header and rows always
+       collapse to the same visible tracks. */
+    const heads = [
+      { label: F._('设备') },
+      { label: F._('MAC 地址'), cls: 'fl-mac-cell' },
+      { label: F._('接入方式') },
+      { label: F._('下载') },
+      { label: F._('上传') },
+      { label: clientRange === '7d' ? F._('近 7 天流量') : F._('今日流量'), right: true, flow: true },
+      { label: F._('在线时长'), cls: 'fl-uptime-cell', right: true }
+    ];
+    heads.forEach(h => {
+      const c = F.el('div', 'fl-td' + (h.cls ? ' ' + h.cls : ''), h.label);
+      if (h.right) c.style.textAlign = 'right';
+      if (h.flow) flowHead = c;
       th.appendChild(c);
     });
     table.appendChild(th);
@@ -4628,6 +4944,8 @@ window.Flux.accentContrast = function (hex) {
       const v = b.dataset.f;
       if (counts[v] != null) b.textContent = F.fmt(v === 'online' ? F._('在线 %d') : F._('离线 %d'), counts[v]);
     });
+    /* One shared timestamp for this render pass so every row's uptime agrees. */
+    const nowSec = Math.floor(Date.now() / 1000);
 
     /* Build the ordered render plan.  Each slot has a stable key so its DOM
        node can be reused across ticks: device rows use "row:<id>", the
@@ -4711,7 +5029,7 @@ window.Flux.accentContrast = function (hex) {
       }
       let node;
       if (slot.kind === 'row') {
-        node = buildRow(slot.c, w, searching, sparkMax);
+        node = buildRow(slot.c, w, searching, sparkMax, nowSec);
         node.dataset.id = slot.c.id;
       } else if (slot.kind === 'divider') {
         node = buildRecentDivider(slot.count);
@@ -4727,6 +5045,18 @@ window.Flux.accentContrast = function (hex) {
     // Drop slots that left the render plan.
     rowCache.forEach((entry, key) => {
       if (!wanted.has(key)) { if (entry.el.parentNode) entry.el.parentNode.removeChild(entry.el); rowCache.delete(key); }
+    });
+    /* Uptime ticks at 1s granularity: patch the text in place instead of
+       including it in sigOf (which would rebuild every row + sparkline each
+       second).  Reused rows get their fresh value here too. */
+    plan.forEach((slot, index) => {
+      if (slot.kind !== 'row') return;
+      const node = tbody.children[index];
+      const cell = node && node.querySelector('.fl-uptime-cell');
+      if (!cell) return;
+      const txt = rowUptimeText(slot.c, nowSec);
+      if (cell.textContent !== txt) cell.textContent = txt;
+      cell.title = txt !== '--' ? F._('在线时长') + ' ' + txt : '';
     });
     fitClientRows();
   }
@@ -4763,7 +5093,7 @@ window.Flux.accentContrast = function (hex) {
 
   /* Build a single client row from scratch.  Extracted from the former
      in-place loop so the reuse path above can call it for changed rows only. */
-  function buildRow(c, w, searching, sparkMax) {
+  function buildRow(c, w, searching, sparkMax, nowSec) {
       /* v3.9.154 — mark offline rows so CSS can selectively de-noise the
          access/rate columns (no blanket grayscale): the icon + text, live
          rate and flat track go neutral while name + historical total stay
@@ -4777,23 +5107,54 @@ window.Flux.accentContrast = function (hex) {
       const dev = F.el('div', 'fl-td fl-dev-cell');
       const iconBox = F.el('span', 'fl-dev-icon'); iconBox.appendChild(F.getClientIconSvg(c));
       const primary = F.Profiles ? F.Profiles.primaryName(c) : (c.name || c.mac);
-      /* Subtitle shows only a valid hostname (or IPv4) — never a MAC address,
-         so a device reporting its MAC as the name no longer renders twice. */
-      const sub = F.Profiles ? F.Profiles.subtitle(c) : (c.ip || '');
+      /* Subtitle primary text: a valid hostname (or IPv4) — never a MAC, so
+         a device reporting its MAC as the name no longer doubles up.  The
+         full MAC lives in its own wide-screen column (see macCell below). */
+      const subText = F.Profiles ? F.Profiles.subtitle(c) : (c.ip || '');
       const nameLine = F.el('span', 'fl-dev-name-line');
       /* v3.9.155 — a device whose display name is a bare MAC (no alias and
          no hostname) is redacted in privacy mode; named devices stay legible. */
       const bareMac = F.Profiles && typeof F.Profiles.isMacLike === 'function'
         ? F.Profiles.isMacLike(primary) : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
       nameLine.appendChild(F.el('strong', bareMac ? 'fl-private' : '', primary));
+      /* Docker containers with a DHCP lease or user alias keep that name; a
+         restrained neutral capsule makes their virtual origin unmistakable.
+         Skip when the title already reads "Docker 容器" to avoid duplication. */
+      if (F.Profiles && F.Profiles.isDockerClient && F.Profiles.isDockerClient(c)
+          && primary !== F._('Docker 容器')) {
+        nameLine.appendChild(F.el('span', 'fl-dev-docker-tag', 'Docker'));
+      }
       /* Cross-state search surfaces offline devices in the same list — mark
          them with a small neutral badge so online status stays unambiguous. */
       if (searching && !c.online) nameLine.appendChild(F.el('span', 'fl-dev-offline-badge', F._('离线')));
+      const subLine = F.el('span', 'fl-dev-sub mono');
+      if (subText) {
+        subLine.appendChild(F.el('span', 'fl-dev-sub-txt', subText));
+        subLine.title = subText;
+      }
       const meta = F.add(F.el('span', 'fl-dev-meta'), [
         nameLine,
-        F.el('span', 'fl-dev-sub mono', sub)
+        subLine
       ]);
       F.add(dev, [iconBox, meta]);
+
+      /* Column 2 — full MAC (wide screens only).  Monospace, quiet grey; the
+         copy glyph fades in on hover and a click copies the address without
+         bubbling to the row drawer.  Privacy mode blurs the text only. */
+      const macCell = F.el('div', 'fl-td fl-mac-cell');
+      const macFull = String(c.mac || '').trim().toUpperCase();
+      if (macFull) {
+        const macBtn = F.el('button', 'fl-mac-copy mono');
+        macBtn.type = 'button';
+        macBtn.title = F._('点击复制') + ' MAC';
+        macBtn.setAttribute('aria-label', F._('点击复制') + ' MAC ' + macFull);
+        macBtn.appendChild(F.el('span', 'fl-mac-txt fl-private', macFull));
+        macBtn.appendChild(F.icon('copy', 'fl-mac-ico'));
+        macBtn.onclick = e => { e.stopPropagation(); F.copy(macFull, F._('已复制')); };
+        macCell.appendChild(macBtn);
+      } else {
+        macCell.appendChild(F.el('span', 'fl-mac-none', '—'));
+      }
 
       const bandText = String(c.band || '').trim();
       const wifiBadge = (w && wireless) ? wirelessAccessBadge(c, w) : null;
@@ -4803,26 +5164,45 @@ window.Flux.accentContrast = function (hex) {
         access.appendChild(wifiBadge);
         access.title = assocTitle(c, w);
       } else {
-        /* Wired-only, or wireless without assoc truth → exact legacy capsule. */
+        /* Wired-only, or wireless without assoc truth → compact capsule.
+           With a band hint from the snapshot, say Wi-Fi 5G / Wi-Fi 2.4G so
+           the access column stays informative without the assoc table. */
+        let wifiTag = 'Wi-Fi';
+        if (wireless && bandText) {
+          const bs = F.bandShort ? F.bandShort(bandText) : '';
+          if (bs) wifiTag = 'Wi-Fi ' + bs;
+        }
         F.add(access, [
           F.icon(wireless ? 'wifi' : 'network', 'fl-access-ico'),
-          F.el('span', 'fl-access-tag', wireless ? (bandText ? bandText + ' Wi-Fi' : 'Wi-Fi') : F._('有线'))
+          F.el('span', 'fl-access-tag', wireless ? wifiTag : F._('有线'))
         ]);
         access.title = accessText(c);
       }
 
-      /* A device reporting 0 bps draws a quiet baseline even if its history
-         still contains older non-zero samples. */
-      const rxCell = F.el('div', 'fl-td fl-rate-cell');
+      /* Final column — compact online duration, right-aligned tabular mono;
+         '--' for offline devices or snapshots without a first-seen epoch. */
+      const uptimeCell = F.el('div', 'fl-td fl-uptime-cell mono');
+      const uptime = rowUptimeText(c, nowSec);
+      uptimeCell.textContent = uptime;
+      if (uptime !== '--') uptimeCell.title = F._('在线时长') + ' ' + uptime;
+
+      /* A device reporting 0 bps draws a quiet neutral baseline + muted "0 bps"
+         ink; only a live >0 bps readout lights the download accent / upload
+         blue.  Idle direction cells carry `.is-idle` so CSS can de-noise the
+         number and flat track for online devices too. */
+      const rxIdle = !(c.rx > 0), txIdle = !(c.tx > 0);
+      const rxCell = F.el('div', 'fl-td fl-rate-cell' + (rxIdle ? ' is-idle' : ''));
       F.add(rxCell, [
-        F.sparkline(F.RateHistory.chrono(c.rxSeries).slice(-F.RateHistory.N), 'var(--rate-rx)',
-          { width: 70, height: 20, flat: !(c.rx > 0), max: sparkMax }),
+        F.sparkline(F.RateHistory.chrono(c.rxSeries).slice(-F.RateHistory.N),
+          rxIdle ? 'var(--offline-ink)' : 'var(--rate-rx)',
+          { width: 70, height: 20, flat: rxIdle, max: sparkMax }),
         F.el('span', 'mono rx', F.rate(c.rx))
       ]);
-      const txCell = F.el('div', 'fl-td fl-rate-cell');
+      const txCell = F.el('div', 'fl-td fl-rate-cell' + (txIdle ? ' is-idle' : ''));
       F.add(txCell, [
-        F.sparkline(F.RateHistory.chrono(c.txSeries).slice(-F.RateHistory.N), 'var(--rate-tx)',
-          { width: 70, height: 20, flat: !(c.tx > 0), max: sparkMax }),
+        F.sparkline(F.RateHistory.chrono(c.txSeries).slice(-F.RateHistory.N),
+          txIdle ? 'var(--offline-ink)' : 'var(--rate-tx)',
+          { width: 70, height: 20, flat: txIdle, max: sparkMax }),
         F.el('span', 'mono tx', F.rate(c.tx))
       ]);
 
@@ -4831,7 +5211,7 @@ window.Flux.accentContrast = function (hex) {
          multiple of today — an offline device keeps its historical total. */
       const weekTotal = Number(c.week) || 0;
       total.textContent = F.bytes(clientRange === '7d' ? weekTotal : (Number(c.today) || 0));
-      F.add(row, [dev, access, rxCell, txCell, total]);
+      F.add(row, [dev, macCell, access, rxCell, txCell, total, uptimeCell]);
       return row;
   }
 
@@ -5489,176 +5869,393 @@ window.Flux.accentContrast = function (hex) {
 
 
 /* ---- 08-hardware.js ---- */
-/* luci-theme-flux — hardware topology, load bars, quick actions */
+/* luci-theme-flux — hardware topology busbar, system load */
 (function (F) {
   'use strict';
 
-  let portsEl, sig = '';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  let portsEl, metaEl, sig = '', rowsMeta = [], tipEl = null, lastSnapshot = null;
+  let sumUpEl, sumDownEl, sumCapEl;
+  let ro = null;
+
+  /* Icon + title as ONE flex group so space-between keeps them adjacent on
+     the left and only the status tag floats right. */
+  function hwTitle(icon, label) {
+    const wrap = F.el('div', 'fl-hw-card-title');
+    F.add(wrap, [F.icon(icon, 'fl-hw-title-ico', '1.5', 16), F.el('strong', '', label)]);
+    return wrap;
+  }
 
   function hardwarePanel() {
-    /* v3.9.146 — scheme B.  The hardware card is back to pure physical-port
-       display for every device.  All wireless radios now render as rows in
-       the "网络接口状态" list (see 06-telemetry.js), so this panel has no Tab
-       and no radio pane — its DOM is identical whether or not wifi exists. */
-    const sec = F.el('section', 'fl-panel fl-hardware');
-    const head = F.el('div', 'fl-panel-head');
-    F.add(head, [
-      F.add(F.el('div', 'fl-panel-title'), [F.icon('cpu', 'fl-title-ico'),
-        F.add(F.el('div', 'fl-panel-title-stack'), [
-          F.el('strong', '', F._('物理端口与系统负载')),
-          F.el('span', 'fl-panel-sub', F._('网口速率与硬件资源监控'))
-        ])
-      ])
-    ]);
-    sec.appendChild(head);
+    /* Two peer, standalone cards — no outer panel wrapper and no aggregate
+       title row.  They sit at the exact same hierarchy as the telemetry cards
+       above, with a single grid gap between them and no nested chrome. */
+    const split = F.el('div', 'fl-hw-split');
 
+    const portsCard = F.el('div', 'fl-hw-minimal-card fl-hw-ports-card');
+    const portsHead = F.el('div', 'fl-hw-card-head');
+    metaEl = F.el('span', 'fl-hw-card-meta mono', '', 'LINK');
+    F.add(portsHead, [hwTitle('ethernet', F._('物理网口')), metaEl]);
+    portsCard.appendChild(portsHead);
     portsEl = F.el('div', 'fl-ports-grid');
-    sec.appendChild(portsEl);
-    sec.appendChild(F.el('div', 'fl-hw-sep'));
+    portsCard.appendChild(portsEl);
+    portsCard.appendChild(linkSummary());
+    split.appendChild(portsCard);
 
-    /* System-load area is a self-contained, fixed-footprint module with 4
-       swappable styles (classic / rings / holo / mecha).  08b-sysload.js owns
-       its markup + updates; here we only mount the locked container. */
-    const loadWrap = F.SysLoad.create();
-    sec.appendChild(loadWrap);
-    sec.appendChild(F.el('div', 'fl-hw-sep'));
+    /* System-load area is self-contained (08b-sysload.js owns markup + live
+       updates).  Both cards share the exact same top and bottom edge. */
+    const loadCard = F.el('div', 'fl-hw-minimal-card fl-hw-load-card');
+    const loadHead = F.el('div', 'fl-hw-card-head');
+    loadHead.appendChild(hwTitle('cpu', F._('系统负载')));
+    loadCard.appendChild(loadHead);
+    loadCard.appendChild(F.SysLoad.create());
+    split.appendChild(loadCard);
 
-    /* Real LuCI destinations — no more demo toasts.  Paths are resolved via
-       L.url() in the router shell, with a plain CGI fallback for previews. */
-    const actions = F.el('div', 'fl-quick-actions');
-    const QUICK = [
-      ['terminal', F._('命令终端'), ['admin', 'system', 'ttyd', 'ttyd']],
-      ['network', F._('网络设置'), ['admin', 'network', 'network']],
-      ['file', F._('系统日志'), ['admin', 'status', 'logs', 'syslog']],
-      ['restart', F._('重启系统'), ['admin', 'system', 'reboot']]
-    ];
-    QUICK.forEach(([icon, label, route]) => {
-      const danger = icon === 'restart';
-      const b = F.el('button', 'fl-quick-btn' + (danger ? ' fl-quick-btn--danger' : ''), '');
-      b.type = 'button';
-      b.title = label;
-      /* Fine 1.75px stroke at a fixed 14px — matches the 34px capsule. */
-      b.appendChild(F.icon(icon, 'fl-quick-ico', '1.75', 14));
-      b.appendChild(F.el('span', 'fl-quick-label', label));
-      b.onclick = () => {
-        const go = () => {
-          if (window.L && window.L.url) {
-            window.location.href = window.L.url(...route);   /* keep L as `this` */
-          } else {
-            window.location.href = '/cgi-bin/luci/' + route.join('/');
-          }
-        };
-        /* Reboot is destructive — keep a themed second confirmation so a
-           stray tap on the compact pill cannot trigger it. */
-        if (danger) confirmReboot(go);
-        else go();
-      };
-      actions.appendChild(b);
-    });
-    sec.appendChild(actions);
-    return sec;
+    /* The quick-action strip was removed from the dashboard; the 1px
+       client-row seam (on .fl-clients / .fl-hw-split) closes the pair. */
+    return split;
   }
 
-  /* In-theme reboot confirmation (fixed overlay, neutral to any page). */
-  function confirmReboot(onConfirm) {
-    if (F.$('.fl-reboot-confirm')) return;
-    const close = () => {
-      document.removeEventListener('keydown', onKey);
-      if (box.parentNode) box.parentNode.removeChild(box);
-    };
-    const onKey = e => { if (e.key === 'Escape') close(); };
-
-    const box = F.el('div', 'fl-reboot-confirm');
-    const back = F.el('div', 'fl-reboot-confirm-back');
-    back.onclick = close;
-    const card = F.el('div', 'fl-reboot-confirm-card');
-    F.add(card, [
-      (() => { const s = F.el('span', 'fl-reboot-confirm-ico'); s.appendChild(F.icon('restart', null, '1.75', 20)); return s; })(),
-      F.el('strong', '', F._('重启系统？')),
-      F.el('p', '', F._('重启期间网络连接会短暂中断，设备将在约 1–2 分钟后恢复。确认继续吗？'))
-    ]);
-    const acts = F.el('div', 'fl-reboot-confirm-acts');
-    const cancel = F.el('button', 'fl-reboot-confirm-btn', F._('取消'));
-    cancel.type = 'button'; cancel.onclick = close;
-    const ok = F.el('button', 'fl-reboot-confirm-btn is-warn', F._('确认重启'));
-    ok.type = 'button'; ok.onclick = () => { close(); onConfirm(); };
-    F.add(acts, [cancel, ok]);
-    card.appendChild(acts);
-    F.add(box, [back, card]);
-    document.body.appendChild(box);
-    document.addEventListener('keydown', onKey);
-    /* Next frame so the opacity/transform transition actually runs. */
-    requestAnimationFrame(() => box.classList.add('is-open'));
-    if (cancel.focus) cancel.focus();
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, ch =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   }
 
-  /* Physical topology labels follow the MAC-bound alias, and every linked
-     client gets its outline through the same renderer as the list/drawer. */
   function linkedClients(s, p) {
     const port = String(p.name || '');
     if (!port) return [];
     return (s.clients || [])
-      .filter(c => c.online && String(c.iface || '').indexOf(port) >= 0);
+      .filter(c => c.online &&
+        (String(c.port || '') === port || String(c.iface || '').indexOf(port) >= 0));
   }
   function linkedLabel(c) {
     return F.Profiles ? F.Profiles.displayName(c) : (c.name || c.mac);
   }
 
-  /* Standard RJ45 physical-port outline. Injected verbatim (viewBox + path
-     coordinates preserved) instead of going through F.icon, which forces its
-     own viewBox/stroke attrs and only accepts inner path markup. */
-  const RJ45_SVG =
-    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
-    '<rect x="3" y="4" width="18" height="16" rx="2.5"/>' +
-    '<line x1="7.5" y1="4" x2="7.5" y2="8.5"/>' +
-    '<line x1="10.5" y1="4" x2="10.5" y2="8.5"/>' +
-    '<line x1="13.5" y1="4" x2="13.5" y2="8.5"/>' +
-    '<line x1="16.5" y1="4" x2="16.5" y2="8.5"/>' +
-    '<path d="M9 20v-3h6v3"/>' +
-    '</svg>';
+  /* Single-instantiation footer bar: live ticks only mutate text nodes. */
+  function linkSummary() {
+    const bar = F.el('div', 'fl-port-summary');
+    const left = F.el('div', 'fl-port-summary-left fl-port-legend');
+    /* Minimal link-state legend (not live data): dot colours echo the RJ45
+       rate capsules — green 1000M, cyan 2.5G, hollow grey not connected. */
+    [
+      ['is-gig', '1000M'],
+      ['is-multi', '2.5G'],
+      ['is-off', F._('未连接')]
+    ].forEach(item => {
+      const el = F.el('span', 'fl-port-legend-item ' + item[0]);
+      F.add(el, [F.el('i', 'fl-port-legend-dot'), F.el('span', '', item[1])]);
+      left.appendChild(el);
+    });
+    const right = F.el('div', 'fl-port-summary-right');
+    sumCapEl = F.el('span', 'fl-port-summary-cap', F._('总吞吐') + ':');
+    const up = F.el('span', 'fl-port-summary-up');
+    sumUpEl = F.el('span', 'fl-port-summary-num mono');
+    F.add(up, [F.el('i', 'fl-port-summary-arr', '↑'), sumUpEl]);
+    const down = F.el('span', 'fl-port-summary-down');
+    sumDownEl = F.el('span', 'fl-port-summary-num mono');
+    F.add(down, [F.el('i', 'fl-port-summary-arr-down', '↓'), sumDownEl]);
+    F.add(right, [sumCapEl, up, down]);
+    F.add(bar, [left, right]);
+    return bar;
+  }
+
+  /* Near-square wireframe RJ45 (viewBox 0 0 48 44, shown 54x50):
+     double rounded hairline frame, standard inverted-"凸" latch socket
+     (wide top, narrow bottom tab), 8 thin gold fingers confined to the
+     top third, and two small LED / mounting holes at the bottom corners.
+     CSS uses non-scaling-stroke so the hairlines stay exactly as thin. */
+  function rj45Svg() {
+    return '<span class="fl-port-icon">' +
+      '<svg class="fl-rj45-svg" viewBox="0 0 48 44" width="54" height="50" ' +
+        'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">' +
+        '<rect class="fl-rj-frame" x="3" y="3" width="42" height="38" rx="5"/>' +
+        '<rect class="fl-rj-inner" x="6" y="6" width="36" height="32" rx="3" stroke-opacity="0.45" stroke-width="1"/>' +
+        '<path class="fl-rj-slot" d="M12 10 H36 V26 H29 V30 H27 V33 H21 V30 H19 V26 H12 Z"/>' +
+        '<path class="fl-rj-pin" d="M15.5 10 V17 M18 10 V17 M20.5 10 V17 M23 10 V17 ' +
+          'M25.5 10 V17 M28 10 V17 M30.5 10 V17 M33 10 V17" stroke-width="1.2" stroke-linecap="round"/>' +
+        '<circle class="fl-rj-led" cx="11" cy="34" r="2.2"/>' +
+        '<circle class="fl-rj-led" cx="37" cy="34" r="2.2"/>' +
+        '<circle class="fl-rj-led-hi" cx="10.3" cy="33.3" r="0.45"/>' +
+        '<circle class="fl-rj-led-hi" cx="36.3" cy="33.3" r="0.45"/>' +
+      '</svg>' +
+    '</span>';
+  }
+
+  function rateInfo(p) {
+    const up = !!p.up;
+    const mb = parseInt(String(p.speed || '').replace(/[^0-9]/g, ''), 10) || 0;
+    const tier = !up ? 'off' : (mb >= 2500 ? 'multi' : 'gig');
+    let label = 'OFF';
+    if (up) label = mb >= 10000 ? (mb / 1000) + 'G' : (mb ? mb + 'M' : 'LINK');
+    return { up: up, mb: mb, tier: tier, label: label };
+  }
+
+  /* Compact bps micro-readout: single formatter shared by the rate row under
+     each port card, the footer totals and the port tooltip (RX/TX), so all
+     three readouts always agree. */
+  function fmtMicro(bytesPerSec) {
+    const b = Math.max(0, Number(bytesPerSec) || 0) * 8; // bits per second
+    if (b >= 1073741824) return (b / 1073741824).toFixed(1) + 'Gbps';
+    if (b >= 1048576) return (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + 'Mbps';
+    if (b >= 1024) return Math.round(b / 1024) + 'Kbps';
+    return Math.round(b) + 'bps';
+  }
+
+  /* Body-level singleton tooltip: position:absolute, never in document flow. */
+  function ensureTip() {
+    if (tipEl) return tipEl;
+    tipEl = F.el('div', 'fl-port-tooltip');
+    document.body.appendChild(tipEl);
+    const hide = () => { tipEl.classList.remove('is-show'); tipEl._card = null; };
+    const move = e => {
+      const card = e.target && e.target.closest ? e.target.closest('.fl-port-node') : null;
+      if (!card) { hide(); return; }
+      const html = card.dataset.tip || '';
+      if (tipEl.dataset.html !== html) { tipEl.innerHTML = html; tipEl.dataset.html = html; }
+      tipEl._card = card;
+      tipEl.classList.add('is-show');
+      const r = card.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
+      let x = r.left + r.width / 2 - t.width / 2;
+      let y = r.top - t.height - 10;
+      if (y < 8) y = r.bottom + 10;
+      x = Math.max(8, Math.min(window.innerWidth - t.width - 8, x));
+      tipEl.style.left = Math.round(x + window.scrollX) + 'px';
+      tipEl.style.top = Math.round(y + window.scrollY) + 'px';
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseleave', hide);
+    window.addEventListener('scroll', hide, { passive: true });
+    return tipEl;
+  }
+
+  /* RX/TX come from the exact same per-port values the card row shows
+     (WAN falls back to the router-wide throughput) so the two never drift. */
+  function tipHtml(p, info, rx, tx) {
+    const duplex = !info.up ? F._('未连接')
+      : (/half/i.test(String(p.duplex || '')) ? F._('半双工') : F._('全双工'));
+    return '<div class="fl-ptt-name mono">' + esc((p.name || '').toUpperCase() + ' ' + (p.role || '')) + '</div>' +
+      '<div class="fl-ptt-row"><span>' + F._('双工模式') + '</span><b>' + esc(duplex) + '</b></div>' +
+      '<div class="fl-ptt-row"><span>RX</span><b class="mono">' + fmtMicro(rx) + '</b></div>' +
+      '<div class="fl-ptt-row"><span>TX</span><b class="mono">' + fmtMicro(tx) + '</b></div>' +
+      '<div class="fl-ptt-row"><span>' + F._('链路速率') + '</span><b class="mono">' + esc(info.label) + '</b></div>';
+  }
+
+  /* Columns per bus row: <=6 ports sit on a single full busbar; 7-8 use 4+4,
+     more wrap on 6-wide busbars.  Narrow containers reduce to 3 or 2. */
+  function colsFor(n, w) {
+    const width = w || portsEl.clientWidth || 1000;
+    if (width < 420) return Math.min(2, Math.max(1, n));
+    if (width < 620) return Math.min(3, Math.max(1, n));
+    if (n <= 6) return Math.max(1, n);
+    return n <= 8 ? 4 : 6;
+  }
+
+  /* Three-line rounded topology per row:
+     1. Centre stem drops ~14px from the RJ45 bottom to a 3px glowing dot,
+        leaving a strict 6px gap above the rate capsule (never touching it);
+     2. Symmetric left/right elbows (rx=6) drop from the port bottom corners
+        and turn outward into the shared horizontal 1px bus;
+     3. r=2.5 junction dots sit at the midpoint BETWEEN neighbouring ports.
+     Built once per structure/resize; ticks only flip data-* attributes. */
+  function layoutBuses() {
+    rowsMeta.forEach(meta => {
+      const row = meta.row, svg = meta.svg;
+      const zone = row.querySelector('.fl-port-bus-zone');
+      const W = row.clientWidth || portsEl.clientWidth || 600;
+      const H = zone ? (zone.offsetHeight || 22) : 22;
+      const top = zone ? zone.offsetTop : 0;
+      const yBus = 6;
+      const yDot = Math.min(H - 7.5, 14);
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      svg.style.top = top + 'px';
+      svg.style.height = H + 'px';
+      let html = '';
+      const centers = meta.cells.map(c => c.el.offsetLeft + c.el.offsetWidth / 2);
+      meta.cells.forEach((c, i) => {
+        const left = c.el.offsetLeft;
+        const w = c.el.offsetWidth;
+        const cx = centers[i];
+        const x2 = Math.min(W, left + w);
+        const xl = Math.max(0, cx - 14);
+        const xr = Math.min(W, cx + 14);
+        const dir = i % 2 === 0 ? 1 : -1;
+        const hEnd = cx + dir * Math.min(w * 0.44, 52);
+        html += '<g class="fl-bus-group" data-idx="' + i + '">' +
+          '<line class="fl-bus-seg" x1="' + left + '" y1="' + yBus + '" x2="' + x2 + '" y2="' + yBus + '"/>' +
+          '<path class="fl-bus-elbow" d="M' + xl + ',-1 V0 Q' + xl + ',' + yBus + ' ' + (xl - 6) + ',' + yBus + '"/>' +
+          '<path class="fl-bus-elbow" d="M' + xr + ',-1 V0 Q' + xr + ',' + yBus + ' ' + (xr + 6) + ',' + yBus + '"/>' +
+          '<line class="fl-bus-stem" x1="' + cx + '" y1="-1" x2="' + cx + '" y2="' + yDot + '"/>' +
+          '<circle class="fl-bus-dot" cx="' + cx + '" cy="' + yDot + '" r="1.5"/>' +
+          '<path class="fl-bus-flow-v" d="M' + cx + ',-1 V' + yDot + '"/>' +
+          '<path class="fl-bus-flow-h" d="M' + cx + ',' + yBus + ' L' + hEnd + ',' + yBus + '"/>' +
+        '</g>';
+      });
+      for (let i = 0; i < centers.length - 1; i++) {
+        const mx = (centers[i] + centers[i + 1]) / 2;
+        html += '<circle class="fl-bus-jdot" data-gap="' + i + '" cx="' + mx + '" cy="' + yBus + '" r="2.5"/>';
+      }
+      svg.innerHTML = html;
+      meta.groups = Array.prototype.slice.call(svg.querySelectorAll('.fl-bus-group'));
+      meta.jdots = Array.prototype.slice.call(svg.querySelectorAll('.fl-bus-jdot'));
+    });
+    if (lastSnapshot) applyState(lastSnapshot);
+  }
+
+  function buildRows(ports, cols) {
+    portsEl.innerHTML = '';
+    rowsMeta = [];
+    for (let i = 0; i < ports.length; i += cols) {
+      const chunk = ports.slice(i, i + cols);
+      const row = F.el('div', 'fl-ports-row');
+      row.style.setProperty('--bus-cols', String(cols));
+      const cells = [];
+      chunk.forEach(p => {
+        const name = String(p.name || '');
+        const role = String(p.role || '').toUpperCase();
+        const node = F.el('div', 'fl-port-node');
+        node.dataset.key = name;
+        node.innerHTML =
+          '<div class="fl-port-top"><strong class="fl-port-name mono">' + esc(name) + '</strong>' +
+            '<span class="fl-port-role">' + esc(role) + '</span></div>' +
+          rj45Svg() +
+          '<div class="fl-port-bus-zone" aria-hidden="true"></div>' +
+          '<span class="fl-port-rate-pill mono"></span>' +
+          '<span class="fl-port-flow mono"></span>';
+        row.appendChild(node);
+        cells.push({
+          el: node,
+          pill: node.querySelector('.fl-port-rate-pill'),
+          flow: node.querySelector('.fl-port-flow')
+        });
+      });
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'fl-port-bus-svg');
+      svg.setAttribute('aria-hidden', 'true');
+      row.appendChild(svg);
+      portsEl.appendChild(row);
+      rowsMeta.push({ row: row, svg: svg, cells: cells, groups: [], ports: chunk });
+    }
+    layoutBuses();
+  }
+
+  function applyState(s) {
+    const ports = s.ports || [];
+    let k = 0;
+    let totalRx = 0, totalTx = 0;
+    rowsMeta.forEach(meta => {
+      meta.ports.forEach((p, i) => {
+        const ref = meta.cells[i];
+        const g = meta.groups[i];
+        if (!ref) return;
+        const info = rateInfo(p);
+        const linked = linkedClients(s, p);
+        const linkedRx = linked.reduce((a, x) => a + (Number(x.rx) || 0), 0);
+        const linkedTx = linked.reduce((a, x) => a + (Number(x.tx) || 0), 0);
+        const isWan = /wan/i.test(String(p.role || '')) || /^eth0$/i.test(String(p.name || ''));
+        /* WAN falls back to the router's global traffic when no client is
+           bound to the physical WAN port; LAN ports sum their linked clients. */
+        const rx = isWan ? Math.max(linkedRx, Number(s.rx) || 0) : linkedRx;
+        const tx = isWan ? Math.max(linkedTx, Number(s.tx) || 0) : linkedTx;
+        const live = info.up && (rx + tx) > 0;
+        /* One pair of displayed values per port: the card row, its pulse and
+           the tooltip all read these (down ports report 0). */
+        const showRx = info.up ? rx : 0;
+        const showTx = info.up ? tx : 0;
+        if (info.up) {
+          totalRx += rx;
+          totalTx += tx;
+        }
+        const node = ref.el;
+        if (node.dataset.tier !== info.tier) node.dataset.tier = info.tier;
+        if (node.dataset.up !== String(info.up)) node.dataset.up = String(info.up);
+        if (ref.pill.textContent !== info.label) ref.pill.textContent = info.label;
+        const flowKey = info.up ? (fmtMicro(showTx) + '|' + fmtMicro(showRx)) : '';
+        if (ref.flow.dataset.key !== flowKey) {
+          ref.flow.dataset.key = flowKey;
+          ref.flow.innerHTML = info.up
+            ? '<span class="fl-flow-up">↑</span> ' + fmtMicro(showTx) +
+              '  <span class="fl-flow-down">↓</span> ' + fmtMicro(showRx)
+            : '';
+        }
+        node.classList.toggle('is-live', live);
+        /* Higher traffic → brisker light pulse (0.85s fast … 2.6s gentle). */
+        const dur = live
+          ? Math.max(0.85, Math.min(2.6, 2.6 - Math.log10(1 + (rx + tx) / 4096) * 0.55))
+          : 2.4;
+        const durStr = dur.toFixed(2) + 's';
+        if (node.style.getPropertyValue('--pulse-dur') !== durStr) node.style.setProperty('--pulse-dur', durStr);
+        const html = tipHtml(p, info, showRx, showTx);
+        if (node.dataset.tip !== html) {
+          node.dataset.tip = html;
+          /* Refresh the open tooltip in place while it hovers this port. */
+          if (tipEl && tipEl.classList.contains('is-show') && tipEl._card === node) {
+            tipEl.innerHTML = html;
+            tipEl.dataset.html = html;
+          }
+        }
+        if (g) {
+          if (g.dataset.tier !== info.tier) g.dataset.tier = info.tier;
+          if (g.dataset.live !== String(live)) g.dataset.live = String(live);
+          if (g.style.getPropertyValue('--pulse-dur') !== durStr) g.style.setProperty('--pulse-dur', durStr);
+        }
+        k++;
+      });
+      /* Midpoint bus dots inherit the strongest adjacent link tier. */
+      const tiers = meta.ports.map(p => rateInfo(p).tier);
+      (meta.jdots || []).forEach((dot, i) => {
+        const a = tiers[i], b = tiers[i + 1];
+        const tier = (a === 'multi' || b === 'multi') ? 'multi'
+          : ((a === 'gig' || b === 'gig') ? 'gig' : 'off');
+        if (dot.dataset.tier !== tier) dot.dataset.tier = tier;
+      });
+    });
+    /* Footer summary: static legend is built once; only the right-side
+       total-throughput readout is updated per tick. */
+    if (sumCapEl) {
+      const cap = F._('总吞吐') + ':';
+      if (sumCapEl.textContent !== cap) sumCapEl.textContent = cap;
+    }
+    if (sumUpEl) {
+      const u = fmtMicro(totalTx);
+      if (sumUpEl.textContent !== u) sumUpEl.textContent = u;
+    }
+    if (sumDownEl) {
+      const d = fmtMicro(totalRx);
+      if (sumDownEl.textContent !== d) sumDownEl.textContent = d;
+    }
+    return k;
+  }
 
   function updatePorts(s) {
     const ports = s.ports || [];
     const n = ports.length;
-    /* v3.9.161 — full-range port-tier binding.  CSS owns layout; JS only
-       publishes the exact count plus a coarse tier so a single set of rules
-       covers 1→10+ ports on every firmware:
-         few  (0-2 ports): single/旁路由/VM — cards stretch via auto-fit.
-         mid  (3-6 ports): standard SBC soft-router — tidy 3-column grid.
-         many (7+ ports):  enterprise multi-port — 3 cols capped to two rows,
-                           internally scrollable so the card never grows. */
-    portsEl.dataset.portCount = String(n);
-    portsEl.dataset.portTier = n <= 2 ? 'few' : (n <= 6 ? 'mid' : 'many');
-    const current = ports.map(p => [p.name, p.role, p.speed, p.up,
-      linkedClients(s, p).map(c => String(c.id) + ':' + linkedLabel(c) + ':' +
-        (F.Profiles ? F.Profiles.iconName(c) : '')).join(',')
-    ].join('|')).join(';');
-    if (sig === current) return;
-    sig = current;
-    portsEl.innerHTML = '';
-    ports.forEach(p => {
-      const card = F.el('div', 'fl-port' + (p.up ? ' is-up' : ''));
-      const ico = F.el('span', 'fl-port-ico'); ico.innerHTML = RJ45_SVG;
-      const speedText = (typeof p.speed === 'string' && p.speed.toLowerCase() === 'disconnected') ? F._('未连接') : p.speed;
-      const meta = F.add(F.el('span', 'fl-port-meta'), [
-        F.el('strong', 'mono', p.name),
-        F.el('span', 'fl-port-role', p.role),
-        F.add(F.el('span', 'fl-port-speed mono'), [F.el('i', 'fl-dot'), F.el('span', '', speedText)])
-      ]);
-      const linked = linkedClients(s, p);
-      if (linked.length) {
-        meta.appendChild(F.el('span', 'fl-port-client', linked.map(linkedLabel).join('、')));
-        const icons = F.el('span', 'fl-port-client-icons');
-        linked.forEach(c => {
-          const chip = F.el('span', 'fl-port-client-ico');
-          chip.title = linkedLabel(c);
-          chip.appendChild(F.getClientIconSvg(c));
-          icons.appendChild(chip);
-        });
-        meta.appendChild(icons);
-      }
-      F.add(card, [ico, meta]); portsEl.appendChild(card);
-    });
+    lastSnapshot = s;
+    ensureTip();
+    const cols = colsFor(n, portsEl.clientWidth);
+    /* Structure signature intentionally EXCLUDES speed/up/rx/tx so a live
+       tick never rebuilds nodes or restarts the SVG pulse animation. */
+    const current = cols + '|' + ports.map(p =>
+      String(p.name || '') + ':' + String(p.role || '')).join(';');
+    if (sig !== current) {
+      sig = current;
+      buildRows(ports, cols);
+    }
+    const seen = applyState(s);
+    if (metaEl) metaEl.textContent = seen ? (ports.filter(p => p.up).length + '/' + seen + ' ' + F._('已连')) : '';
+  }
+
+  function onResize() {
+    if (!portsEl || !lastSnapshot) return;
+    const n = (lastSnapshot.ports || []).length;
+    const cols = colsFor(n, portsEl.clientWidth);
+    const curCols = rowsMeta.length ? Number(rowsMeta[0].row.style.getPropertyValue('--bus-cols')) : 0;
+    if (cols !== curCols) {
+      sig = '';
+      updatePorts(lastSnapshot);
+    } else {
+      layoutBuses();
+    }
   }
 
   /* Short band label used by the KPI badge and the client badges. */
@@ -5674,14 +6271,18 @@ window.Flux.accentContrast = function (hex) {
   function update() {
     const s = F.snapshot(); if (!s) return;
     updatePorts(s);
-    /* System-load module (4 swappable styles) owns its own renderer and
-       dimensions; delegate with the same snapshot used by the port grid. */
     if (F.SysLoad) F.SysLoad.update(s);
   }
 
   F.initHardware = function (mount) {
     mount.appendChild(hardwarePanel());
     update();
+    if (window.ResizeObserver) {
+      ro = new ResizeObserver(() => onResize());
+      ro.observe(portsEl);
+    } else {
+      window.addEventListener('resize', onResize, { passive: true });
+    }
     document.addEventListener('flux:tick', update);
     document.addEventListener(F.Profiles ? F.Profiles.EVENT : 'flux:clientprofiles', update);
   };
@@ -5696,7 +6297,7 @@ window.Flux.accentContrast = function (hex) {
  * module only swaps inner markup and pushes live values.  Zero third-party
  * libraries — every gauge / sparkline is hand-built inline SVG/CSS.
  *
- * Styles: classic (original 4 bars), rings, holo, mecha (2x2 bays).
+ * Styles: classic (4 horizontal rows + 16-segment capsule bars), rings, holo, mecha.
  * The style id comes from F.Settings.get().sysloadStyle; the whole panel
  * re-renders on `flux:sysloadstyle` / `flux:settingschange` — no page refresh.
  */
@@ -5708,6 +6309,7 @@ window.Flux.accentContrast = function (hex) {
   var curStyle = null;
   var lastSig = '';
   var classicRefs = null;
+  var classicBuilt = false;
 
   /* Fixed-length history for CPU / temp mini waves.  One genuine sample is
      pushed per dashboard tick; initial frames are seeded from the live value
@@ -5767,7 +6369,9 @@ window.Flux.accentContrast = function (hex) {
   function L() {
     return {
       cpu: F._('CPU 负载'), mem: F._('内存'), disk: F._('磁盘'), temp: F._('温度'),
-      cores: F._('核'), noSensor: F._('无传感器'), arch: F._('架构')
+      cores: F._('核'), noSensor: F._('无传感器'), arch: F._('架构'),
+      normal: F._('正常'), warm: F._('偏高'), hot: F._('高温'),
+      smooth: F._('运行平稳'), loadHigh: F._('负载偏高')
     };
   }
 
@@ -5784,49 +6388,151 @@ window.Flux.accentContrast = function (hex) {
       memUsed: h.memUsed || 0, memTotal: h.memTotal || 0,
       diskUsed: h.diskUsed || 0, diskTotal: h.diskTotal || 0,
       cores: b.cores || 2, arch: b.arch || 'x86_64',
+      tempWarn: Number(h.tempWarn) || 70,
       hasTemp: hasTemp, temp: temp, tempPct: hasTemp ? Math.min(100, temp) : 0
     };
   }
   function pad(v) { return (v < 10 ? '0' : '') + Math.round(v); }
 
+  /* Identical to the top KPI's fmtMB(): memUsed/memTotal arrive in MB, and
+     numbers always keep a space before their unit (e.g. "836 MB / 7.6 GB"). */
+  function fmtMB(mb) {
+    if (!isFinite(mb) || mb <= 0) return '0 MB';
+    return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
+  }
+  /* Board arch strings can carry long vendor/model prefixes ("ShenZhen MinWin
+     T...").  Only surface a known short architecture token, otherwise omit it
+     so the subtitle stays clean and the core count is never truncated. */
+  function shortArch(arch) {
+    var m = String(arch || '').match(
+      /(x86_64|amd64|aarch64|arm64|armv[0-9]+|mips(?:el|le)?|riscv64|i386|i686)/i);
+    if (!m) return '';
+    var a = m[1].toLowerCase();
+    return a === 'amd64' ? 'x86_64' : a;
+  }
+
   /* ======================================================================
-     CLASSIC — original DOM structure (.fl-loads / .fl-load-row), untouched
+     CLASSIC (default) — 4 horizontal rows + soft inset track, 18 rounded
+     capsules and a breathing tip light (方案三).  Pure inline SVG icons +
+     CSS capsules (zero external images).  Built ONCE; every tick only flips
+     `.active` / `.is-tip` on existing <i> nodes and writes text.
      ====================================================================== */
+  var BAR_N = 18;
+  /* 16px neutral hairline line icons; colour comes from --sl-icon. */
+  var BAR_ICONS = {
+    cpu: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="4" y="4" width="8" height="8" rx="1.5"/>' +
+      '<path d="M6.5 1.5V4 M9.5 1.5V4 M6.5 12V14.5 M9.5 12V14.5 ' +
+      'M1.5 6.5H4 M1.5 9.5H4 M12 6.5H14.5 M12 9.5H14.5"/></svg>',
+    mem: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="1.5" y="4.5" width="13" height="7" rx="1"/>' +
+      '<path d="M4 11.5V13.5 M6.5 11.5V13.5 M9.5 11.5V13.5 M12 11.5V13.5 M4.5 7H7 M9 7H11.5"/></svg>',
+    disk: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="2" y="3" width="12" height="10" rx="1.6"/>' +
+      '<circle cx="11" cy="10" r=".7" fill="currentColor" stroke="none"/>' +
+      '<path d="M4.5 6H8"/></svg>',
+    temp: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M6.5 9.5V3.5a1.5 1.5 0 0 1 3 0v6a3 3 0 1 1-3 0Z"/>' +
+      '<path d="M8 6v4"/></svg>'
+  };
   function buildClassic() {
     var wrap = document.createElement('div');
-    wrap.className = 'fl-loads';
-    [['cpu', 'cpu', F._('CPU 负载')], ['mem', 'memory', F._('内存')],
-     ['disk', 'disk', F._('磁盘')], ['temp', 'temp', F._('温度')]].forEach(function (r) {
-      var row = document.createElement('div'); row.className = 'fl-load-row';
-      var left = document.createElement('div'); left.className = 'fl-load-left';
-      var title = document.createElement('div'); title.className = 'fl-load-title';
-      title.appendChild(F.icon(r[1], 'fl-ico-sm'));
-      title.appendChild((function () { var s = document.createElement('strong'); s.textContent = r[2]; return s; })());
-      var sub = document.createElement('span'); sub.className = 'fl-load-sub';
-      left.appendChild(title); left.appendChild(sub);
-      var right = document.createElement('div'); right.className = 'fl-load-right';
-      var bar = document.createElement('div'); bar.className = 'fl-bar';
-      var fill = document.createElement('i'); fill.className = 'fl-bar-fill'; bar.appendChild(fill);
-      var val = document.createElement('span'); val.className = 'fl-load-val mono';
-      right.appendChild(bar); right.appendChild(val);
-      row.appendChild(left); row.appendChild(right); wrap.appendChild(row);
-      (classicRefs = classicRefs || {})[r[0]] = { fill: fill, val: val, sub: sub };
+    wrap.className = 'flux-sl-bars-grid';
+    var Lb = L();
+    var defs = [
+      ['cpu', Lb.cpu, 'cpu'],
+      ['mem', Lb.mem, 'mem'],
+      ['disk', Lb.disk, 'disk'],
+      ['temp', Lb.temp, 'temp']
+    ];
+    classicRefs = {};
+    defs.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'flux-sl-bar-row flux-sl-bar-' + r[0];
+      var segs = '';
+      for (var i = 0; i < BAR_N; i++) {
+        /* Static left-to-right opacity ramp (0.72 -> 1.0); assigned once at
+           build time, never touched on live ticks. */
+        var op = (0.72 + 0.28 * i / (BAR_N - 1)).toFixed(3);
+        segs += '<i class="flux-sl-seg load-seg" style="--seg-op:' + op + '"></i>';
+      }
+      row.innerHTML =
+        '<div class="flux-sl-bar-left">' +
+          '<span class="flux-sl-bar-ico" aria-hidden="true">' + BAR_ICONS[r[2]] + '</span>' +
+          '<div class="flux-sl-bar-text">' +
+            '<div class="flux-sl-bar-title"><span>' + r[1] + '</span></div>' +
+            '<div class="flux-sl-bar-sub mono"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="load-bar-frame"><div class="flux-sl-segs load-bar-track" aria-hidden="true">' + segs + '</div></div>' +
+        '<div class="flux-sl-bar-val mono"></div>';
+      wrap.appendChild(row);
+      classicRefs[r[0]] = {
+        row: row,
+        segs: Array.prototype.slice.call(row.querySelectorAll('.flux-sl-seg')),
+        sub: row.querySelector('.flux-sl-bar-sub'),
+        val: row.querySelector('.flux-sl-bar-val'),
+        lit: -1,
+        tip: -1
+      };
     });
     return wrap;
   }
+  function setBar(ref, pct, sub, val, level) {
+    if (!ref) return;
+    var p = Math.max(0, Math.min(100, Number(pct) || 0));
+    var lit = p <= 0 ? 0 : Math.max(1, Math.round(p / 100 * BAR_N));
+    /* Incremental: only the changed capsules and the tip light are touched. */
+    if (ref.lit !== lit) {
+      var from = ref.lit < 0 ? 0 : Math.min(ref.lit, lit);
+      var to = ref.lit < 0 ? BAR_N : Math.max(ref.lit, lit);
+      for (var i = from; i < to; i++) {
+        var on = i < lit;
+        if (ref.segs[i].classList.contains('active') !== on) {
+          ref.segs[i].classList.toggle('active', on);
+        }
+      }
+      ref.lit = lit;
+    }
+    var tip = lit - 1;
+    if (ref.tip !== tip) {
+      if (ref.tip >= 0 && ref.segs[ref.tip]) ref.segs[ref.tip].classList.remove('is-tip');
+      if (tip >= 0 && ref.segs[tip]) ref.segs[tip].classList.add('is-tip');
+      ref.tip = tip;
+    }
+    if (ref.sub.textContent !== sub) ref.sub.textContent = sub;
+    if (ref.val.textContent !== val) ref.val.textContent = val;
+    if (ref.row.dataset.level !== level) ref.row.dataset.level = level;
+  }
   function updateClassic(d) {
     if (!classicRefs) return;
-    var set = function (k, pct, val, sub, alert) {
-      var o = classicRefs[k]; if (!o) return;
-      o.fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
-      o.val.textContent = val;
-      if (alert) o.val.setAttribute('data-alert', 'true'); else o.val.removeAttribute('data-alert');
-      if (sub != null) o.sub.textContent = sub;
-    };
-    set('cpu', d.cpu, d.cpu.toFixed(1) + '%', d.arch + ', ' + d.cores + ' ' + L().cores, alertPct(d.cpu));
-    set('mem', d.memPct, d.memPct + '%', d.memUsed + 'MB / ' + d.memTotal + 'MB', alertPct(d.memPct));
-    set('disk', d.diskPct, d.diskPct + '%', d.diskUsed + 'GB / ' + d.diskTotal + 'GB', alertPct(d.diskPct));
-    set('temp', d.tempPct, d.hasTemp ? d.temp.toFixed(1) + ' °C' : L().noSensor, null, d.hasTemp && alertTemp(d.temp));
+    var Lb = L();
+    var sa = shortArch(d.arch);
+    setBar(classicRefs.cpu, d.cpu,
+      (sa ? sa + ' · ' : '') + d.cores + ' ' + Lb.cores,
+      d.cpu.toFixed(1) + '%',
+      alertPct(d.cpu) ? 'hot' : 'ok');
+    setBar(classicRefs.mem, d.memPct,
+      fmtMB(d.memUsed) + ' / ' + fmtMB(d.memTotal),
+      d.memPct + '%',
+      alertPct(d.memPct) ? 'hot' : 'ok');
+    setBar(classicRefs.disk, d.diskPct,
+      d.diskUsed.toFixed(1) + ' GB / ' + d.diskTotal.toFixed(1) + ' GB',
+      d.diskPct + '%',
+      alertPct(d.diskPct) ? 'hot' : 'ok');
+    var t = classicRefs.temp;
+    if (t) {
+      /* Full scale is 100°C: 51°C lights ~half the bar, not ~73%.
+         Thresholds are absolute: <70 theme accent, 70-84 amber, >=85 red. */
+      var ratio = d.hasTemp ? Math.min(1, d.temp / 100) : 0;
+      var level = !d.hasTemp ? 'off' : (d.temp >= 85 ? 'hot' : (d.temp >= 70 ? 'warm' : 'ok'));
+      setBar(t, ratio * 100, '',
+        d.hasTemp ? d.temp.toFixed(1) + ' °C' : Lb.noSensor, level);
+    }
   }
 
   /* ======================================================================
@@ -5841,9 +6547,9 @@ window.Flux.accentContrast = function (hex) {
     return '<div class="flux-sl-rings">' +
       ringRow('CPU LOAD', d.cpu.toFixed(1) + '% | ' + d.cores + ' Core',
         ringSvg(d.cpu, false, alertPct(d.cpu)), sparkSvg(hist.cpu)) +
-      ringRow('MEMORY', d.memUsed + 'MB / ' + d.memTotal + 'MB',
+      ringRow('MEMORY', fmtMB(d.memUsed) + ' / ' + fmtMB(d.memTotal),
         ringSvg(d.memPct, true, alertPct(d.memPct)), sparkSvg(hist.mem)) +
-      ringRow('DISK STORAGE', d.diskUsed + 'GB / ' + d.diskTotal + 'GB',
+      ringRow('DISK STORAGE', d.diskUsed.toFixed(1) + ' GB / ' + d.diskTotal.toFixed(1) + ' GB',
         ringSvg(d.diskPct, false, alertPct(d.diskPct)), '') +
       ringRow('TEMP SENSOR', d.hasTemp ? d.temp.toFixed(1) + ' °C' : L().noSensor,
         thermoSvg(d.tempPct, d.hasTemp && alertTemp(d.temp)), '') +
@@ -5863,8 +6569,8 @@ window.Flux.accentContrast = function (hex) {
     var bar = function (p) { return '<div class="flux-sl-hbar"><i style="width:' + p + '%"></i></div>'; };
     return '<div class="flux-sl-holo">' +
       holoRow('CPU LOAD', pad(d.cpu) + '%', d.cores + '-Core', waveSvg(hist.cpu, alertPct(d.cpu)), alertPct(d.cpu)) +
-      holoRow('MEMORY', pad(d.memPct) + '%', d.memUsed + 'MB / ' + d.memTotal + 'MB', bar(d.memPct), alertPct(d.memPct)) +
-      holoRow('DISK', pad(d.diskPct) + '%', d.diskUsed + 'GB / ' + d.diskTotal + 'GB', bar(d.diskPct), alertPct(d.diskPct)) +
+      holoRow('MEMORY', pad(d.memPct) + '%', fmtMB(d.memUsed) + ' / ' + fmtMB(d.memTotal), bar(d.memPct), alertPct(d.memPct)) +
+      holoRow('DISK', pad(d.diskPct) + '%', d.diskUsed.toFixed(1) + ' GB / ' + d.diskTotal.toFixed(1) + ' GB', bar(d.diskPct), alertPct(d.diskPct)) +
       holoRow('TEMP', d.hasTemp ? d.temp.toFixed(1) + '°C' : L().noSensor,
         d.hasTemp ? d.tempPct + '% scale' : '--', waveSvg(hist.temp, d.hasTemp && alertTemp(d.temp)),
         d.hasTemp && alertTemp(d.temp)) +
@@ -5891,9 +6597,9 @@ window.Flux.accentContrast = function (hex) {
     return '<div class="flux-sl-mecha">' +
       bay('CPU', d.cpu.toFixed(1) + '%', d.cores + '-Core / ' + d.arch,
         '<div class="flux-sl-cores">' + coresHtml + '</div>', '', alertPct(d.cpu)) +
-      bay('MEMORY', d.memPct + '%', d.memUsed + 'MB / ' + d.memTotal + 'MB',
+      bay('MEMORY', d.memPct + '%', fmtMB(d.memUsed) + ' / ' + fmtMB(d.memTotal),
         '<div class="flux-sl-leds">' + leds + '</div>', 'sl-alt', alertPct(d.memPct)) +
-      bay('STORAGE', d.diskPct + '%', d.diskUsed + 'GB / ' + d.diskTotal + 'GB',
+      bay('STORAGE', d.diskPct + '%', d.diskUsed.toFixed(1) + ' GB / ' + d.diskTotal.toFixed(1) + ' GB',
         '<div class="flux-sl-bracket"><i><b style="width:' + d.diskPct + '%"></b></i></div>', 'sl-alt', alertPct(d.diskPct)) +
       bay('TEMP', d.hasTemp ? d.temp.toFixed(1) + '°' : L().noSensor,
         d.hasTemp ? '0–100° scale' : '--',
@@ -5922,7 +6628,7 @@ window.Flux.accentContrast = function (hex) {
       curStyle = id;
       if (!panel) return;
       panel.setAttribute('data-style', id);
-      lastSig = '';
+      classicRefs = null; classicBuilt = false; lastSig = '';
       var s = (F.snapshot && F.snapshot()) || { hw: {}, board: {} };
       F.SysLoad.update(s);
     },
@@ -5934,8 +6640,9 @@ window.Flux.accentContrast = function (hex) {
       var style = curStyle || 'classic';
 
       if (style === 'classic') {
-        if (!classicRefs) { panel.innerHTML = ''; panel.appendChild(buildClassic()); }
-        else if (!panel.querySelector('.fl-loads')) { panel.innerHTML = ''; panel.appendChild(buildClassic()); }
+        if (!classicBuilt || !classicRefs || !panel.querySelector('.flux-sl-bars-grid')) {
+          panel.innerHTML = ''; panel.appendChild(buildClassic()); classicBuilt = true;
+        }
         updateClassic(d);
         return;
       }
@@ -6258,8 +6965,9 @@ window.Flux.accentContrast = function (hex) {
     core.appendChild(mid);
 
     const bottom = F.el('div', 'fl-grid-block fl-grid-bottom');
-    F.initClients(bottom);
+    /* Physical ports + system load first, clients full-width below. */
     F.initHardware(bottom);
+    F.initClients(bottom);
     core.appendChild(bottom);
 
     mount.appendChild(core);
@@ -6388,10 +7096,10 @@ window.Flux.accentContrast = function (hex) {
   var MODES = [['auto', '自动'], ['light', '日间'], ['dark', '夜间']];
   var SCALES = [['0.9', '紧凑'], ['1', '标准'], ['1.1', '舒适'], ['1.2', '大号']];
   /* System-load module styles.  Raw msgids passed through F._() at render
-     time (see segment()) so the English UI is not frozen to Chinese.  The
-     first entry is the default and matches the pre-upgrade classic bars. */
+     time (see segment()).  The default 'classic' id now renders the 2x2
+     crystal segmented LED bays, keeping existing UCI settings forward-compatible. */
   var SYSLOAD_STYLES = [
-    ['classic', '经典条形'],
+    ['classic', '细环仪表'],
     ['rings', '环形微图'],
     ['holo', '全息波纹'],
     ['mecha', '机甲模块舱']

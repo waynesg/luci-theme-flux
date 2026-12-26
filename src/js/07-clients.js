@@ -180,6 +180,27 @@
            c.icon || 'iot';
   }
 
+  /* Final column ('在线时长'): derived from the snapshot's first-seen epoch
+     (c.since) so it needs no extra backend field.  Compact tiers down to
+     seconds: 3d 14h / 45m / 12s; offline or missing since → '--'. */
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600),
+          m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (d > 0) return d + 'd ' + h + 'h';
+    if (h > 0) return h + 'h ' + m + 'm';
+    if (m > 0) return m + 'm';
+    return s + 's';
+  }
+  function rowUptimeText(c, nowSec) {
+    if (!c.online) return '--';
+    const since = Number(c.since) || 0;
+    if (since <= 0) return '--';
+    const elapsed = nowSec - since;
+    if (!isFinite(elapsed) || elapsed < 0) return '--';
+    return fmtDur(elapsed);
+  }
+
   function clientPanel() {
     const sec = F.el('section', 'fl-panel fl-clients');
     const head = F.el('div', 'fl-panel-head fl-clients-head');
@@ -232,9 +253,23 @@
 
     const table = F.el('div', 'fl-table');
     const th = F.el('div', 'fl-tr fl-th');
-    [F._('设备'), F._('接入方式'), F._('下载'), F._('上传'), clientRange === '7d' ? F._('近 7 天流量') : F._('今日流量')].forEach((h, i) => {
-      const c = F.el('div', 'fl-td', h);
-      if (i === 4) { c.style.textAlign = 'right'; flowHead = c; }
+    /* 7 columns: device · MAC (always on desktop/laptop) · access · download
+       · upload · today total · uptime (last).  Uptime hides below 1600px;
+       MAC + uptime hide on phone cards (<=768px), so header and rows always
+       collapse to the same visible tracks. */
+    const heads = [
+      { label: F._('设备') },
+      { label: F._('MAC 地址'), cls: 'fl-mac-cell' },
+      { label: F._('接入方式') },
+      { label: F._('下载') },
+      { label: F._('上传') },
+      { label: clientRange === '7d' ? F._('近 7 天流量') : F._('今日流量'), right: true, flow: true },
+      { label: F._('在线时长'), cls: 'fl-uptime-cell', right: true }
+    ];
+    heads.forEach(h => {
+      const c = F.el('div', 'fl-td' + (h.cls ? ' ' + h.cls : ''), h.label);
+      if (h.right) c.style.textAlign = 'right';
+      if (h.flow) flowHead = c;
       th.appendChild(c);
     });
     table.appendChild(th);
@@ -409,6 +444,8 @@
       const v = b.dataset.f;
       if (counts[v] != null) b.textContent = F.fmt(v === 'online' ? F._('在线 %d') : F._('离线 %d'), counts[v]);
     });
+    /* One shared timestamp for this render pass so every row's uptime agrees. */
+    const nowSec = Math.floor(Date.now() / 1000);
 
     /* Build the ordered render plan.  Each slot has a stable key so its DOM
        node can be reused across ticks: device rows use "row:<id>", the
@@ -492,7 +529,7 @@
       }
       let node;
       if (slot.kind === 'row') {
-        node = buildRow(slot.c, w, searching, sparkMax);
+        node = buildRow(slot.c, w, searching, sparkMax, nowSec);
         node.dataset.id = slot.c.id;
       } else if (slot.kind === 'divider') {
         node = buildRecentDivider(slot.count);
@@ -508,6 +545,18 @@
     // Drop slots that left the render plan.
     rowCache.forEach((entry, key) => {
       if (!wanted.has(key)) { if (entry.el.parentNode) entry.el.parentNode.removeChild(entry.el); rowCache.delete(key); }
+    });
+    /* Uptime ticks at 1s granularity: patch the text in place instead of
+       including it in sigOf (which would rebuild every row + sparkline each
+       second).  Reused rows get their fresh value here too. */
+    plan.forEach((slot, index) => {
+      if (slot.kind !== 'row') return;
+      const node = tbody.children[index];
+      const cell = node && node.querySelector('.fl-uptime-cell');
+      if (!cell) return;
+      const txt = rowUptimeText(slot.c, nowSec);
+      if (cell.textContent !== txt) cell.textContent = txt;
+      cell.title = txt !== '--' ? F._('在线时长') + ' ' + txt : '';
     });
     fitClientRows();
   }
@@ -544,7 +593,7 @@
 
   /* Build a single client row from scratch.  Extracted from the former
      in-place loop so the reuse path above can call it for changed rows only. */
-  function buildRow(c, w, searching, sparkMax) {
+  function buildRow(c, w, searching, sparkMax, nowSec) {
       /* v3.9.154 — mark offline rows so CSS can selectively de-noise the
          access/rate columns (no blanket grayscale): the icon + text, live
          rate and flat track go neutral while name + historical total stay
@@ -558,23 +607,54 @@
       const dev = F.el('div', 'fl-td fl-dev-cell');
       const iconBox = F.el('span', 'fl-dev-icon'); iconBox.appendChild(F.getClientIconSvg(c));
       const primary = F.Profiles ? F.Profiles.primaryName(c) : (c.name || c.mac);
-      /* Subtitle shows only a valid hostname (or IPv4) — never a MAC address,
-         so a device reporting its MAC as the name no longer renders twice. */
-      const sub = F.Profiles ? F.Profiles.subtitle(c) : (c.ip || '');
+      /* Subtitle primary text: a valid hostname (or IPv4) — never a MAC, so
+         a device reporting its MAC as the name no longer doubles up.  The
+         full MAC lives in its own wide-screen column (see macCell below). */
+      const subText = F.Profiles ? F.Profiles.subtitle(c) : (c.ip || '');
       const nameLine = F.el('span', 'fl-dev-name-line');
       /* v3.9.155 — a device whose display name is a bare MAC (no alias and
          no hostname) is redacted in privacy mode; named devices stay legible. */
       const bareMac = F.Profiles && typeof F.Profiles.isMacLike === 'function'
         ? F.Profiles.isMacLike(primary) : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
       nameLine.appendChild(F.el('strong', bareMac ? 'fl-private' : '', primary));
+      /* Docker containers with a DHCP lease or user alias keep that name; a
+         restrained neutral capsule makes their virtual origin unmistakable.
+         Skip when the title already reads "Docker 容器" to avoid duplication. */
+      if (F.Profiles && F.Profiles.isDockerClient && F.Profiles.isDockerClient(c)
+          && primary !== F._('Docker 容器')) {
+        nameLine.appendChild(F.el('span', 'fl-dev-docker-tag', 'Docker'));
+      }
       /* Cross-state search surfaces offline devices in the same list — mark
          them with a small neutral badge so online status stays unambiguous. */
       if (searching && !c.online) nameLine.appendChild(F.el('span', 'fl-dev-offline-badge', F._('离线')));
+      const subLine = F.el('span', 'fl-dev-sub mono');
+      if (subText) {
+        subLine.appendChild(F.el('span', 'fl-dev-sub-txt', subText));
+        subLine.title = subText;
+      }
       const meta = F.add(F.el('span', 'fl-dev-meta'), [
         nameLine,
-        F.el('span', 'fl-dev-sub mono', sub)
+        subLine
       ]);
       F.add(dev, [iconBox, meta]);
+
+      /* Column 2 — full MAC (wide screens only).  Monospace, quiet grey; the
+         copy glyph fades in on hover and a click copies the address without
+         bubbling to the row drawer.  Privacy mode blurs the text only. */
+      const macCell = F.el('div', 'fl-td fl-mac-cell');
+      const macFull = String(c.mac || '').trim().toUpperCase();
+      if (macFull) {
+        const macBtn = F.el('button', 'fl-mac-copy mono');
+        macBtn.type = 'button';
+        macBtn.title = F._('点击复制') + ' MAC';
+        macBtn.setAttribute('aria-label', F._('点击复制') + ' MAC ' + macFull);
+        macBtn.appendChild(F.el('span', 'fl-mac-txt fl-private', macFull));
+        macBtn.appendChild(F.icon('copy', 'fl-mac-ico'));
+        macBtn.onclick = e => { e.stopPropagation(); F.copy(macFull, F._('已复制')); };
+        macCell.appendChild(macBtn);
+      } else {
+        macCell.appendChild(F.el('span', 'fl-mac-none', '—'));
+      }
 
       const bandText = String(c.band || '').trim();
       const wifiBadge = (w && wireless) ? wirelessAccessBadge(c, w) : null;
@@ -584,26 +664,45 @@
         access.appendChild(wifiBadge);
         access.title = assocTitle(c, w);
       } else {
-        /* Wired-only, or wireless without assoc truth → exact legacy capsule. */
+        /* Wired-only, or wireless without assoc truth → compact capsule.
+           With a band hint from the snapshot, say Wi-Fi 5G / Wi-Fi 2.4G so
+           the access column stays informative without the assoc table. */
+        let wifiTag = 'Wi-Fi';
+        if (wireless && bandText) {
+          const bs = F.bandShort ? F.bandShort(bandText) : '';
+          if (bs) wifiTag = 'Wi-Fi ' + bs;
+        }
         F.add(access, [
           F.icon(wireless ? 'wifi' : 'network', 'fl-access-ico'),
-          F.el('span', 'fl-access-tag', wireless ? (bandText ? bandText + ' Wi-Fi' : 'Wi-Fi') : F._('有线'))
+          F.el('span', 'fl-access-tag', wireless ? wifiTag : F._('有线'))
         ]);
         access.title = accessText(c);
       }
 
-      /* A device reporting 0 bps draws a quiet baseline even if its history
-         still contains older non-zero samples. */
-      const rxCell = F.el('div', 'fl-td fl-rate-cell');
+      /* Final column — compact online duration, right-aligned tabular mono;
+         '--' for offline devices or snapshots without a first-seen epoch. */
+      const uptimeCell = F.el('div', 'fl-td fl-uptime-cell mono');
+      const uptime = rowUptimeText(c, nowSec);
+      uptimeCell.textContent = uptime;
+      if (uptime !== '--') uptimeCell.title = F._('在线时长') + ' ' + uptime;
+
+      /* A device reporting 0 bps draws a quiet neutral baseline + muted "0 bps"
+         ink; only a live >0 bps readout lights the download accent / upload
+         blue.  Idle direction cells carry `.is-idle` so CSS can de-noise the
+         number and flat track for online devices too. */
+      const rxIdle = !(c.rx > 0), txIdle = !(c.tx > 0);
+      const rxCell = F.el('div', 'fl-td fl-rate-cell' + (rxIdle ? ' is-idle' : ''));
       F.add(rxCell, [
-        F.sparkline(F.RateHistory.chrono(c.rxSeries).slice(-F.RateHistory.N), 'var(--rate-rx)',
-          { width: 70, height: 20, flat: !(c.rx > 0), max: sparkMax }),
+        F.sparkline(F.RateHistory.chrono(c.rxSeries).slice(-F.RateHistory.N),
+          rxIdle ? 'var(--offline-ink)' : 'var(--rate-rx)',
+          { width: 70, height: 20, flat: rxIdle, max: sparkMax }),
         F.el('span', 'mono rx', F.rate(c.rx))
       ]);
-      const txCell = F.el('div', 'fl-td fl-rate-cell');
+      const txCell = F.el('div', 'fl-td fl-rate-cell' + (txIdle ? ' is-idle' : ''));
       F.add(txCell, [
-        F.sparkline(F.RateHistory.chrono(c.txSeries).slice(-F.RateHistory.N), 'var(--rate-tx)',
-          { width: 70, height: 20, flat: !(c.tx > 0), max: sparkMax }),
+        F.sparkline(F.RateHistory.chrono(c.txSeries).slice(-F.RateHistory.N),
+          txIdle ? 'var(--offline-ink)' : 'var(--rate-tx)',
+          { width: 70, height: 20, flat: txIdle, max: sparkMax }),
         F.el('span', 'mono tx', F.rate(c.tx))
       ]);
 
@@ -612,7 +711,7 @@
          multiple of today — an offline device keeps its historical total. */
       const weekTotal = Number(c.week) || 0;
       total.textContent = F.bytes(clientRange === '7d' ? weekTotal : (Number(c.today) || 0));
-      F.add(row, [dev, access, rxCell, txCell, total]);
+      F.add(row, [dev, macCell, access, rxCell, txCell, total, uptimeCell]);
       return row;
   }
 

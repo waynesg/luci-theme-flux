@@ -112,6 +112,7 @@ window.Flux.accentContrast = function (hex) {
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
     activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     network: '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M7.6 7.7l3.2 8.1M16.4 7.7l-3.2 8.1M8.4 6h7.2"/>',
+    ethernet: '<rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="M7 8.5h10v6.5h-3.2v2.5h-3.6V15H7z"/><path d="M9.2 8.5v3M12 8.5v3M14.8 8.5v3"/>',
     shield: '<path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6z"/>',
     file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 13h6M9 17h6"/>',
     chart: '<path d="M4 19V9M9 19V5M14 19v-7M19 19V7"/>',
@@ -295,7 +296,11 @@ window.Flux.accentContrast = function (hex) {
     'kpi-wan': '<circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18"/>',
     'kpi-nat': '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 10h6l-2-2M15 14H9l2 2"/>',
     'kpi-mem': '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11v2M10.5 11v2M14 11v2M17.5 11v2M6 17v2M10 17v2M14 17v2M18 17v2"/>',
-    'kpi-load': '<path d="M3 12h3l2-5 3 10 2.5-7 2 4h5.5"/>'
+    'kpi-load': '<path d="M3 12h3l2-5 3 10 2.5-7 2 4h5.5"/>',
+    /* Docker container / whale — minimal 24x24 outline matching the 1.6
+       stroke device set: stacked shipping containers over a whale hull with
+       a small tail fin and eye dot.  Auto-selected for 02:42:* MACs. */
+    docker: '<rect x="9.4" y="2.8" width="3.2" height="2.6" rx=".3"/><rect x="13" y="2.8" width="3.2" height="2.6" rx=".3"/><rect x="16.6" y="2.8" width="3.2" height="2.6" rx=".3"/><rect x="5.8" y="6" width="3.2" height="2.6" rx=".3"/><rect x="9.4" y="6" width="3.2" height="2.6" rx=".3"/><rect x="13" y="6" width="3.2" height="2.6" rx=".3"/><rect x="16.6" y="6" width="3.2" height="2.6" rx=".3"/><path d="M2.6 11.4h15.6c2.3 0 3.8 1.3 3.8 3 0 2.1-2.3 3.8-5.7 3.8H7.8C4.8 18.2 2.6 16.5 2.6 14.1z"/><path d="M21.6 12.4l1.5-2.1-2.5.6"/><circle cx="6.1" cy="14.2" r=".55" fill="currentColor" stroke="none"/>'
   };
 
   /* Back-compat aliases: earlier builds saved these names.  Do NOT alias the
@@ -511,7 +516,19 @@ window.Flux.accentContrast = function (hex) {
      instead, so this is intentionally a light fallback, not a hard rule. */
   const APPLE_OUI = /^(00:03:93|00:0a:27|00:16:cb|00:17:f2|00:19:e3|00:1b:63|00:1c:b3|00:1e:c2|00:25:00|00:26:08|00:26:b0|08:00:07|10:9a:dd|3c:22:fb|40:30:04|54:26:96|58:55:ca|64:20:9c|7c:6d:62|a4:83:e7|a8:5e:45)/i;
 
+  /* Docker bridge networks assign locally-administered MACs derived from the
+     container IP: 02:42:<ipv4 in hex>.  Normalise to 12 lowercase hex digits
+     so ':' / '-' / dotted forms all match, while requiring the full length
+     so short strings never produce a false positive. */
+  F.isDockerMac = function (mac) {
+    const m = String(mac || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+    return /^0242[0-9a-f]{8}$/.test(m);
+  };
+
   F.detectDeviceIcon = function (hostname, mac) {
+    /* Docker MAC wins over hostname keyword rules, but a manually configured
+       profile icon still takes precedence upstream in F.Profiles.iconName(). */
+    if (F.isDockerMac(mac)) return 'docker';
     const name = String(hostname || '').toLowerCase();
     for (let i = 0; i < DEVICE_RULES.length; i++) {
       if (DEVICE_RULES[i][0].test(name)) return DEVICE_RULES[i][1];

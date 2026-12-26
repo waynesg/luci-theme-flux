@@ -22,7 +22,7 @@
 
 **luci-theme-flux** 是一款为 OpenWrt LuCI 原生打造的现代化、响应式遥测风格仪表盘主题。基于原生 CGI/ubus 桥接，零外部插件依赖，内置实时流量/射频/客户端遥测面板、智能客户端品牌识别，以及持久化保存在 `/etc/config/flux` 的设置抽屉。
 
-- **版本：** `1.0.0`
+- **版本：** `1.1.0`
 - **许可证：** MIT（见 [LICENSE](LICENSE)）
 - **兼容性：** 已在 OpenWrt / ImmortalWrt **24.10** 与 OpenWrt **25.12**（用户实测）验证；**23.05** 与 **snapshot** 理论兼容但未逐一实测。**不支持 LEDE** —— 其软件源缺少 `luci-lua-runtime` 依赖，`opkg` 会拒绝安装。dispatcher cookie 路径补丁仅对 `ucode` 系统（24.10+）生效。
 
@@ -30,12 +30,14 @@
 
 ## ✨ 功能特性
 
-- **全屏遥测仪表盘**：干净地挂载在 LuCI 的 *Dashboard* 菜单项上，同时保留原生 *状态 › 概览* 不变。通过原生 `ubus` / `procfs` 实时展示 WAN/LAN 状态、无线射频（`iwinfo`）、已连接客户端、连接跟踪、CPU/内存/温度、NAT 类型与系统负载——在无无线、无传感器或单网口设备上以 `--` 占位符优雅降级。
+- **全屏遥测仪表盘**：干净地挂载在 LuCI 的 *Dashboard* 菜单项上，同时保留原生 *状态 › 概览* 不变。通过原生 `ubus` / `procfs` 实时展示 WAN/LAN 状态、无线射频（`iwinfo`）、已连接客户端、连接跟踪、CPU/内存/温度、NAT 类型与双层原生系统负载框——在无无线、无传感器或单网口设备上以 `--` 占位符优雅降级。网口拓扑采用对齐母线与分级链路/流向提示。
 - **明暗双模式 + 字体自定义**：高对比度配色令牌、紧凑/详细两种 KPI 卡片布局、可自定义双色强调色、等宽/几何主机名字体，以及持久化到 `/etc/config/flux` 的密度缩放。
+- **七列客户端列表与 Docker 识别**：宽屏展示设备、MAC 地址、接入方式、下载、上传、今日 / 近 7 天流量与在线时长；MAC 常驻完整等宽显示并支持一键复制，在线时长秒级原地更新，窄屏与手机端降级为紧凑卡片。`02:42:` 前缀的 MAC 自动识别为 Docker 容器，配以克制的线性集装箱/鲸鱼图标与轻量 `Docker` 胶囊；DHCP 租约名、用户别名与手动图标始终优先。
+- **详情抽屉与静默遥测**：侧滑网络接口详情抽屉展示链路速率、双工模式、地址、发射功率 / 底噪等信息，客户端详情抽屉展示设备身份、累计收发与在线时长；端口提示框与主视图速率格式一致并随遥测刷新，闲置 `0 bps` 设备以中性基线与弱化读数呈现，不点亮强调色。
 - **智能客户端分类**：基于 Simple Icons 与 Lucide 的统一单色矢量图标，覆盖穿戴设备、电脑与存储、游戏主机、影音与智能家居，以及主流硬件品牌。
 - **UCI 持久化设置抽屉**：所有偏好均经 `/cgi-bin/flux-settings` 桥接写入 `/etc/config/flux`，在软件包升级与 sysupgrade 后依然保留。
 - **性能与自动重连**：内置 `Page Visibility` 后台标签页休眠，页面隐藏时暂停轮询以节省路由器 CPU；网络重载时提供优雅的自动重连状态提示。
-- **双模板与双语支持**：同时提供 `ucode`（24.10 / 25.12+）与经典 Lua（23.05）视图，静态资源带版本号防缓存（`?v=1.0.0`），内置英文（`en`）与简体中文（`zh_Hans`）语言包。不支持 LEDE。
+- **双模板与双语支持**：同时提供 `ucode`（24.10 / 25.12+）与经典 Lua（23.05）视图，静态资源带版本号防缓存（`?v=1.1.0`），内置英文（`en`）与简体中文（`zh_Hans`）语言包。不支持 LEDE。
 
 ## 📸 界面预览
 
@@ -87,13 +89,13 @@ make package/luci-theme-flux/compile V=s
 **OpenWrt 25.12+（`apk`）**
 
 ```sh
-apk add --allow-untrusted /tmp/luci-theme-flux-1.0.0-r1.apk
+apk add --allow-untrusted /tmp/luci-theme-flux-1.1.0-r1.apk
 ```
 
 **OpenWrt / ImmortalWrt 23.05 / 24.10（`opkg`）**
 
 ```sh
-opkg install /tmp/luci-theme-flux_1.0.0-r1.ipk
+opkg install /tmp/luci-theme-flux_1.1.0-r1_all.ipk
 ```
 
 具体文件名取决于 SDK 的命名规则，请使用其产出的 `*.apk` / `*.ipk`。首次安装时，`uci-defaults` 脚本会注册主题、写入默认配置 `/etc/config/flux`，并将 `luci.main.mediaurlbase` 指向 `/luci-static/flux`。卸载时会自动将 `mediaurlbase` 回退为 `/luci-static/bootstrap`，确保 LuCI 不会失去样式而白屏。

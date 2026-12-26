@@ -1003,7 +1003,7 @@ PORTS_JSON="$PORTS_JSON]"
 # while skipping link-local (fe80).  flux-api used to invent addresses with a
 # name whitelist, which left custom interfaces (FTTH / static eth0) blank.
 # jq on OpenWrt has no regex lib, so startswith() is used instead of test().
-IFACES_JSON=$(ubus call network.interface dump 2>/dev/null | jq -c '[.interface[] | select(.interface!="loopback" and .interface!="lo") | {name:.interface, proto:.proto, device:(.l3_device // .device // ""), up:.up, addr:(if ((.["ipv4-address"] // []) | length) > 0 then (.["ipv4-address"][0].address // "") else ([ .["ipv6-address"][]?.address | select(startswith("fe80") | not) ][0] // "") end)}]' 2>/dev/null)
+IFACES_JSON=$(ubus call network.interface dump 2>/dev/null | jq -c '[.interface[] | select(.interface!="loopback" and .interface!="lo") | {name:.interface, proto:.proto, device:(.l3_device // .device // ""), up:.up, uptime:(.uptime // 0), addr:(if ((.["ipv4-address"] // []) | length) > 0 then (.["ipv4-address"][0].address // "") else ([ .["ipv6-address"][]?.address | select(startswith("fe80") | not) ][0] // "") end), ipv6:([ .["ipv6-address"][]?.address | select(startswith("fe80") | not) ][0] // "")}]' 2>/dev/null)
 
 # If netifd dump was denied/unavailable, enumerate REAL configured interfaces
 # from uci and probe their live address from /proc/net/fib_trie.  This keeps
@@ -1022,7 +1022,7 @@ if [ -z "$IFACES_JSON" ] || [ "$IFACES_JSON" = "[]" ]; then
       _dev=$(uci -q get network."$_sec".device 2>/dev/null || true)
       [ "$_first" -eq 0 ] && echo ','
       _first=0
-      printf '{"name":"%s","proto":"%s","device":"%s","up":true,"addr":""}' "$_sec" "$_proto" "$_dev"
+      printf '{"name":"%s","proto":"%s","device":"%s","up":true,"addr":"","ipv6":"","uptime":0}' "$_sec" "$_proto" "$_dev"
     done
     echo ']'
   } | jq -c '.' 2>/dev/null)
@@ -1049,17 +1049,36 @@ for _netdev in /sys/class/net/*; do
   [ -z "$_netaddr" ] && _netaddr=$(ip -6 addr show dev "$_netdev" 2>/dev/null | awk '/inet6 / { if ($2 !~ /^fe80/) { sub(/\/.*/, "", $2); print $2; exit } }')
   printf '%s\t%s\t%s\n' "$_netdev" "$_netup" "$_netaddr" >> "$DEVSTATE_TSV"
 done
-IFACES_JSON=$(printf '%s' "$IFACES_JSON" | jq -c --rawfile ds "$DEVSTATE_TSV" '
+# Extended per-device telemetry for the interface details drawer: MAC, MTU,
+# cumulative RX/TX bytes.  All values come straight from sysfs; missing fields
+# stay empty/0 and the UI only shows rows with real data.
+IFACEMETA_TSV=/tmp/flux-ifacemeta.tsv
+: > "$IFACEMETA_TSV"
+for _netdev in /sys/class/net/*; do
+  _netdev=${_netdev##*/}
+  [ "$_netdev" = "lo" ] && continue
+  [ -e "/sys/class/net/$_netdev/address" ] || continue
+  _mac=$(cat "/sys/class/net/$_netdev/address" 2>/dev/null)
+  _mtu=$(cat "/sys/class/net/$_netdev/mtu" 2>/dev/null || echo 0)
+  _rx=$(cat "/sys/class/net/$_netdev/statistics/rx_bytes" 2>/dev/null || echo 0)
+  _tx=$(cat "/sys/class/net/$_netdev/statistics/tx_bytes" 2>/dev/null || echo 0)
+  printf '%s\t%s\t%s\t%s\t%s\n' "$_netdev" "$_mac" "$_mtu" "$_rx" "$_tx" >> "$IFACEMETA_TSV"
+done
+IFACES_JSON=$(printf '%s' "$IFACES_JSON" | jq -c --rawfile ds "$DEVSTATE_TSV" --rawfile meta "$IFACEMETA_TSV" '
   ($ds | split("\n") | map(select(length > 0) | split("\t") | {dev: .[0], up: (.[1] == "true"), addr: .[2]})) as $states
+  | ($meta | split("\n") | map(select(length > 0) | split("\t") | {dev: .[0], mac: .[1], mtu: (.[2] | tonumber? // 0), rx: (.[3] | tonumber? // 0), tx: (.[4] | tonumber? // 0)})) as $hw
   | [ .[] | . as $iface
       | ([$states[] | select(.dev == $iface.device)][0] // {}) as $kern
+      | ([$hw[] | select(.dev == $iface.device)][0] // {}) as $m
       | . + {
           up: (if (.proto == "none") then ($kern.up // .up) else .up end),
-          addr: (if ((.addr // "") != "") then .addr else ($kern.addr // "") end)
+          addr: (if ((.addr // "") != "") then .addr else ($kern.addr // "") end),
+          ipv6: (if ((.ipv6 // "") != "") then .ipv6 else (if ((.addr // "") | contains(":")) then .addr else "" end) end),
+          mac: ($m.mac // ""), mtu: ($m.mtu // 0), rx: ($m.rx // 0), tx: ($m.tx // 0)
         }
     ]' 2>/dev/null)
 [ -z "$IFACES_JSON" ] && IFACES_JSON='[]'
-rm -f "$DEVSTATE_TSV"
+rm -f "$DEVSTATE_TSV" "$IFACEMETA_TSV"
 
 BRAND="$HOSTNAME"
 

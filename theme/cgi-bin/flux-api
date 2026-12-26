@@ -183,14 +183,20 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
             proto: (.proto // "" | ascii_upcase),
             dev: (.device // ""),
             addr: (.addr // ""),
+            ipv6: (.ipv6 // ""),
+            mac: (.mac // ""),
+            mtu: (.mtu // 0),
+            uptime: (.uptime // 0),
+            rx: (.rx // 0),
+            tx: (.tx // 0),
             state: (if .up then "up" else "standby" end)
           }
         ] | if length == 0 then
           ( [ (if ($wan.ip // "") != "" then
-                 { name:"WAN", proto:(($wan.proto // "pppoe")|ascii_upcase), dev:($wan.device//"pppoe-wan"), addr:($wan.ip), state:"up" }
+                 { name:"WAN", proto:(($wan.proto // "pppoe")|ascii_upcase), dev:($wan.device//"pppoe-wan"), addr:($wan.ip), ipv6:($wan.ipv6 // ""), mac:"", mtu:0, uptime:0, rx:0, tx:0, state:"up" }
                else empty end),
               (if ($lanip // "") != "" then
-                 { name:"LAN", proto:"STATIC", dev:"br-lan", addr:$lanip, state:"up" }
+                 { name:"LAN", proto:"STATIC", dev:"br-lan", addr:$lanip, ipv6:"", mac:"", mtu:0, uptime:0, rx:0, tx:0, state:"up" }
                else empty end) ]
           )
         else . end

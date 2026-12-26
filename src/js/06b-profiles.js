@@ -199,11 +199,19 @@
      Main title: alias (UI display name) > DHCP/reported hostname > MAC.
      Subtitle: only a *valid* hostname (never a MAC).  When the main title is
      already the hostname, fall back to IPv4 (or hide). */
+  function isDockerClient(c) {
+    return typeof F.isDockerMac === 'function' && F.isDockerMac(c && (c.mac || c.id));
+  }
   function primaryName(c) {
     const p = getSafe(c);
     if (p.alias) return p.alias;
     const h = reportedHostname(c);
     if (h) return h;
+    /* Docker containers usually report no hostname (or repeat their MAC).
+       Show a calm semantic title instead of the raw 02:42:* address; the
+       subtitle keeps the IPv4 and the dedicated MAC column keeps the full
+       address.  A DHCP static lease or user alias still wins above. */
+    if (isDockerClient(c)) return F._('Docker 容器');
     return (c && c.mac) || (c && c.ip) || F._('未知设备');
   }
   function subtitle(c) {
@@ -253,6 +261,7 @@
     primaryName: primaryName,
     subtitle: subtitle,
     isMacLike: isMacLike,
+    isDockerClient: isDockerClient,
     reportedHostname: reportedHostname,
     effectiveHostname: effectiveHostname,
 

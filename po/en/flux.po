@@ -599,6 +599,9 @@ msgstr "Interface links and addresses"
 msgid "搜索设备"
 msgstr "Search devices"
 
+msgid "MAC 地址"
+msgstr "MAC Address"
+
 msgid "搜索设备 / IP / MAC"
 msgstr "Search device / IP / MAC"
 
@@ -1309,7 +1312,37 @@ msgid "SYSTEM LOAD STYLE"
 msgstr "SYSTEM LOAD STYLE"
 
 msgid "经典条形"
-msgstr "Classic Bars"
+msgstr "Segment Bars"
+
+msgid "晶体分段"
+msgstr "Micro Rings"
+
+msgid "正常"
+msgstr "Normal"
+
+msgid "偏高"
+msgstr "Warm"
+
+msgid "高温"
+msgstr "High"
+
+msgid "半双工"
+msgstr "Half Duplex"
+
+msgid "物理网口"
+msgstr "Physical Ports"
+
+msgid "%d/%d 已连"
+msgstr "%d/%d Linked"
+
+msgid "全双工"
+msgstr "Full Duplex"
+
+msgid "双工模式"
+msgstr "Duplex"
+
+msgid "链路速率"
+msgstr "Link Speed"
 
 msgid "环形微图"
 msgstr "Radial Rings"
@@ -1343,3 +1376,55 @@ msgstr "Total"
 
 msgid "本周总流量: %s · 日均: %s"
 msgstr "Weekly total: %s · Daily avg: %s"
+
+msgid "运行平稳"
+msgstr "Smooth"
+
+msgid "总链路"
+msgstr "Total Link"
+
+msgid "总吞吐"
+msgstr "Total"
+
+msgid "全双工模式"
+msgstr "Full Duplex"
+
+msgid "网络接口详情"
+msgstr "Interface Details"
+
+msgid "点击查看全部网络接口详情"
+msgstr "Click to view all interface details"
+
+msgid "%d/%d 在线"
+msgstr "%d/%d online"
+
+msgid "在线时长"
+msgstr "Uptime"
+
+msgid "累计接收"
+msgstr "Total RX"
+
+msgid "累计发送"
+msgstr "Total TX"
+
+msgid "发射功率"
+msgstr "TX Power"
+
+msgid "底噪"
+msgstr "Noise"
+
+msgid "%d天 %d小时"
+msgstr "%dd %dh"
+
+msgid "%d小时 %d分"
+msgstr "%dh %dm"
+
+msgid "%d分 %d秒"
+msgstr "%dm %ds"
+
+msgid "%d秒"
+msgstr "%ds"
+
+msgid "Docker 容器"
+msgstr "Docker Container"
+

@@ -601,9 +601,6 @@ body { font-size: calc(13px * var(--font-scale)) !important; }
 .fl-set-preview-badge, .fl-set-preview-tag {
   font-size: 10px !important;
 }
-/* Quick-action pills: fixed 12.5px so the 34px hairline capsule keeps its
-   precise proportions regardless of the master font scale. */
-.fl-quick-btn { font-size: 12.5px !important; }
 .fl-brand-ver, .fl-panel-sub, .fl-port-role, .fl-panel-hint,
 .fl-field-label, .fl-hue-val, .fl-info-box-k, .fl-src-select,
 .fl-set-head-txt small, .fl-set-sec-no, .fl-set-sec-head small,

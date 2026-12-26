@@ -4,10 +4,14 @@
 
   let areaChart, todayChart, weekChart, elRxPeak, elTxPeak, elSummary, trafficSec;
   let range = '15m', filter = 'both', refresh = true;
-  let infoEls = {}, ifaceBody, ifacePill;
-  /* Interface-card header capsule doubles as an all / online-only filter.
-     Default 'all' keeps every interface visible, UP interfaces first. */
-  let ifaceOnlineOnly = false;
+  let infoEls = {}, ifaceBody, ifacePill, ifacePillCount, ifaceSec;
+  let ifaceDrawer = null, ifaceMask = null, ifaceDrawerBadge = null, ifaceDrawerBody = null;
+  /* Zero-placeholder header entry: only the first 4 interfaces live in document
+     flow; clicking the header capsule opens a fixed right-hand side drawer
+     showing every interface with extended telemetry. */
+  const IFACE_DEFAULT_N = 4;
+  let ifaceOpen = false, ifaceCloseTimer = null;
+  let ifaceEntries = [];
 
   function timeLabels(n, spanMin) {
     const now = new Date(), out = [];
@@ -176,12 +180,14 @@
     const wrap = F.el('div', 'fl-chart-wrap');
     /* Render-layer softening + eased axis + live endpoint dot; raw snapshot
        rates and the 1s refresh cadence stay untouched. */
+    /* 264-unit viewBox + 176px CSS height keeps the exact 0.667 axis-text
+       scale while removing 24px of vertical dead space from the row. */
     areaChart = F.AreaChart({
-      width: 1000, height: 300, max: 128,
+      width: 1000, height: 264, max: 128,
       easeMax: true, soften: true, liveDot: true
     });
-    todayChart = F.TodayChart({ width: 1000, height: 300, max: 128, wrap: wrap });
-    weekChart = F.WeekChart({ width: 1000, height: 300, max: 1, wrap: wrap });
+    todayChart = F.TodayChart({ width: 1000, height: 264, max: 128, wrap: wrap });
+    weekChart = F.WeekChart({ width: 1000, height: 264, max: 1, wrap: wrap });
     areaChart.el.classList.add('is-active');
     F.add(wrap, [areaChart.el, todayChart.el, weekChart.el]);
     sec.appendChild(wrap);
@@ -423,25 +429,21 @@
   }
 
   function interfacesPanel() {
-    const sec = F.el('section', 'fl-panel fl-ifaces');
+    ifaceSec = F.el('section', 'fl-panel fl-ifaces');
     const head = F.el('div', 'fl-panel-head');
 
-    /* Header capsule doubles as the all / online-only filter toggle. */
-    /* Count capsule = neutral information. The accent is reserved for the
-       ENGAGED filter state (.is-filtered), which stays solid-primary. */
-    ifacePill = F.el('button', 'fl-pill fl-pill-neutral fl-iface-filter', F._('接口在线'));
+    /* Zero-placeholder header entry: the online counter capsule becomes the
+       drawer trigger with a slim chevron and accent hover feedback. */
+    ifacePill = F.el('button', 'fl-pill fl-pill-neutral fl-iface-filter', '');
     ifacePill.type = 'button';
-    ifacePill.setAttribute('aria-pressed', 'false');
-    ifacePill.title = F._('点击：仅看在线 / 全部接口');
-    ifacePill.onclick = () => {
-      ifaceOnlineOnly = !ifaceOnlineOnly;
-      ifacePill.classList.toggle('is-filtered', ifaceOnlineOnly);
-      ifacePill.setAttribute('aria-pressed', ifaceOnlineOnly ? 'true' : 'false');
-      ifacePill.title = ifaceOnlineOnly ? F._('当前：仅看在线 · 点击显示全部') : F._('当前：全部接口 · 点击仅看在线');
-      /* Force the signature guard to rebuild even if data didn't change. */
-      ifaceBody.dataset.sig = '';
-      updateIfaces();
-    };
+    ifacePill.setAttribute('aria-haspopup', 'dialog');
+    ifacePill.setAttribute('aria-expanded', 'false');
+    ifacePill.title = F._('点击查看全部网络接口详情');
+    ifacePill.onclick = () => openDrawer();
+    ifacePillCount = F.el('span', 'fl-iface-trigger-count', '');
+    const caret = F.el('span', 'fl-iface-trigger-caret', '›');
+    caret.setAttribute('aria-hidden', 'true');
+    F.add(ifacePill, [ifacePillCount, caret]);
 
     F.add(head, [
       F.add(F.el('div', 'fl-panel-title'), [
@@ -453,33 +455,105 @@
       ]),
       ifacePill
     ]);
-    sec.appendChild(head);
+    ifaceSec.appendChild(head);
     ifaceBody = F.el('div', 'fl-iface-rows');
-    /* Reveal the full last row once the user scrolls to the end; while rows
-       are hidden below, the CSS mask fades the bottom edge as a hint. */
-    ifaceBody.addEventListener('scroll', () => {
-      if (ifaceBody.dataset.more !== '1') return;
-      const atEnd = ifaceBody.scrollTop + ifaceBody.clientHeight >= ifaceBody.scrollHeight - 2;
-      ifaceBody.classList.toggle('at-end', atEnd);
-    }, { passive: true });
-    sec.appendChild(ifaceBody);
-    return sec;
+    ifaceSec.appendChild(ifaceBody);
+    return ifaceSec;
   }
 
-  /* Recompute the overflow hint after layout settles. Runs on every render
-     (and on sig-hit ticks, cheaply) so a resize or filter toggle keeps the
-   fade flag in sync with the actual scrollable height. */
-  function syncIfaceFade() {
-    if (!ifaceBody) return;
-    const more = ifaceBody.scrollHeight - ifaceBody.clientHeight > 2;
-    if (more) {
-      ifaceBody.dataset.more = '1';
-      const atEnd = ifaceBody.scrollTop + ifaceBody.clientHeight >= ifaceBody.scrollHeight - 2;
-      ifaceBody.classList.toggle('at-end', atEnd);
-    } else {
-      delete ifaceBody.dataset.more;
-      ifaceBody.classList.remove('at-end');
+  function isV6Addr(a) { return String(a || '').indexOf(':') >= 0; }
+  function fmtBytes(n) {
+    const v = Number(n) || 0;
+    if (!v) return '0 B';
+    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0, x = v;
+    while (x >= 1024 && i < u.length - 1) { x /= 1024; i += 1; }
+    return (i === 0 ? Math.round(x) : x.toFixed(x >= 100 ? 0 : 1)) + ' ' + u[i];
+  }
+  function fmtUptime(sec) {
+    const v = Math.max(0, Math.floor(Number(sec) || 0));
+    if (v >= 86400) return F.fmt(F._('%d天 %d小时'), Math.floor(v / 86400), Math.floor((v % 86400) / 3600));
+    if (v >= 3600) return F.fmt(F._('%d小时 %d分'), Math.floor(v / 3600), Math.floor((v % 3600) / 60));
+    if (v >= 60) return F.fmt(F._('%d分 %d秒'), Math.floor(v / 60), v % 60);
+    return F.fmt(F._('%d秒'), v);
+  }
+
+  /* Right-hand slide-out drawer — fixed to the viewport and appended to body,
+     so opening it NEVER participates in the telemetry row's layout. */
+  function ensureDrawer() {
+    if (ifaceDrawer) return ifaceDrawer;
+    ifaceMask = F.el('div', 'fl-iface-drawer-mask');
+    ifaceMask.hidden = true;
+    ifaceMask.onclick = () => closeDrawer();
+
+    ifaceDrawer = F.el('aside', 'fl-iface-drawer');
+    ifaceDrawer.hidden = true;
+    ifaceDrawer.setAttribute('role', 'dialog');
+    ifaceDrawer.setAttribute('aria-modal', 'true');
+    ifaceDrawer.setAttribute('aria-label', F._('网络接口详情'));
+
+    const title = F.add(F.el('div', 'fl-iface-drawer-title'), [
+      F.icon('network', 'fl-iface-drawer-ico', '1.5', 16),
+      F.el('strong', '', F._('网络接口详情'))
+    ]);
+    ifaceDrawerBadge = F.el('span', 'fl-pill fl-pill-neutral fl-iface-drawer-badge', '');
+    const close = F.el('button', 'fl-iface-drawer-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', F._('关闭'));
+    close.onclick = () => closeDrawer();
+    const head = F.add(F.el('div', 'fl-iface-drawer-head'), [title, ifaceDrawerBadge, close]);
+    ifaceDrawerBody = F.el('div', 'fl-iface-drawer-body');
+    F.add(ifaceDrawer, [head, ifaceDrawerBody]);
+    document.body.appendChild(ifaceMask);
+    document.body.appendChild(ifaceDrawer);
+
+    /* Event delegation lets live ticks update the address text without
+       rebinding copy handlers or rebuilding rows. */
+    ifaceDrawerBody.addEventListener('click', e => {
+      const btn = e.target.closest ? e.target.closest('.fl-copy-pill') : null;
+      if (btn && btn.dataset.copy) F.copy(btn.dataset.copy, F._('已复制'));
+    });
+    document.addEventListener('keydown', e => {
+      if (ifaceOpen && e.key === 'Escape') {
+        e.preventDefault();
+        closeDrawer();
+        if (ifacePill) ifacePill.focus();
+      }
+    });
+    return ifaceDrawer;
+  }
+
+  function openDrawer() {
+    if (ifaceOpen) return;
+    ensureDrawer();
+    if (ifaceCloseTimer) { clearTimeout(ifaceCloseTimer); ifaceCloseTimer = null; }
+    ifaceOpen = true;
+    ifaceMask.hidden = false;
+    ifaceDrawer.hidden = false;
+    /* Flush layout so the slide-in transition starts from translateX(100%). */
+    void ifaceDrawer.offsetWidth;
+    ifaceMask.classList.add('is-open');
+    ifaceDrawer.classList.add('is-open');
+    ifacePill.setAttribute('aria-expanded', 'true');
+    if (ifaceDrawerBadge) {
+      ifaceDrawerBadge.textContent = F.fmt(F._('%d/%d 在线'),
+        ifaceEntries.filter(e => e.online).length, ifaceEntries.length);
     }
+    syncDrawerRows(ifaceEntries);
+  }
+
+  function closeDrawer() {
+    if (!ifaceOpen) return;
+    ifaceOpen = false;
+    ifaceMask.classList.remove('is-open');
+    ifaceDrawer.classList.remove('is-open');
+    ifacePill.setAttribute('aria-expanded', 'false');
+    ifaceCloseTimer = setTimeout(() => {
+      if (ifaceOpen) return;
+      ifaceMask.hidden = true;
+      ifaceDrawer.hidden = true;
+      ifaceCloseTimer = null;
+    }, 300);
   }
 
   /* v3.9.146 — scheme B: rank radios so 5GHz / 6GHz lead and 2.4GHz trails. */
@@ -526,6 +600,229 @@
     return row;
   }
 
+  function ifaceRow(i) {
+    const row = F.el('div', 'fl-iface-row');
+    /* v3.9.155 — WAN / WAN6 public addresses are redacted in privacy mode.
+       Only the address span carries .fl-private; proto / dev stay legible.
+       The full unabridged address remains in title for hover + copy. */
+    const isWan = /^WAN/i.test(String(i.name || ''));
+    const sub = F.el('span', 'fl-iface-sub mono');
+    sub.dataset.tpl = `${i.proto} · ${i.dev} · `;
+    sub.appendChild(document.createTextNode(sub.dataset.tpl));
+    sub.appendChild(F.el('span', isWan ? 'fl-private' : '', F.compactAddr(i.addr)));
+    sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+    const left = F.add(F.el('div', 'fl-iface-left'), [
+      F.el('strong', '', i.name),
+      sub
+    ]);
+    row.appendChild(left);
+    row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'flux-pill-cyan' : 'fl-pill-neutral'), i.state === 'up' ? F._('已连接') : F._('待机')));
+    return row;
+  }
+
+  function entryKey(e) {
+    return e.type === 'radio' ? 'radio:' + e.data.id : 'iface:' + e.data.name;
+  }
+  function setPill(pill, good, text) {
+    if (!pill) return;
+    pill.classList.toggle('flux-pill-cyan', !!good);
+    pill.classList.toggle('fl-pill-neutral', !good);
+    if (pill.textContent !== text) pill.textContent = text;
+  }
+  /* Live ticks touch ONLY text nodes / state classes — never rebuild rows. */
+  function patchEntry(el, e) {
+    const pill = el.querySelector(':scope > .fl-pill');
+    if (e.type === 'radio') {
+      const r = e.data, up = !!r.up;
+      el.classList.toggle('is-up', up);
+      el.classList.toggle('is-off', !up);
+      const nameSpan = el.querySelector('.fl-radio-iface-name > span');
+      const name = 'WIFI ' + (F.bandShort ? F.bandShort(r.band) : String(r.band || '')) +
+        ' · ' + (r.ssid || r.id || '—');
+      if (nameSpan && nameSpan.textContent !== name) nameSpan.textContent = name;
+      const bits = [];
+      if (r.channel) bits.push('CH ' + r.channel);
+      if (r.width) bits.push(shortWidth(r.width));
+      bits.push(F.fmt(F._('%d 终端'), r.clients || 0));
+      const sub = el.querySelector('.fl-radio-iface-sub');
+      if (sub && sub.textContent !== bits.join(' · ')) sub.textContent = bits.join(' · ');
+      const detail = [];
+      if (r.proto) detail.push(F.fmt(F._('协议 %s'), r.proto));
+      if (r.txpower) detail.push(F.fmt(F._('发射功率 %s dBm'), r.txpower));
+      if (r.noise) detail.push(F.fmt(F._('底噪 %s dBm'), r.noise));
+      if (r.id) detail.push(r.id + (r.iface ? ' / ' + r.iface : ''));
+      if (sub) sub.title = detail.join(' · ');
+      setPill(pill, up, up ? F._('运行中') : F._('已禁用'));
+    } else {
+      const i = e.data, isWan = /^WAN/i.test(String(i.name || ''));
+      const sub = el.querySelector('.fl-iface-sub');
+      const tpl = `${i.proto} · ${i.dev} · `;
+      if (sub) {
+        if (sub.dataset.tpl !== tpl) {
+          sub.dataset.tpl = tpl;
+          if (sub.firstChild) sub.firstChild.nodeValue = tpl;
+          else sub.insertBefore(document.createTextNode(tpl), sub.firstChild);
+        }
+        const addr = sub.querySelector('span');
+        const txt = F.compactAddr(i.addr);
+        if (addr && addr.textContent !== txt) addr.textContent = txt;
+        if (!addr) sub.appendChild(F.el('span', isWan ? 'fl-private' : '', txt));
+        else addr.classList.toggle('fl-private', isWan);
+        sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+      }
+      const strong = el.querySelector('.fl-iface-left strong');
+      if (strong && strong.textContent !== String(i.name || '')) strong.textContent = i.name;
+      setPill(pill, i.state === 'up', i.state === 'up' ? F._('已连接') : F._('待机'));
+    }
+  }
+  function syncIfaceRows(container, entries, limit) {
+    if (!container) return;
+    const target = limit > 0 ? entries.slice(0, limit) : entries;
+    const keys = target.map(entryKey).join('|');
+    if (container.dataset.keys !== keys) {
+      container.dataset.keys = keys;
+      container.innerHTML = '';
+      if (!target.length) {
+        container.appendChild(F.el('div', 'fl-iface-empty', F._('暂无接口数据')));
+      } else {
+        target.forEach(e => container.appendChild(e.type === 'radio' ? radioRow(e.data) : ifaceRow(e.data)));
+      }
+      return;
+    }
+    const kids = container.children;
+    target.forEach((e, idx) => { if (kids[idx]) patchEntry(kids[idx], e); });
+  }
+
+  /* ---- Drawer rows: richer fields, identical incremental-update discipline ---- */
+  function drawerCopyRow(tag, addr, priv) {
+    const line = F.el('div', 'fl-iface-drawer-addr');
+    line.appendChild(F.el('span', 'fl-iface-drawer-addr-tag', tag));
+    const btn = F.el('button', 'fl-copy-pill mono');
+    btn.type = 'button';
+    btn.title = F._('点击复制');
+    btn.dataset.copy = addr;
+    btn.appendChild(F.el('span', priv ? 'fl-private' : '', addr));
+    btn.appendChild(F.icon('copy', 'fl-ico-sm'));
+    line.appendChild(btn);
+    return line;
+  }
+  function drawerKv(key, label, value, priv) {
+    const kv = F.el('div', 'fl-iface-drawer-kv');
+    kv.appendChild(F.el('span', 'fl-iface-drawer-kv-label', label));
+    const val = F.el('span', 'fl-iface-drawer-kv-val' + (priv ? ' fl-private' : ''), value);
+    val.dataset.kv = key;
+    kv.appendChild(val);
+    return kv;
+  }
+  /* Optional telemetry is rendered ONLY when the backend actually reports it. */
+  function drawerModel(e) {
+    if (e.type === 'radio') {
+      const r = e.data, up = !!r.up;
+      const bits = [];
+      if (r.channel) bits.push('CH ' + r.channel);
+      if (r.width) bits.push(shortWidth(r.width));
+      bits.push(F.fmt(F._('%d 终端'), r.clients || 0));
+      const extra = [];
+      if (r.proto) extra.push({ key: 'proto', label: F._('协议'), val: String(r.proto) });
+      if (r.txpower) extra.push({ key: 'txpower', label: F._('发射功率'), val: r.txpower + ' dBm' });
+      if (r.noise) extra.push({ key: 'noise', label: F._('底噪'), val: r.noise + ' dBm' });
+      return {
+        name: 'WIFI ' + (F.bandShort ? F.bandShort(r.band) : String(r.band || '')) +
+          ' · ' + (r.ssid || r.id || '—'),
+        wifi: true, good: up, pill: up ? F._('运行中') : F._('已禁用'),
+        meta: bits.join(' · '), addrs: [], extra: extra
+      };
+    }
+    const i = e.data, up = i.state === 'up', isWan = /^WAN/i.test(String(i.name || ''));
+    const meta = [i.proto, i.dev].filter(Boolean).join(' · ');
+    const v4 = !isV6Addr(i.addr) ? String(i.addr || '') : String(i.ipv4 || '');
+    const v6 = String(i.ipv6 || (isV6Addr(i.addr) ? i.addr : ''));
+    const addrs = [];
+    if (v4) addrs.push({ tag: 'IPv4', addr: v4, priv: isWan });
+    if (v6 && v6 !== v4) addrs.push({ tag: 'IPv6', addr: v6, priv: isWan });
+    const extra = [];
+    if (i.mac) extra.push({ key: 'mac', label: 'MAC', val: i.mac, priv: true });
+    if (i.mtu) extra.push({ key: 'mtu', label: 'MTU', val: String(i.mtu) });
+    if (Number(i.uptime) > 0) extra.push({ key: 'uptime', label: F._('在线时长'), val: fmtUptime(i.uptime) });
+    if (i.rx != null || i.tx != null) {
+      extra.push({ key: 'rx', label: F._('累计接收'), val: fmtBytes(i.rx) });
+      extra.push({ key: 'tx', label: F._('累计发送'), val: fmtBytes(i.tx) });
+    }
+    return {
+      name: String(i.name || ''), wifi: false, good: up,
+      pill: up ? F._('已连接') : F._('待机'),
+      meta: meta, addrs: addrs, extra: extra
+    };
+  }
+  function patchDrawerItem(item, e) {
+    const m = drawerModel(e);
+    const nameSpan = item.querySelector('.fl-iface-drawer-name > span');
+    if (nameSpan && nameSpan.textContent !== m.name) nameSpan.textContent = m.name;
+    const wifiIco = item.querySelector('.fl-iface-drawer-name > svg');
+    if (wifiIco) wifiIco.style.display = m.wifi ? '' : 'none';
+    setPill(item.querySelector(':scope > .fl-iface-drawer-item-top > .fl-pill'), m.good, m.pill);
+    const meta = item.querySelector('.fl-iface-drawer-meta');
+    if (meta && meta.textContent !== m.meta) meta.textContent = m.meta;
+    const addrsEl = item.querySelector('.fl-iface-drawer-addrs');
+    const extraEl = item.querySelector('.fl-iface-drawer-extra');
+    const sig = JSON.stringify([m.addrs, m.extra]);
+    if (addrsEl.dataset.sig !== sig) {
+      addrsEl.dataset.sig = sig;
+      addrsEl.innerHTML = '';
+      m.addrs.forEach(a => addrsEl.appendChild(drawerCopyRow(a.tag, a.addr, a.priv)));
+      extraEl.innerHTML = '';
+      m.extra.forEach(x => extraEl.appendChild(drawerKv(x.key, x.label, x.val, x.priv)));
+      return;
+    }
+    /* Same field shape: only value nodes change, preserving DOM & scroll. */
+    const addrBtns = addrsEl.querySelectorAll('.fl-copy-pill');
+    m.addrs.forEach((a, idx) => {
+      const btn = addrBtns[idx];
+      if (!btn) return;
+      if (btn.dataset.copy !== a.addr) btn.dataset.copy = a.addr;
+      const span = btn.querySelector('span');
+      if (span) {
+        if (span.textContent !== a.addr) span.textContent = a.addr;
+        span.classList.toggle('fl-private', !!a.priv);
+      }
+    });
+    const kvVals = extraEl.querySelectorAll('.fl-iface-drawer-kv-val');
+    m.extra.forEach((x, idx) => {
+      const val = kvVals[idx];
+      if (!val) return;
+      if (val.textContent !== x.val) val.textContent = x.val;
+      val.classList.toggle('fl-private', !!x.priv);
+    });
+  }
+  function drawerItem(e) {
+    const item = F.el('div', 'fl-iface-drawer-item');
+    const name = F.add(F.el('div', 'fl-iface-drawer-name'), [
+      e.type === 'radio' ? F.icon('wifi', 'fl-radio-iface-ico', '1.75', 14) : null,
+      F.el('span', '', '')
+    ].filter(Boolean));
+    const top = F.add(F.el('div', 'fl-iface-drawer-item-top'), [name, F.el('span', 'fl-pill', '')]);
+    F.add(item, [top, F.el('div', 'fl-iface-drawer-meta', ''),
+      F.el('div', 'fl-iface-drawer-addrs'), F.el('div', 'fl-iface-drawer-extra')]);
+    patchDrawerItem(item, e);
+    return item;
+  }
+  function syncDrawerRows(entries) {
+    if (!ifaceDrawerBody) return;
+    const keys = entries.map(entryKey).join('|');
+    if (ifaceDrawerBody.dataset.keys !== keys) {
+      ifaceDrawerBody.dataset.keys = keys;
+      ifaceDrawerBody.innerHTML = '';
+      if (!entries.length) {
+        ifaceDrawerBody.appendChild(F.el('div', 'fl-iface-empty', F._('暂无接口数据')));
+        return;
+      }
+      entries.forEach(e => ifaceDrawerBody.appendChild(drawerItem(e)));
+      return;
+    }
+    const kids = ifaceDrawerBody.children;
+    entries.forEach((e, idx) => { if (kids[idx]) patchDrawerItem(kids[idx], e); });
+  }
+
   function updateIfaces() {
     if (!ifaceBody) return;
     const s = F.snapshot();
@@ -533,64 +830,22 @@
     const w = F.wireless(s);
     const radios = w ? w.radios.slice().sort((a, b) => radioRank(a) - radioRank(b)) : [];
 
-    /* UP interfaces first (stable within each group), DOWN/standby below.
-       The filter then optionally drops the DOWN group entirely. */
+    /* UP/online first (stable within each group), standby/disconnected below. */
     const sorted = all.slice().sort((a, b) =>
       (a.state === 'up' ? 0 : 1) - (b.state === 'up' ? 0 : 1));
-    const shown = ifaceOnlineOnly ? sorted.filter(i => i.state === 'up') : sorted;
-    const shownRadios = ifaceOnlineOnly ? radios.filter(r => r.up) : radios;
-    const onlineCount = sorted.filter(i => i.state === 'up').length;
-    const enabledRadios = radios.filter(r => r.up).length;
-    /* v3.9.152 — ≤5 rows share the panel height evenly (flex:1, min 255px),
-       so the last link's bottom edge sits flush with the info card's IPv6
-       row and four rows fill instead of leaving a gap. Only >5 rows switch
-       to fixed 51px rows with an internal 260px scroll. */
-    const rowCount = shown.length + shownRadios.length;
-    if (rowCount > 5) ifaceBody.dataset.scroll = '1';
-    else delete ifaceBody.dataset.scroll;
-    /* Capsule reports links that are actually up regardless of the current
-       filter.  With wireless present it also counts enabled radios, e.g.
-       "5 接口在线" = 3 wired UP + 2 radios running. */
-    if (ifacePill) ifacePill.textContent = F.fmt(F._('%d 接口在线'), onlineCount + (w ? enabledRadios : 0));
 
-    ifaceBody.dataset.sig = ifaceBody.dataset.sig || '';
-    /* Include the filter flag and the radio signature so a filter toggle or
-       a radio state change both rebuild the list. */
-    const radioSig = radios.map(r => [r.id, r.ssid, r.band, r.up, r.channel, r.width, r.clients]);
-    const sig = JSON.stringify([ifaceOnlineOnly, shown.map(i => [i.name, i.addr, i.state]), radioSig]);
-    if (ifaceBody.dataset.sig === sig) { requestAnimationFrame(syncIfaceFade); return; }
-    ifaceBody.dataset.sig = sig;
-    ifaceBody.innerHTML = '';
-    if (!shown.length && !shownRadios.length) {
-      const emptyMsg = s.interfacesReadError
-        ? F._('接口读取失败：ubus/rpcd 权限不足或数据桥不可用')
-        : (ifaceOnlineOnly ? F._('暂无在线接口') : F._('暂无接口数据'));
-      ifaceBody.appendChild(F.el('div', 'fl-iface-empty', emptyMsg));
-      requestAnimationFrame(syncIfaceFade);
-      return;
-    }
-    shown.forEach(i => {
-      const row = F.el('div', 'fl-iface-row');
-      /* v3.9.155 — WAN / WAN6 public addresses are redacted in privacy mode.
-         Only the address span carries .fl-private; proto / dev stay legible.
-         The full unabridged address remains in title for hover + copy. */
-      const isWan = /^WAN/i.test(String(i.name || ''));
-      const sub = F.el('span', 'fl-iface-sub mono');
-      sub.appendChild(document.createTextNode(`${i.proto} · ${i.dev} · `));
-      sub.appendChild(F.el('span', isWan ? 'fl-private' : '', F.compactAddr(i.addr)));
-      /* Full, unabridged address stays available on hover / for copy. */
-      sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
-      const left = F.add(F.el('div', 'fl-iface-left'), [
-        F.el('strong', '', i.name),
-        sub
-      ]);
-      row.appendChild(left);
-      row.appendChild(F.el('span', 'fl-pill ' + (i.state === 'up' ? 'flux-pill-cyan' : 'fl-pill-neutral'), i.state === 'up' ? F._('已连接') : F._('待机')));
-      ifaceBody.appendChild(row);
-    });
-    /* Wireless rows follow the logical interfaces in the same list. */
-    shownRadios.forEach(r => ifaceBody.appendChild(radioRow(r)));
-    requestAnimationFrame(syncIfaceFade);
+    const entries = [];
+    sorted.forEach(i => entries.push({ type: 'iface', online: i.state === 'up', data: i }));
+    radios.forEach(r => entries.push({ type: 'radio', online: !!r.up, data: r }));
+    entries.sort((a, b) => Number(b.online) - Number(a.online));
+    ifaceEntries = entries;
+
+    const badge = F.fmt(F._('%d/%d 在线'), entries.filter(e => e.online).length, entries.length);
+    if (ifacePillCount && ifacePillCount.textContent !== badge) ifacePillCount.textContent = badge;
+    if (ifaceDrawerBadge && ifaceDrawerBadge.textContent !== badge) ifaceDrawerBadge.textContent = badge;
+
+    syncIfaceRows(ifaceBody, entries, IFACE_DEFAULT_N);
+    if (ifaceOpen) syncDrawerRows(entries);
   }
 
   F.initTelemetry = function (mount) {

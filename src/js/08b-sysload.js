@@ -5,7 +5,7 @@
  * module only swaps inner markup and pushes live values.  Zero third-party
  * libraries — every gauge / sparkline is hand-built inline SVG/CSS.
  *
- * Styles: classic (original 4 bars), rings, holo, mecha (2x2 bays).
+ * Styles: classic (4 horizontal rows + 16-segment capsule bars), rings, holo, mecha.
  * The style id comes from F.Settings.get().sysloadStyle; the whole panel
  * re-renders on `flux:sysloadstyle` / `flux:settingschange` — no page refresh.
  */
@@ -17,6 +17,7 @@
   var curStyle = null;
   var lastSig = '';
   var classicRefs = null;
+  var classicBuilt = false;
 
   /* Fixed-length history for CPU / temp mini waves.  One genuine sample is
      pushed per dashboard tick; initial frames are seeded from the live value
@@ -76,7 +77,9 @@
   function L() {
     return {
       cpu: F._('CPU 负载'), mem: F._('内存'), disk: F._('磁盘'), temp: F._('温度'),
-      cores: F._('核'), noSensor: F._('无传感器'), arch: F._('架构')
+      cores: F._('核'), noSensor: F._('无传感器'), arch: F._('架构'),
+      normal: F._('正常'), warm: F._('偏高'), hot: F._('高温'),
+      smooth: F._('运行平稳'), loadHigh: F._('负载偏高')
     };
   }
 
@@ -93,49 +96,151 @@
       memUsed: h.memUsed || 0, memTotal: h.memTotal || 0,
       diskUsed: h.diskUsed || 0, diskTotal: h.diskTotal || 0,
       cores: b.cores || 2, arch: b.arch || 'x86_64',
+      tempWarn: Number(h.tempWarn) || 70,
       hasTemp: hasTemp, temp: temp, tempPct: hasTemp ? Math.min(100, temp) : 0
     };
   }
   function pad(v) { return (v < 10 ? '0' : '') + Math.round(v); }
 
+  /* Identical to the top KPI's fmtMB(): memUsed/memTotal arrive in MB, and
+     numbers always keep a space before their unit (e.g. "836 MB / 7.6 GB"). */
+  function fmtMB(mb) {
+    if (!isFinite(mb) || mb <= 0) return '0 MB';
+    return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
+  }
+  /* Board arch strings can carry long vendor/model prefixes ("ShenZhen MinWin
+     T...").  Only surface a known short architecture token, otherwise omit it
+     so the subtitle stays clean and the core count is never truncated. */
+  function shortArch(arch) {
+    var m = String(arch || '').match(
+      /(x86_64|amd64|aarch64|arm64|armv[0-9]+|mips(?:el|le)?|riscv64|i386|i686)/i);
+    if (!m) return '';
+    var a = m[1].toLowerCase();
+    return a === 'amd64' ? 'x86_64' : a;
+  }
+
   /* ======================================================================
-     CLASSIC — original DOM structure (.fl-loads / .fl-load-row), untouched
+     CLASSIC (default) — 4 horizontal rows + soft inset track, 18 rounded
+     capsules and a breathing tip light (方案三).  Pure inline SVG icons +
+     CSS capsules (zero external images).  Built ONCE; every tick only flips
+     `.active` / `.is-tip` on existing <i> nodes and writes text.
      ====================================================================== */
+  var BAR_N = 18;
+  /* 16px neutral hairline line icons; colour comes from --sl-icon. */
+  var BAR_ICONS = {
+    cpu: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="4" y="4" width="8" height="8" rx="1.5"/>' +
+      '<path d="M6.5 1.5V4 M9.5 1.5V4 M6.5 12V14.5 M9.5 12V14.5 ' +
+      'M1.5 6.5H4 M1.5 9.5H4 M12 6.5H14.5 M12 9.5H14.5"/></svg>',
+    mem: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="1.5" y="4.5" width="13" height="7" rx="1"/>' +
+      '<path d="M4 11.5V13.5 M6.5 11.5V13.5 M9.5 11.5V13.5 M12 11.5V13.5 M4.5 7H7 M9 7H11.5"/></svg>',
+    disk: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="2" y="3" width="12" height="10" rx="1.6"/>' +
+      '<circle cx="11" cy="10" r=".7" fill="currentColor" stroke="none"/>' +
+      '<path d="M4.5 6H8"/></svg>',
+    temp: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M6.5 9.5V3.5a1.5 1.5 0 0 1 3 0v6a3 3 0 1 1-3 0Z"/>' +
+      '<path d="M8 6v4"/></svg>'
+  };
   function buildClassic() {
     var wrap = document.createElement('div');
-    wrap.className = 'fl-loads';
-    [['cpu', 'cpu', F._('CPU 负载')], ['mem', 'memory', F._('内存')],
-     ['disk', 'disk', F._('磁盘')], ['temp', 'temp', F._('温度')]].forEach(function (r) {
-      var row = document.createElement('div'); row.className = 'fl-load-row';
-      var left = document.createElement('div'); left.className = 'fl-load-left';
-      var title = document.createElement('div'); title.className = 'fl-load-title';
-      title.appendChild(F.icon(r[1], 'fl-ico-sm'));
-      title.appendChild((function () { var s = document.createElement('strong'); s.textContent = r[2]; return s; })());
-      var sub = document.createElement('span'); sub.className = 'fl-load-sub';
-      left.appendChild(title); left.appendChild(sub);
-      var right = document.createElement('div'); right.className = 'fl-load-right';
-      var bar = document.createElement('div'); bar.className = 'fl-bar';
-      var fill = document.createElement('i'); fill.className = 'fl-bar-fill'; bar.appendChild(fill);
-      var val = document.createElement('span'); val.className = 'fl-load-val mono';
-      right.appendChild(bar); right.appendChild(val);
-      row.appendChild(left); row.appendChild(right); wrap.appendChild(row);
-      (classicRefs = classicRefs || {})[r[0]] = { fill: fill, val: val, sub: sub };
+    wrap.className = 'flux-sl-bars-grid';
+    var Lb = L();
+    var defs = [
+      ['cpu', Lb.cpu, 'cpu'],
+      ['mem', Lb.mem, 'mem'],
+      ['disk', Lb.disk, 'disk'],
+      ['temp', Lb.temp, 'temp']
+    ];
+    classicRefs = {};
+    defs.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'flux-sl-bar-row flux-sl-bar-' + r[0];
+      var segs = '';
+      for (var i = 0; i < BAR_N; i++) {
+        /* Static left-to-right opacity ramp (0.72 -> 1.0); assigned once at
+           build time, never touched on live ticks. */
+        var op = (0.72 + 0.28 * i / (BAR_N - 1)).toFixed(3);
+        segs += '<i class="flux-sl-seg load-seg" style="--seg-op:' + op + '"></i>';
+      }
+      row.innerHTML =
+        '<div class="flux-sl-bar-left">' +
+          '<span class="flux-sl-bar-ico" aria-hidden="true">' + BAR_ICONS[r[2]] + '</span>' +
+          '<div class="flux-sl-bar-text">' +
+            '<div class="flux-sl-bar-title"><span>' + r[1] + '</span></div>' +
+            '<div class="flux-sl-bar-sub mono"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="load-bar-frame"><div class="flux-sl-segs load-bar-track" aria-hidden="true">' + segs + '</div></div>' +
+        '<div class="flux-sl-bar-val mono"></div>';
+      wrap.appendChild(row);
+      classicRefs[r[0]] = {
+        row: row,
+        segs: Array.prototype.slice.call(row.querySelectorAll('.flux-sl-seg')),
+        sub: row.querySelector('.flux-sl-bar-sub'),
+        val: row.querySelector('.flux-sl-bar-val'),
+        lit: -1,
+        tip: -1
+      };
     });
     return wrap;
   }
+  function setBar(ref, pct, sub, val, level) {
+    if (!ref) return;
+    var p = Math.max(0, Math.min(100, Number(pct) || 0));
+    var lit = p <= 0 ? 0 : Math.max(1, Math.round(p / 100 * BAR_N));
+    /* Incremental: only the changed capsules and the tip light are touched. */
+    if (ref.lit !== lit) {
+      var from = ref.lit < 0 ? 0 : Math.min(ref.lit, lit);
+      var to = ref.lit < 0 ? BAR_N : Math.max(ref.lit, lit);
+      for (var i = from; i < to; i++) {
+        var on = i < lit;
+        if (ref.segs[i].classList.contains('active') !== on) {
+          ref.segs[i].classList.toggle('active', on);
+        }
+      }
+      ref.lit = lit;
+    }
+    var tip = lit - 1;
+    if (ref.tip !== tip) {
+      if (ref.tip >= 0 && ref.segs[ref.tip]) ref.segs[ref.tip].classList.remove('is-tip');
+      if (tip >= 0 && ref.segs[tip]) ref.segs[tip].classList.add('is-tip');
+      ref.tip = tip;
+    }
+    if (ref.sub.textContent !== sub) ref.sub.textContent = sub;
+    if (ref.val.textContent !== val) ref.val.textContent = val;
+    if (ref.row.dataset.level !== level) ref.row.dataset.level = level;
+  }
   function updateClassic(d) {
     if (!classicRefs) return;
-    var set = function (k, pct, val, sub, alert) {
-      var o = classicRefs[k]; if (!o) return;
-      o.fill.style.width = Math.max(0, Math.min(100, pct)) + '%';
-      o.val.textContent = val;
-      if (alert) o.val.setAttribute('data-alert', 'true'); else o.val.removeAttribute('data-alert');
-      if (sub != null) o.sub.textContent = sub;
-    };
-    set('cpu', d.cpu, d.cpu.toFixed(1) + '%', d.arch + ', ' + d.cores + ' ' + L().cores, alertPct(d.cpu));
-    set('mem', d.memPct, d.memPct + '%', d.memUsed + 'MB / ' + d.memTotal + 'MB', alertPct(d.memPct));
-    set('disk', d.diskPct, d.diskPct + '%', d.diskUsed + 'GB / ' + d.diskTotal + 'GB', alertPct(d.diskPct));
-    set('temp', d.tempPct, d.hasTemp ? d.temp.toFixed(1) + ' °C' : L().noSensor, null, d.hasTemp && alertTemp(d.temp));
+    var Lb = L();
+    var sa = shortArch(d.arch);
+    setBar(classicRefs.cpu, d.cpu,
+      (sa ? sa + ' · ' : '') + d.cores + ' ' + Lb.cores,
+      d.cpu.toFixed(1) + '%',
+      alertPct(d.cpu) ? 'hot' : 'ok');
+    setBar(classicRefs.mem, d.memPct,
+      fmtMB(d.memUsed) + ' / ' + fmtMB(d.memTotal),
+      d.memPct + '%',
+      alertPct(d.memPct) ? 'hot' : 'ok');
+    setBar(classicRefs.disk, d.diskPct,
+      d.diskUsed.toFixed(1) + ' GB / ' + d.diskTotal.toFixed(1) + ' GB',
+      d.diskPct + '%',
+      alertPct(d.diskPct) ? 'hot' : 'ok');
+    var t = classicRefs.temp;
+    if (t) {
+      /* Full scale is 100°C: 51°C lights ~half the bar, not ~73%.
+         Thresholds are absolute: <70 theme accent, 70-84 amber, >=85 red. */
+      var ratio = d.hasTemp ? Math.min(1, d.temp / 100) : 0;
+      var level = !d.hasTemp ? 'off' : (d.temp >= 85 ? 'hot' : (d.temp >= 70 ? 'warm' : 'ok'));
+      setBar(t, ratio * 100, '',
+        d.hasTemp ? d.temp.toFixed(1) + ' °C' : Lb.noSensor, level);
+    }
   }
 
   /* ======================================================================
@@ -150,9 +255,9 @@
     return '<div class="flux-sl-rings">' +
       ringRow('CPU LOAD', d.cpu.toFixed(1) + '% | ' + d.cores + ' Core',
         ringSvg(d.cpu, false, alertPct(d.cpu)), sparkSvg(hist.cpu)) +
-      ringRow('MEMORY', d.memUsed + 'MB / ' + d.memTotal + 'MB',
+      ringRow('MEMORY', fmtMB(d.memUsed) + ' / ' + fmtMB(d.memTotal),
         ringSvg(d.memPct, true, alertPct(d.memPct)), sparkSvg(hist.mem)) +
-      ringRow('DISK STORAGE', d.diskUsed + 'GB / ' + d.diskTotal + 'GB',
+      ringRow('DISK STORAGE', d.diskUsed.toFixed(1) + ' GB / ' + d.diskTotal.toFixed(1) + ' GB',
         ringSvg(d.diskPct, false, alertPct(d.diskPct)), '') +
       ringRow('TEMP SENSOR', d.hasTemp ? d.temp.toFixed(1) + ' °C' : L().noSensor,
         thermoSvg(d.tempPct, d.hasTemp && alertTemp(d.temp)), '') +
@@ -172,8 +277,8 @@
     var bar = function (p) { return '<div class="flux-sl-hbar"><i style="width:' + p + '%"></i></div>'; };
     return '<div class="flux-sl-holo">' +
       holoRow('CPU LOAD', pad(d.cpu) + '%', d.cores + '-Core', waveSvg(hist.cpu, alertPct(d.cpu)), alertPct(d.cpu)) +
-      holoRow('MEMORY', pad(d.memPct) + '%', d.memUsed + 'MB / ' + d.memTotal + 'MB', bar(d.memPct), alertPct(d.memPct)) +
-      holoRow('DISK', pad(d.diskPct) + '%', d.diskUsed + 'GB / ' + d.diskTotal + 'GB', bar(d.diskPct), alertPct(d.diskPct)) +
+      holoRow('MEMORY', pad(d.memPct) + '%', fmtMB(d.memUsed) + ' / ' + fmtMB(d.memTotal), bar(d.memPct), alertPct(d.memPct)) +
+      holoRow('DISK', pad(d.diskPct) + '%', d.diskUsed.toFixed(1) + ' GB / ' + d.diskTotal.toFixed(1) + ' GB', bar(d.diskPct), alertPct(d.diskPct)) +
       holoRow('TEMP', d.hasTemp ? d.temp.toFixed(1) + '°C' : L().noSensor,
         d.hasTemp ? d.tempPct + '% scale' : '--', waveSvg(hist.temp, d.hasTemp && alertTemp(d.temp)),
         d.hasTemp && alertTemp(d.temp)) +
@@ -200,9 +305,9 @@
     return '<div class="flux-sl-mecha">' +
       bay('CPU', d.cpu.toFixed(1) + '%', d.cores + '-Core / ' + d.arch,
         '<div class="flux-sl-cores">' + coresHtml + '</div>', '', alertPct(d.cpu)) +
-      bay('MEMORY', d.memPct + '%', d.memUsed + 'MB / ' + d.memTotal + 'MB',
+      bay('MEMORY', d.memPct + '%', fmtMB(d.memUsed) + ' / ' + fmtMB(d.memTotal),
         '<div class="flux-sl-leds">' + leds + '</div>', 'sl-alt', alertPct(d.memPct)) +
-      bay('STORAGE', d.diskPct + '%', d.diskUsed + 'GB / ' + d.diskTotal + 'GB',
+      bay('STORAGE', d.diskPct + '%', d.diskUsed.toFixed(1) + ' GB / ' + d.diskTotal.toFixed(1) + ' GB',
         '<div class="flux-sl-bracket"><i><b style="width:' + d.diskPct + '%"></b></i></div>', 'sl-alt', alertPct(d.diskPct)) +
       bay('TEMP', d.hasTemp ? d.temp.toFixed(1) + '°' : L().noSensor,
         d.hasTemp ? '0–100° scale' : '--',
@@ -231,7 +336,7 @@
       curStyle = id;
       if (!panel) return;
       panel.setAttribute('data-style', id);
-      lastSig = '';
+      classicRefs = null; classicBuilt = false; lastSig = '';
       var s = (F.snapshot && F.snapshot()) || { hw: {}, board: {} };
       F.SysLoad.update(s);
     },
@@ -243,8 +348,9 @@
       var style = curStyle || 'classic';
 
       if (style === 'classic') {
-        if (!classicRefs) { panel.innerHTML = ''; panel.appendChild(buildClassic()); }
-        else if (!panel.querySelector('.fl-loads')) { panel.innerHTML = ''; panel.appendChild(buildClassic()); }
+        if (!classicBuilt || !classicRefs || !panel.querySelector('.flux-sl-bars-grid')) {
+          panel.innerHTML = ''; panel.appendChild(buildClassic()); classicBuilt = true;
+        }
         updateClassic(d);
         return;
       }

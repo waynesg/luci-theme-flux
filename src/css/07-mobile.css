@@ -305,6 +305,22 @@
     background: var(--card-bg, var(--surface)) !important;
   }
   html[data-mode="dark"] .fl-dashboard-core .fl-panel { background: var(--bg-elevated) !important; }
+  /* Phones keep the same rounded cell treatment for the hardware pair as for
+     the telemetry panels above; Open Grid hairlines apply on desktop only. */
+  .fl-hw-split {
+    border-top: 0 !important; border-bottom: 0 !important;
+    gap: 12px !important; padding: 0 !important;
+  }
+  .fl-hw-split > .fl-hw-minimal-card + .fl-hw-minimal-card {
+    border-left: 0 !important; border-top: 0 !important;
+  }
+  .fl-hw-minimal-card {
+    border: 1px solid var(--grid-line) !important;
+    border-radius: 10px !important;
+    padding: 16px !important;
+    background: var(--card-bg, var(--surface)) !important;
+  }
+  html[data-mode="dark"] .fl-hw-minimal-card { background: var(--bg-elevated) !important; }
   .fl-panel-head { flex-wrap: wrap !important; }
   .fl-tools { justify-content: flex-start !important; }
 
@@ -324,7 +340,7 @@
   .fl-panel-head .fl-tools,
   .fl-panel-head .fl-time-seg { flex-wrap: wrap !important; }
   .fl-chart-wrap,
-  .fl-panel .fl-chart-wrap { min-height: 190px !important; height: 190px !important; }
+  .fl-panel .fl-chart-wrap { min-height: 0 !important; height: auto !important; }
 
   /* Traffic head: fold the three desktop rows into two on phones.
      Row 1 = title ............ 1-second refresh capsule
@@ -382,7 +398,8 @@
   .fl-info-val.fl-public-wrap { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; }
 
   /* ---- 5. Client list: headerless compact two-line row cards ---------
-     DOM order is [dev, access, rx, tx, total].
+     DOM order is [dev, mac, access, rx, tx, total, uptime]; the mac +
+     uptime columns are desktop-only and collapse on phone cards.
        line 1:  device icon + name + IP (dev) ....... access badge
        line 2:  ↓ download .... ↑ upload .... today total  (all mono) */
   /* Collapse fix: at single-column width the flex shell can resolve to 0px
@@ -418,15 +435,19 @@
     padding: 9px 8px !important;
   }
   .fl-client-row > .fl-dev-cell { grid-area: dev !important; }
+  .fl-client-row > .fl-mac-cell,
+  .fl-client-row > .fl-uptime-cell { display: none !important; }
   .fl-client-row > .fl-access-cell { grid-area: access !important; justify-self: end !important; }
-  .fl-client-row > .fl-rate-cell:nth-child(3) { grid-area: rx !important; justify-self: end !important; }
-  .fl-client-row > .fl-rate-cell:nth-child(4) { grid-area: tx !important; justify-self: end !important; }
+  .fl-client-row > .fl-rate-cell:nth-child(4) { grid-area: rx !important; justify-self: end !important; }
+  .fl-client-row > .fl-rate-cell:nth-child(5) { grid-area: tx !important; justify-self: end !important; }
   .fl-client-row > .fl-today { grid-area: total !important; justify-self: end !important; }
   /* Drop the micro sparklines on phones; keep only the numeric rate + arrow. */
   .fl-client-row .fl-rate-cell .fl-spark { display: none !important; }
   /* Direction glyphs so the three mono figures read unambiguously. */
-  .fl-client-row > .fl-rate-cell:nth-child(3)::before { content: "↓ "; color: var(--rate-rx, #06b6d4); }
-  .fl-client-row > .fl-rate-cell:nth-child(4)::before { content: "↑ "; color: var(--rate-tx, #8b5cf6); }
+  .fl-client-row > .fl-rate-cell:nth-child(4)::before { content: "↓ "; color: var(--rate-rx, #06b6d4); }
+  .fl-client-row > .fl-rate-cell:nth-child(5)::before { content: "↑ "; color: var(--rate-tx, #8b5cf6); }
+  .fl-client-row > .fl-rate-cell.is-idle:nth-child(4)::before,
+  .fl-client-row > .fl-rate-cell.is-idle:nth-child(5)::before { color: var(--offline-ink); }
   .fl-client-row .fl-rate-cell span,
   .fl-client-row .fl-today { font-size: 11px !important; }
 }

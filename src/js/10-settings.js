@@ -70,10 +70,10 @@
   var MODES = [['auto', '自动'], ['light', '日间'], ['dark', '夜间']];
   var SCALES = [['0.9', '紧凑'], ['1', '标准'], ['1.1', '舒适'], ['1.2', '大号']];
   /* System-load module styles.  Raw msgids passed through F._() at render
-     time (see segment()) so the English UI is not frozen to Chinese.  The
-     first entry is the default and matches the pre-upgrade classic bars. */
+     time (see segment()).  The default 'classic' id now renders the 2x2
+     crystal segmented LED bays, keeping existing UCI settings forward-compatible. */
   var SYSLOAD_STYLES = [
-    ['classic', '经典条形'],
+    ['classic', '细环仪表'],
     ['rings', '环形微图'],
     ['holo', '全息波纹'],
     ['mecha', '机甲模块舱']

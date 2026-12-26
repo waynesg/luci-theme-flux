@@ -22,7 +22,7 @@
 
 **luci-theme-flux** is a modern, responsive, telemetry-style dashboard theme built natively for OpenWrt LuCI. Powered by native CGI/ubus bridges with zero external plugin dependencies, it ships live traffic/radio/client telemetry dashboards, smart client brand recognition, and a persistent settings drawer stored in `/etc/config/flux`.
 
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Compatibility:** Verified on OpenWrt / ImmortalWrt **24.10** and OpenWrt **25.12** (user-tested); compatible but not individually tested on **23.05** and **snapshot**. **LEDE is not supported** — its feeds lack the `luci-lua-runtime` dependency, so `opkg` refuses to install. The dispatcher cookie-path patch applies only to `ucode` systems (24.10+).
 
@@ -30,12 +30,14 @@
 
 ## ✨ Features
 
-- **Full-Screen Telemetry Dashboard**: Mounted cleanly on the LuCI *Dashboard* menu entry while keeping native *Status › Overview* intact. Live WAN/LAN status, wireless radios (`iwinfo`), connected clients, conntrack, CPU/memory/temperature, NAT type, and system load averages — all via native `ubus` / `procfs`, gracefully degrading with `--` placeholders on hardware without radios or sensors.
+- **Full-Screen Telemetry Dashboard**: Mounted cleanly on the LuCI *Dashboard* menu entry while keeping native *Status › Overview* intact. Live WAN/LAN status, wireless radios (`iwinfo`), connected clients, conntrack, CPU/memory/temperature, NAT type, and a dual-frame native system-load panel — all via native `ubus` / `procfs`, gracefully degrading with `--` placeholders on hardware without radios or sensors. Port topology uses an aligned busbar with tiered link and flow cues.
 - **Light & Dark Mode + Typography Customization**: High-contrast color tokens, compact/detailed KPI card layouts, customizable dual-color accents, monospace/geometric hostname fonts, and density scaling persisted in `/etc/config/flux`.
+- **Seven-Column Client List & Docker Recognition**: Wide screens show Device, MAC Address, Access, Download, Upload, Today / 7-Day Traffic and Uptime, with persistent full-width tabular MAC (one-click copy), second-by-second in-place uptime updates, and a compact mobile card fallback. MACs matching `02:42:` are auto-labeled as Docker containers with a minimal line-art container/whale icon and a restrained `Docker` pill; DHCP lease names, user aliases and manual icon choices always take precedence.
+- **Detail Drawers & Quiet Telemetry**: Slide-over drawers for interface details (link speed, duplex, addresses, TX power / noise) and per-client identity, traffic totals and uptime. Port tooltips share the live rate formatting of the main view and refresh with telemetry; idle `0 bps` devices draw a neutral baseline and muted readout instead of lighting up accent colors.
 - **Smart Client Categorization**: Standardized single-color vector iconography powered by Simple Icons & Lucide across Wearables, PC & Storage, Gaming, AV & Smart Home, and major hardware Brands.
 - **UCI-Persistent Settings Drawer**: Every preference is written through the `/cgi-bin/flux-settings` bridge into `/etc/config/flux`, surviving package upgrades and sysupgrade.
 - **Performance & Auto-Reconnect**: Built-in `Page Visibility` background-tab sleep pauses polling when tabs are hidden to save router CPU cycles, paired with graceful auto-reconnect status indicators during network reloads.
-- **Dual Template & Bilingual Support**: Ships both `ucode` (24.10 / 25.12+) and classic Lua (23.05) views with cache-busted assets (`?v=1.0.0`) and built-in English (`en`) & Simplified Chinese (`zh_Hans`) catalogs. LEDE is not supported.
+- **Dual Template & Bilingual Support**: Ships both `ucode` (24.10 / 25.12+) and classic Lua (23.05) views with cache-busted assets (`?v=1.1.0`) and built-in English (`en`) & Simplified Chinese (`zh_Hans`) catalogs. LEDE is not supported.
 
 ## 📸 Screenshots
 
@@ -87,13 +89,13 @@ Pick the section matching your firmware's package manager. Upload the package to
 **OpenWrt 25.12+ (`apk`)**
 
 ```sh
-apk add --allow-untrusted /tmp/luci-theme-flux-1.0.0-r1.apk
+apk add --allow-untrusted /tmp/luci-theme-flux-1.1.0-r1.apk
 ```
 
 **OpenWrt / ImmortalWrt 23.05 / 24.10 (`opkg`)**
 
 ```sh
-opkg install /tmp/luci-theme-flux_1.0.0-r1.ipk
+opkg install /tmp/luci-theme-flux_1.1.0-r1_all.ipk
 ```
 
 Exact filenames depend on your SDK's package naming — use the `*.apk` / `*.ipk` it emits. On first install, the `uci-defaults` script registers the theme, writes a default `/etc/config/flux`, and points `luci.main.mediaurlbase` at `/luci-static/flux`. Uninstalling restores `mediaurlbase` to `/luci-static/bootstrap`, so LuCI never loses its styling.

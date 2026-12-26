@@ -213,9 +213,11 @@ html.fl-privacy .fl-private:focus-within { filter: none; cursor: auto; }
    and the viewport edge.  No side borders, no radius, no outer gutter:
    only a single 1px top hairline caps the console. */
 .fl-dashboard-core {
-  /* v3.9.138 — the gap below the KPI strip now lives in .fl-status-strip's
-     padding-bottom (painted in the strip colour, visible in BOTH modes).
-     Zero margin here avoids stacking a second, colourless gap on top. */
+  /* Open Grid: rows sit flush on one continuous canvas, separated only by
+     1px hairlines (--panel-seam). No stacked gaps or floating card frames. */
+  display: flex;
+  flex-direction: column;
+  gap: 0;
   margin: 0;
   border: 0;
   border-top: 0;
@@ -224,7 +226,7 @@ html.fl-privacy .fl-private:focus-within { filter: none; cursor: auto; }
   overflow: hidden;
 }
 
-/* grid blocks: sharp 1px cross dividers, no gaps and no rounded frame */
+/* grid blocks: sharp 1px cross dividers, no extra outer gaps */
 .fl-grid-block { margin-bottom: 0; }
 .fl-grid-telemetry, .fl-grid-bottom {
   display: grid; gap: 0;
@@ -237,21 +239,28 @@ html.fl-privacy .fl-private:focus-within { filter: none; cursor: auto; }
      the two right columns grow to ~26.5% each, so `DNS 服务器`, gateway
      latency and interface IPs fit without clipping. */
   grid-template-columns: 1.85fr 1.05fr 1.05fr;
-  border-bottom: 1px solid var(--grid-line);   /* the one horizontal rule */
+  /* Content-sized columns: no stretched cell walls hanging below IPv6/VPN0. */
+  align-items: start;
+  border-bottom: 0;
 }
-/* Bottom row: clients ~65% / hardware ~35%, offset against the upper row.
-   Explicit stretch keeps both cell borders on the same horizontal line. */
-.fl-grid-bottom { grid-template-columns: 1.85fr 1fr; align-items: stretch; }
+.fl-grid-telemetry > .fl-panel { height: auto; }
+.fl-grid-bottom { row-gap: 0; }
+/* Bottom stack: two peer hardware cards (physical ports | system load) then
+   the full-width client list directly beneath — one 1px seam, no strip in
+   between.  No aggregate heading or outer card around the pair. */
+.fl-grid-bottom { grid-template-columns: 1fr; align-items: stretch; }
+.fl-grid-bottom > .fl-hw-split { order: 1; }
+.fl-grid-bottom > .fl-clients { order: 2; }
 
 /* panels are cells of one continuous grid, separated only by hairlines */
 .fl-panel {
   min-width: 0; border: 0; border-radius: 0;
-  padding: 18px 20px;
+  padding: 16px;
   background: transparent;
 }
 /* The single vertical rule between neighbouring cells in each row. */
-.fl-grid-telemetry > .fl-panel + .fl-panel,
-.fl-grid-bottom > .fl-panel + .fl-panel { border-left: 1px solid var(--grid-line); }
+.fl-grid-telemetry > .fl-panel + .fl-panel { border-left: 1px solid var(--panel-seam); }
+.fl-grid-bottom > .fl-clients { border-top: 1px solid var(--panel-seam); }
 
 /* Night mode keeps the exact same seam geometry — only the face colour and
    hairline token change (sampled from the dark design plate). */
@@ -263,10 +272,12 @@ html[data-mode="dark"] .fl-grid-bottom {
   gap: 0; background: transparent; border: 0; overflow: hidden;
 }
 html[data-mode="dark"] .fl-panel { background: transparent; border: 0; border-radius: 0; }
-html[data-mode="dark"] .fl-grid-telemetry { border-bottom: 1px solid var(--grid-line); }
-html[data-mode="dark"] .fl-grid-telemetry > .fl-panel + .fl-panel,
-html[data-mode="dark"] .fl-grid-bottom > .fl-panel + .fl-panel {
-  border-left: 1px solid var(--grid-line);
+html[data-mode="dark"] .fl-grid-telemetry { border-bottom: 0; }
+html[data-mode="dark"] .fl-grid-telemetry > .fl-panel + .fl-panel {
+  border-left: 1px solid var(--panel-seam);
+}
+html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
+  border-top: 1px solid var(--panel-seam);
 }
 
 /* ---- Large-card header baseline ---------------------------------------
@@ -281,7 +292,7 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-panel + .fl-panel {
    subtitle-bottom and the right-side capsule all land on one baseline. */
 .fl-panel-head {
   display: flex; align-items: flex-start; justify-content: space-between;
-  gap: 12px; margin-bottom: 12px; min-height: 38px;
+  gap: 12px; margin-bottom: 10px; min-height: 38px;
 }
 .fl-panel-title { display: flex; align-items: flex-start; gap: 8px; flex-wrap: nowrap; min-width: 0; }
 .fl-panel-title strong,
@@ -336,12 +347,9 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-panel + .fl-panel {
   .fl-dashboard-core { margin: 0; }
   .fl-grid-telemetry { grid-template-columns: 1fr 1fr; }
   .fl-grid-telemetry > .fl-panel.fl-ifaces {
-    grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--grid-line);
+    grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--panel-seam);
   }
   .fl-grid-bottom { grid-template-columns: 1fr; }
-  .fl-grid-bottom > .fl-panel.fl-hardware {
-    border-left: 0; border-top: 1px solid var(--grid-line);
-  }
   /* Single column: no shared baseline to hold, so let the client list flow
      normally (absolute positioning would collapse to zero height here). */
   .fl-clients { height: auto !important; }
@@ -364,7 +372,31 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-panel + .fl-panel {
   /* The rail keeps its fixed width at every viewport: no collapsed/hidden
      sidebar state, so deep plugin links never lose the active menu context. */
   .fl-grid-telemetry { grid-template-columns: 1fr; }
-  .fl-grid-telemetry > .fl-panel + .fl-panel { border-left: 0; border-top: 1px solid var(--grid-line); }
+  .fl-grid-telemetry > .fl-panel + .fl-panel { border-left: 0; border-top: 1px solid var(--panel-seam); }
   .fl-status-strip { flex-wrap: wrap; }
   .fl-status-strip > * { flex: 1 1 30%; }
+}
+
+/* ---- >=1600px wide / 2K / 4K: centered, compact canvas -----------------
+   The canvas still fills the viewport right of the sidebar with a uniform
+   24px inset, but the dashboard itself is centered with a 1520px cap so
+   6-port busbars, the traffic curve and the segmented light bars never
+   stretch apart on 2K/4K screens. */
+@media (min-width: 1600px) {
+  .fl-content.main-content {
+    width: 100%; max-width: 100%;
+    margin: 0; padding: 12px 24px 0;
+    box-sizing: border-box;
+  }
+  #flux-dashboard { max-width: 1520px; margin-left: auto; margin-right: auto; }
+  .fl-status-strip {
+    padding-left: 0; padding-right: 0;
+  }
+  .fl-grid-telemetry {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 320px) minmax(260px, 320px);
+  }
+  .fl-grid-bottom {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
 }
