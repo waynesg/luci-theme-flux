@@ -817,9 +817,15 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
 .fl-panel-title { display: flex; align-items: flex-start; gap: 8px; flex-wrap: nowrap; min-width: 0; }
 .fl-panel-title strong,
 .fl-panel-title-stack strong {
-  font-size: 14.5px; font-weight: 600; line-height: 20px;
+  min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 20px;
   color: var(--text-primary); letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* Cards with a right-hand capsule or control group: never squeeze or clip
+   the badge — the title flexes down and ellipsises instead. */
+.fl-panel-head > .fl-pill,
+.fl-panel-head > .kpi-d-badge,
+.fl-panel-head .fl-tools { flex-shrink: 0; }
 /* Long subtitles stay on ONE line and ellipsise instead of widening the
    head; left edge is inherited from the stack (align-items:flex-start). */
 .fl-panel-sub {
@@ -859,7 +865,7 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
    own 2-row grid (display:contents on .fl-tools), so mobile is unaffected. */
 .fl-traffic .fl-panel-title-stack strong,
 .fl-traffic .fl-panel-title > strong {
-  white-space: nowrap; flex-shrink: 0;
+  white-space: nowrap; flex-shrink: 1;
 }
 .fl-traffic .fl-panel-head .fl-tools { flex-wrap: nowrap; flex-shrink: 0; }
 
@@ -996,6 +1002,7 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
 
 .fl-pill {
   display: inline-flex; align-items: center; gap: 4px;
+  flex-shrink: 0;
   font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
   white-space: nowrap; font-family: var(--font-mono);
 }
@@ -1161,7 +1168,8 @@ html[data-mode="dark"] { --kpi-title-ink: #94A3B8; }
   min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .kpi-d-badge {
-  flex: none; font-size: 10px; font-weight: 600; line-height: 1.2;
+  flex: 0 0 auto; flex-shrink: 0;
+  font-size: 10px; font-weight: 600; line-height: 1.2;
   padding: 2px 7px; border-radius: 999px; white-space: nowrap;
   background: var(--badge-bg); color: var(--badge-fg); border: 1px solid var(--badge-line);
 }
@@ -1232,7 +1240,7 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 /* Mid-row status capsule (NAT card): same skin as top-row capsules, pinned to
    the right of the hero value so the card has a balanced right-hand anchor. */
 .kpi-d-mid .kpi-d-badge {
-  flex: 0 0 auto; max-width: 52%;
+  flex: 0 0 auto; flex-shrink: 0; max-width: none;
   display: inline-flex; align-items: center; gap: 4px;
 }
 /* Mini Ring: 34px lightweight gauge for temperature, memory, connections,
@@ -1353,8 +1361,9 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
 .mem-value, .conns-value, .nat-full, .nat-plain, .nat-sym { letter-spacing: -.02em; }
 .kpi-d-main.mem-value, .kpi-d-main.nat-full, .kpi-d-main.nat-plain, .kpi-d-main.nat-sym { font-size: 14px; }
 .kpi-c-primary .kpi-c-strong.mem-value { font-size: 12.5px; }
-/* The badge never shrinks, but a very long one still gets an ellipsis cap. */
-.kpi-d-badge { max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+/* Capsules keep their full rounded outline: never compress or clip a badge to
+   a percentage width; the adjacent title contracts and ellipsises instead. */
+.kpi-d-badge { flex-shrink: 0; max-width: none; overflow: visible; text-overflow: clip; }
 
 /* KPI label micro-icons never outgrow the 13px text they sit beside. */
 .fl-status-card .fl-ico-sm, .kpi-c-primary .fl-ico-sm, .kpi-d-cat .fl-ico-sm { width: 13px; height: 13px; }
@@ -2231,14 +2240,14 @@ html[data-mode="dark"] .fl-footer-brand:hover { color: #94a3b8; }
 .fl-hw-card-title {
   display: inline-flex; align-items: center; gap: 6px;
   margin: 0; padding: 0; line-height: 1;
-  white-space: nowrap; flex: none; min-width: 0;
+  white-space: nowrap; flex: 0 1 auto; min-width: 0;
 }
 .fl-hw-card-title strong {
   display: inline-flex; align-items: center;
   margin: 0; padding: 0; line-height: 1;
   font-size: 14.5px; font-weight: 600;
   color: var(--text-primary); letter-spacing: -.01em;
-  white-space: nowrap;
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* Block-level 16px SVG: no inline baseline sink. Theme-linked so both light
    and dark modes follow --theme-primary automatically. */
@@ -2252,7 +2261,7 @@ html[data-mode="dark"] .fl-footer-brand:hover { color: #94a3b8; }
   display: inline-flex; align-items: center;
   margin: 0; padding: 0; line-height: 1;
   font-size: 10px; font-weight: 600; color: var(--cs-green);
-  white-space: nowrap; flex: none;
+  white-space: nowrap; flex: 0 0 auto; flex-shrink: 0;
 }
 .fl-hw-load-card > .flux-sysload-panel {
   position: relative; flex: 1 1 auto;
@@ -2265,17 +2274,36 @@ html[data-mode="dark"] .fl-footer-brand:hover { color: #94a3b8; }
    busbar with a 3px junction dot and a stroke-dashoffset light pulse on
    linked ports. */
 .fl-ports-grid {
+  /* 6-port baseline; JS sets --port-scale / --port-gap from the real port
+     count (1.22 / 1.12 / 1 / 0.86 / 0.82).  The clamp is a CSS-side guard
+     against oversized or degraded icons regardless of how the variable is
+     set; non-scaling-stroke keeps the RJ45 hairlines crisp at every size. */
+  --port-scale: 1;
+  --port-icon-scale: clamp(.82, var(--port-scale), 1.22);
+  --port-gap: 14px;
   position: relative; flex: 0 0 auto; align-self: stretch; min-width: 0;
-  display: flex; flex-direction: column; justify-content: center; gap: 14px;
+  display: flex; flex-direction: column; justify-content: center;
+  gap: var(--port-gap);
   /* Auto top margin + the footer's auto bottom margin centre the whole
      array+summary block under the header, keeping the 16px gap exact. */
   margin: auto 0 0;
+}
+/* 1-2 ports: cap the array at 72% and centre it so the shared topology
+   busbar never stretches across the whole card.  The summary footer stays
+   full-width and anchored to the card edges. */
+.fl-ports-grid[data-port-count="1"],
+.fl-ports-grid[data-port-count="2"] {
+  width: 72%; max-width: 72%; align-self: center;
+  margin-left: auto; margin-right: auto;
 }
 .fl-ports-row {
   position: relative; min-width: 0; width: 100%;
   max-width: 860px; margin-left: auto; margin-right: auto;
   display: grid;
   grid-template-columns: repeat(var(--bus-cols, 6), minmax(0, 1fr));
+  /* Tighter horizontal gutter on dense 7+ port boards via --port-gap.
+     layoutBuses() measures real cell geometry, so wires stay aligned. */
+  column-gap: calc(var(--port-gap) * .5);
   align-items: start;
 }
 .fl-port-node {
@@ -2283,7 +2311,7 @@ html[data-mode="dark"] .fl-footer-brand:hover { color: #94a3b8; }
   --rj-stroke: var(--rj-ink);
   --rj-pin: var(--rj-ink);
   display: flex; flex-direction: column; align-items: center;
-  min-width: 0; padding: 0 4px;
+  min-width: 0; padding: 0 calc(4px * var(--port-icon-scale));
 }
 /* Only the bus/pulse/LED dots take the link colour; the RJ45 wireframe
    stays neutral slate so the icon never looks heavy or fully green. */
@@ -2298,23 +2326,33 @@ html[data-mode="dark"] .fl-footer-brand:hover { color: #94a3b8; }
   min-width: 0;
 }
 .fl-port-name {
-  font-size: 12px; font-weight: 700; line-height: 1.2;
+  /* Restrained text nudge only — never drops below 11px, stays crisp. */
+  font-size: clamp(11px, calc(12px * var(--port-icon-scale)), 13px);
+  font-weight: 700; line-height: 1.2;
   color: var(--crystal-head); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .fl-port-role {
-  font-size: 9.5px; font-weight: 550; line-height: 1.2;
+  font-size: clamp(9.5px, calc(9.5px * var(--port-icon-scale)), 10.5px);
+  font-weight: 550; line-height: 1.2;
   letter-spacing: .06em; color: var(--crystal-sub);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .fl-port-node[data-up="false"] .fl-port-name { color: var(--crystal-sub); }
 .fl-port-node[data-up="false"] .fl-port-role { color: var(--rj-off); }
-/* Near-square wireframe RJ45 — 54x50 display of a 0 0 48 44 viewBox.
-   non-scaling-stroke keeps the original 1.4 / 1 / 1.2 hairlines crisp
-   instead of thickening them with the larger icon footprint. */
-.fl-port-icon { display: block; width: 54px; height: 50px; flex: none; }
+/* Near-square wireframe RJ45 — 54x50 baseline display of a 0 0 48 44
+   viewBox, scaled purely by --port-icon-scale (+22% / +12% / 0% / -14% /
+   -18% from the 6-port baseline).  non-scaling-stroke keeps the original
+   1.4 / 1 / 1.2 hairlines crisp instead of thickening with the footprint. */
+.fl-port-icon {
+  display: block; flex: none;
+  width: calc(54px * var(--port-icon-scale));
+  height: calc(50px * var(--port-icon-scale));
+}
 .fl-rj45-svg {
-  display: block; width: 54px; height: 50px; overflow: visible;
+  display: block; overflow: visible;
+  width: calc(54px * var(--port-icon-scale));
+  height: calc(50px * var(--port-icon-scale));
   color: var(--rj-stroke); transition: opacity .25s ease;
 }
 .fl-port-node[data-up="false"] .fl-rj45-svg { opacity: .78; }
@@ -2401,8 +2439,12 @@ html[data-mode="dark"] .fl-bus-flow-h {
 /* Rate capsule + tabular live micro-rate beneath it. */
 .fl-port-rate-pill {
   display: inline-flex; align-items: center; justify-content: center;
-  height: 20px; min-width: 50px; padding: 0 9px; border-radius: 999px;
-  font-size: 10px; font-weight: 700; letter-spacing: .02em;
+  /* Padding tightens with the icon; label stays at a legible 10-11px. */
+  height: max(19px, calc(20px * var(--port-icon-scale)));
+  min-width: calc(50px * var(--port-icon-scale));
+  padding: 0 calc(9px * var(--port-icon-scale)); border-radius: 999px;
+  font-size: clamp(10px, calc(10px * var(--port-icon-scale)), 11px);
+  font-weight: 700; letter-spacing: .02em;
   border: 1px solid var(--port-off-line);
   color: var(--port-off-fg); background: var(--port-off-bg);
 }
@@ -2415,7 +2457,9 @@ html[data-mode="dark"] .fl-bus-flow-h {
   border-color: var(--port-multi-line);
 }
 .fl-port-flow {
-  margin-top: 3px; font-size: 10px; font-weight: 400; line-height: 1.3;
+  margin-top: calc(3px * var(--port-icon-scale));
+  font-size: clamp(10px, calc(10px * var(--port-icon-scale)), 11px);
+  font-weight: 400; line-height: 1.3;
   color: var(--crystal-sub); white-space: nowrap;
   font-variant-numeric: tabular-nums; letter-spacing: -.01em;
 }
@@ -2607,11 +2651,14 @@ html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); co
     align-items: stretch;
   }
   .fl-hw-minimal-card { padding: 16px; }
-  .fl-ports-grid { gap: 16px; }
-  .fl-port-name { font-size: 13px; }
-  .fl-port-role { font-size: 10px; }
-  .fl-port-rate-pill { height: 21px; font-size: 10.5px; }
-  .fl-port-flow { font-size: 10.5px; }
+  .fl-ports-grid { gap: calc(var(--port-gap) + 2px); }
+  .fl-port-name { font-size: clamp(11px, calc(13px * var(--port-icon-scale)), 14px); }
+  .fl-port-role { font-size: clamp(9.5px, calc(10px * var(--port-icon-scale)), 11px); }
+  .fl-port-rate-pill {
+    height: max(20px, calc(21px * var(--port-icon-scale)));
+    font-size: clamp(10px, calc(10.5px * var(--port-icon-scale)), 11px);
+  }
+  .fl-port-flow { font-size: clamp(10px, calc(10.5px * var(--port-icon-scale)), 11px); }
   .flux-sl-bar-val { font-size: 14px; }
 }
 @media (max-width: 600px) {

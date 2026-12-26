@@ -1896,10 +1896,21 @@ body.flux-luci .fl-panel-head {
   justify-content: space-between !important;
   margin-bottom: 12px !important;
 }
+/* Head overflow guard: right-side capsules/controls never shrink or clip;
+   the title area flexes down and ellipsises on long English labels. */
+body.flux-luci .fl-panel-head > .fl-pill,
+body.flux-luci .fl-panel-head > .kpi-d-badge,
+body.flux-luci .fl-panel-head .fl-tools { flex-shrink: 0 !important; }
+body.flux-luci .fl-pill,
+body.flux-luci .kpi-d-badge { flex-shrink: 0 !important; max-width: none !important; overflow: visible !important; }
+body.flux-luci .fl-traffic .fl-panel-title-stack strong,
+body.flux-luci .fl-traffic .fl-panel-title > strong { flex-shrink: 1 !important; }
 body.flux-luci .fl-panel-title strong,
 body.flux-luci .fl-panel-title-stack strong {
+  min-width: 0 !important;
   font-size: 14.5px !important; font-weight: 600 !important;
   line-height: 20px !important; color: var(--text-primary) !important;
+  white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
 }
 body.flux-luci .fl-panel-title-stack .fl-panel-sub {
   font-size: 11.5px !important; font-weight: 400 !important;
@@ -1937,13 +1948,15 @@ body.flux-luci .fl-dashboard-core .fl-hw-ports-card .fl-hw-card-head {
 body.flux-luci .fl-dashboard-core .fl-hw-card-title {
   display: inline-flex !important; align-items: center !important; gap: 6px !important;
   margin: 0 !important; padding: 0 !important; line-height: 1 !important;
-  flex: none !important; min-width: 0 !important;
+  flex: 0 1 auto !important; min-width: 0 !important;
 }
 body.flux-luci .fl-dashboard-core .fl-hw-card-title strong {
   display: inline-flex !important; align-items: center !important;
   margin: 0 !important; padding: 0 !important; line-height: 1 !important;
   font-size: 14.5px !important; font-weight: 600 !important;
   color: var(--text-primary) !important;
+  min-width: 0 !important; white-space: nowrap !important;
+  overflow: hidden !important; text-overflow: ellipsis !important;
 }
 body.flux-luci .fl-dashboard-core .fl-hw-title-ico {
   display: block !important; width: 16px !important; height: 16px !important;
@@ -1954,6 +1967,7 @@ body.flux-luci .fl-dashboard-core .fl-hw-card-meta {
   display: inline-flex !important; align-items: center !important;
   margin: 0 !important; padding: 0 !important; line-height: 1 !important;
   font-size: 10px !important; font-weight: 600 !important; color: var(--cs-green) !important;
+  flex: 0 0 auto !important; flex-shrink: 0 !important;
 }
 /* v3.9.93 — middle row equal-height lock. The grid already stretches all
    three cells to one row height (set by the info card). The interfaces card

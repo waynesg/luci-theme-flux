@@ -4832,7 +4832,7 @@ window.Flux.accentContrast = function (hex) {
       const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
       if (m && /flux\.js/i.test(src)) return m[1];
     }
-    return '1.1.1';
+    return '1.1.2';
   }
   F.themeVersion = themeVersion;
 
@@ -6223,8 +6223,34 @@ window.Flux.accentContrast = function (hex) {
       '<div class="fl-ptt-row"><span>' + F._('链路速率') + '</span><b class="mono">' + esc(info.label) + '</b></div>';
   }
 
+  /* Port-count-driven scale ladder with 6 ports as the 1:1 baseline.
+     CSS clamps the effective icon scale to [0.82, 1.22] as a second guard,
+     so sparse 2-port boards never render clumsy oversized icons and dense
+     9+ port boards never shrink to illegible hairlines.  --port-gap drives
+     both the vertical rhythm between bus rows and the horizontal gutter
+     between port columns; layoutBuses() reads real offsetLeft/offsetWidth
+     so topology wires follow the gap automatically. */
+  const PORT_SCALE_MIN = 0.82, PORT_SCALE_MAX = 1.22;
+  function applyPortScale(n) {
+    const count = Math.max(1, Number(n) || 1);
+    let scale, gap;
+    if (count <= 2) { scale = 1.22; gap = 14; }
+    else if (count <= 4) { scale = 1.12; gap = 14; }
+    else if (count <= 6) { scale = 1.00; gap = 14; }  /* 6-port baseline */
+    else if (count <= 8) { scale = 0.86; gap = 10; }
+    else { scale = 0.82; gap = 8; }
+    scale = Math.min(PORT_SCALE_MAX, Math.max(PORT_SCALE_MIN, scale));
+    if (portsEl.dataset.portCount !== String(count)) {
+      portsEl.dataset.portCount = String(count);
+      portsEl.style.setProperty('--port-scale', String(scale));
+      portsEl.style.setProperty('--port-gap', gap + 'px');
+    }
+    return scale + '|' + gap;
+  }
+
   /* Columns per bus row: <=6 ports sit on a single full busbar; 7-8 use 4+4,
-     more wrap on 6-wide busbars.  Narrow containers reduce to 3 or 2. */
+     >8 wrap naturally onto 6-wide busbars (4-6 per row).  Narrow containers
+     reduce to 3 or 2 so labels never collide. */
   function colsFor(n, w) {
     const width = w || portsEl.clientWidth || 1000;
     if (width < 420) return Math.min(2, Math.max(1, n));
@@ -6414,10 +6440,11 @@ window.Flux.accentContrast = function (hex) {
     const n = ports.length;
     lastSnapshot = s;
     ensureTip();
+    const scaleSig = applyPortScale(n);
     const cols = colsFor(n, portsEl.clientWidth);
     /* Structure signature intentionally EXCLUDES speed/up/rx/tx so a live
        tick never rebuilds nodes or restarts the SVG pulse animation. */
-    const current = cols + '|' + ports.map(p =>
+    const current = cols + '|' + scaleSig + '|' + ports.map(p =>
       String(p.name || '') + ':' + String(p.role || '')).join(';');
     if (sig !== current) {
       sig = current;
@@ -8713,7 +8740,7 @@ window.Flux.accentContrast = function (hex) {
   let inflight = null, lastFetch = 0, cached = null, busy = false, currentRes = null;
 
   function currentVersion() {
-    return (F.themeVersion && F.themeVersion()) || '1.1.1';
+    return (F.themeVersion && F.themeVersion()) || '1.1.2';
   }
   function parseVer(v) {
     const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());

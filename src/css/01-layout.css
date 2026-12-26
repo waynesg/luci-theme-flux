@@ -297,9 +297,15 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
 .fl-panel-title { display: flex; align-items: flex-start; gap: 8px; flex-wrap: nowrap; min-width: 0; }
 .fl-panel-title strong,
 .fl-panel-title-stack strong {
-  font-size: 14.5px; font-weight: 600; line-height: 20px;
+  min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 20px;
   color: var(--text-primary); letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* Cards with a right-hand capsule or control group: never squeeze or clip
+   the badge — the title flexes down and ellipsises instead. */
+.fl-panel-head > .fl-pill,
+.fl-panel-head > .kpi-d-badge,
+.fl-panel-head .fl-tools { flex-shrink: 0; }
 /* Long subtitles stay on ONE line and ellipsise instead of widening the
    head; left edge is inherited from the stack (align-items:flex-start). */
 .fl-panel-sub {
@@ -339,7 +345,7 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
    own 2-row grid (display:contents on .fl-tools), so mobile is unaffected. */
 .fl-traffic .fl-panel-title-stack strong,
 .fl-traffic .fl-panel-title > strong {
-  white-space: nowrap; flex-shrink: 0;
+  white-space: nowrap; flex-shrink: 1;
 }
 .fl-traffic .fl-panel-head .fl-tools { flex-wrap: nowrap; flex-shrink: 0; }
 

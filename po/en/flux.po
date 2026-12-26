@@ -19,7 +19,7 @@ msgid "%d 台有线 · %d 台无线"
 msgstr "%d wired · %d wireless"
 
 msgid "%d 台设备在线"
-msgstr "%d devices online"
+msgstr "%d online"
 
 msgid "%d 天 %d 小时 %d 分"
 msgstr "%dd %dh %dm"
@@ -55,7 +55,7 @@ msgid "/7 天，满 7 天后显示完整周期"
 msgstr "/7 days, full cycle shown after 7 days"
 
 msgid "1 秒刷新"
-msgstr "1s refresh"
+msgstr "1s"
 
 #. v3.9.179 — shorter English wording: the network-status KPI headline is
 #. ellipsised on 5-per-row cards; "100% healthy" clipped in both densities.
@@ -66,13 +66,13 @@ msgid "12 小时"
 msgstr "12 hours"
 
 msgid "15 分钟"
-msgstr "15 min"
+msgstr "15m"
 
 msgid "24 小时"
 msgstr "24 hours"
 
 msgid "7 天"
-msgstr "7 days"
+msgstr "7d"
 
 msgid "Brands"
 msgstr "Brands"
@@ -93,7 +93,7 @@ msgid "Chakra Petch · 机甲"
 msgstr "Chakra Petch · Mecha"
 
 msgid "DHCP 客户端"
-msgstr "DHCP Client"
+msgstr "DHCP"
 
 msgid "DHCP 配置已生效"
 msgstr "DHCP configuration applied"
@@ -144,7 +144,7 @@ msgid "Oxanium · 几何"
 msgstr "Oxanium · Geometric"
 
 msgid "PPPoE 拨号"
-msgstr "PPPoE Dial-up"
+msgstr "PPPoE"
 
 msgid "PlayStation"
 msgstr "PlayStation"
@@ -216,7 +216,7 @@ msgid "下载"
 msgstr "Download"
 
 msgid "下载 / 上传"
-msgstr "All Traffic"
+msgstr "All"
 
 msgid "下载: %s"
 msgstr "Download: %s"
@@ -243,10 +243,10 @@ msgid "切换显示模式"
 msgstr "Switch display mode"
 
 msgid "仅上传"
-msgstr "Upload only"
+msgstr "Up"
 
 msgid "仅下载"
-msgstr "Download only"
+msgstr "Down"
 
 msgid "今天"
 msgstr "Today"
@@ -255,7 +255,7 @@ msgid "今日"
 msgstr "Today"
 
 msgid "今日流量"
-msgstr "Today's Traffic"
+msgstr "Traffic"
 
 msgid "仪表盘"
 msgstr "Dashboard"
@@ -420,10 +420,10 @@ msgid "实时流量刷新频率"
 msgstr "Real-time traffic refresh rate"
 
 msgid "实时流量监控"
-msgstr "Real-time Traffic"
+msgstr "Traffic"
 
 msgid "实时流量遥测"
-msgstr "Live traffic telemetry"
+msgstr "Live telemetry"
 
 msgid "实时温度"
 msgstr "Live Temperature"
@@ -510,7 +510,7 @@ msgid "幻夜紫罗兰"
 msgstr "Phantom Violet"
 
 msgid "广域网连接与网关参数"
-msgstr "WAN connection and gateway parameters"
+msgstr "WAN & gateway details"
 
 msgid "应用配色"
 msgstr "Apply Palette"
@@ -585,7 +585,7 @@ msgid "拓扑节点连线"
 msgstr "Topology Mesh"
 
 msgid "接入方式"
-msgstr "Connection Type"
+msgstr "Access"
 
 msgid "接入方式与接口"
 msgstr "Connection & Interface"
@@ -918,7 +918,7 @@ msgid "紧凑"
 msgstr "Compact"
 
 msgid "终端接入与流量"
-msgstr "Client Access & Traffic"
+msgstr "Active devices & traffic"
 
 msgid "终端详情"
 msgstr "Client Details"
@@ -1065,13 +1065,13 @@ msgid "运行中"
 msgstr "Running"
 
 msgid "近 %d 天"
-msgstr "Last %dd"
+msgstr "%dd"
 
 msgid "近 7 天"
-msgstr "Last 7d"
+msgstr "7d"
 
 msgid "近 7 天流量"
-msgstr "Last 7 days traffic"
+msgstr "7d Traffic"
 
 msgid "近期离线终端 ("
 msgstr "Recently offline clients ("
@@ -1161,7 +1161,7 @@ msgid "NAT · %s"
 msgstr "NAT · %s"
 
 msgid "全部流量"
-msgstr "All Traffic"
+msgstr "All"
 
 msgid "编辑"
 msgstr "Edit"
@@ -1228,7 +1228,7 @@ msgid "系统负载"
 msgstr "System load"
 
 msgid "运行流畅"
-msgstr "Running smooth"
+msgstr "Healthy"
 
 msgid "负载偏高"
 msgstr "High load"
@@ -1273,10 +1273,10 @@ msgid "STUN 已验证 · 映射 %d 条"
 msgstr "STUN verified · %d mappings"
 
 msgid "受限于 CGNAT · 无法验证外部映射"
-msgstr "CGNAT-limited · external mapping cannot be verified"
+msgstr "CGNAT-limited · no external mapping"
 
 msgid "● 受限于连接"
-msgstr "● Connection limited"
+msgstr "● Limited"
 
 msgid "● 公网直连"
 msgstr "● Public direct"
@@ -1291,10 +1291,10 @@ msgid "● 未验证"
 msgstr "● Unverified"
 
 msgid "无法验证外部映射"
-msgstr "External mapping cannot be verified"
+msgstr "No external mapping"
 
 msgid "等待 STUN 验证"
-msgstr "Awaiting STUN verification"
+msgstr "Awaiting STUN"
 
 msgid "锥形"
 msgstr "Cone"

@@ -22,7 +22,7 @@
 
 **luci-theme-flux** is a modern, responsive, telemetry-style dashboard theme built natively for OpenWrt LuCI. Powered by native CGI/ubus bridges with zero external plugin dependencies, it ships live traffic/radio/client telemetry dashboards, smart client brand recognition, and a persistent settings drawer stored in `/etc/config/flux`.
 
-- **Version:** `1.1.1`
+- **Version:** `1.1.2`
 - **License:** MIT (see [LICENSE](LICENSE))
 - **Compatibility:** Verified on OpenWrt / ImmortalWrt **24.10** and OpenWrt **25.12** (user-tested); compatible but not individually tested on **23.05** and **snapshot**. **LEDE is not supported** — its feeds lack the `luci-lua-runtime` dependency, so `opkg` refuses to install. The dispatcher cookie-path patch applies only to `ucode` systems (24.10+).
 
@@ -36,22 +36,28 @@
 - **Detail Drawers & Quiet Telemetry**: Slide-over drawers for interface details (link speed, duplex, addresses, TX power / noise) and per-client identity, traffic totals and uptime. Port tooltips share the live rate formatting of the main view and refresh with telemetry; idle `0 bps` devices draw a neutral baseline and muted readout instead of lighting up accent colors.
 - **Smart Client Categorization**: Standardized single-color vector iconography powered by Simple Icons & Lucide across Wearables, PC & Storage, Gaming, AV & Smart Home, and major hardware Brands.
 - **UCI-Persistent Settings Drawer**: Every preference is written through the `/cgi-bin/flux-settings` bridge into `/etc/config/flux`, surviving package upgrades and sysupgrade.
+- **In-App Update Check & One-Click Upgrade**: Checks jsDelivr `version.json` first (GitHub Releases API fallback) with a 12-hour cache, and upgrades `.ipk` / `.apk` directly through `/cgi-bin/flux-upgrade` with optional mirror prefixes and multi-source fallback.
+- **Adaptive Physical Port Topology**: A six-port baseline drives `--port-scale` and `--port-gap` so RJ45 icons stay crisp from 2 to 12+ ports; 2-port layouts are centred to avoid stretching the busbar, while larger arrays wrap cleanly in both light and dark modes.
 - **Performance & Auto-Reconnect**: Built-in `Page Visibility` background-tab sleep pauses polling when tabs are hidden to save router CPU cycles, paired with graceful auto-reconnect status indicators during network reloads.
-- **Dual Template & Bilingual Support**: Ships both `ucode` (24.10 / 25.12+) and classic Lua (23.05) views with cache-busted assets (`?v=1.1.1`) and built-in English (`en`) & Simplified Chinese (`zh_Hans`) catalogs. LEDE is not supported.
+- **Dual Template & Bilingual Support**: Ships both `ucode` (24.10 / 25.12+) and classic Lua (23.05) views with cache-busted assets (`?v=1.1.2`) and built-in English (`en`) & Simplified Chinese (`zh_Hans`) catalogs. LEDE is not supported.
 
 ## 📸 Screenshots
 
-**Dashboard — dark mode (full page)**
+**Dashboard — light mode**
 
-<img src="screenshots/pc-dark.png" alt="Flux dashboard in dark mode" width="100%">
+<img src="screenshots/v112-en-dashboard-light.jpg" alt="Flux dashboard in light mode" width="100%">
+
+**Dashboard — dark mode**
+
+<img src="screenshots/v112-en-dashboard-dark.jpg" alt="Flux dashboard in dark mode" width="100%">
 
 **Theme settings drawer — presets, dual-color engine, KPI cards**
 
-<img src="screenshots/pc-theme-drawer.png" alt="Theme settings drawer" width="100%">
+<img src="screenshots/v112-en-theme-drawer.jpg" alt="Theme settings drawer" width="100%">
 
-**Client detail drawer — per-device traffic and identity**
+**Client detail drawer — per-device identity and traffic**
 
-<img src="screenshots/pc-client-drawer.png" alt="Client detail drawer" width="100%">
+<img src="screenshots/v112-en-client-drawer.jpg" alt="Client detail drawer" width="100%">
 
 ## 📁 Repository Layout
 
@@ -89,13 +95,13 @@ Pick the section matching your firmware's package manager. Upload the package to
 **OpenWrt 25.12+ (`apk`)**
 
 ```sh
-apk add --allow-untrusted /tmp/luci-theme-flux-1.1.1-r1.apk
+apk add --allow-untrusted /tmp/luci-theme-flux-1.1.2-r1.apk
 ```
 
 **OpenWrt / ImmortalWrt 23.05 / 24.10 (`opkg`)**
 
 ```sh
-opkg install /tmp/luci-theme-flux_1.1.1-r1_all.ipk
+opkg install /tmp/luci-theme-flux_1.1.2-r1_all.ipk
 ```
 
 Exact filenames depend on your SDK's package naming — use the `*.apk` / `*.ipk` it emits. On first install, the `uci-defaults` script registers the theme, writes a default `/etc/config/flux`, and points `luci.main.mediaurlbase` at `/luci-static/flux`. Uninstalling restores `mediaurlbase` to `/luci-static/bootstrap`, so LuCI never loses its styling.
