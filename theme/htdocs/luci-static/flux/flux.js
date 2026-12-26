@@ -6552,14 +6552,19 @@ window.Flux.accentContrast = function (hex) {
     };
   }
 
-  /* Temperature subtitle bands (absolute °C, inclusive upper bounds):
-     <45 Optimal, 45-65 Normal, 65-75 Warm, >75 Hot. */
-  function tempStatus(t, Lb) {
-    if (t < 45) return Lb.tempOpt;
-    if (t <= 65) return Lb.tempNorm;
-    if (t <= 75) return Lb.tempWarm;
-    return Lb.tempHot;
+  /* Single source of truth for the temperature row: one band drives BOTH the
+     subtitle wording and the fixed bar colour (CSS [data-level]), so they can
+     never drift apart.  Absolute °C, inclusive upper bounds:
+     <45 opt, 45-65 norm, 65-75 warm, >75 hot. */
+  function tempBand(t) {
+    if (t < 45) return 'opt';
+    if (t <= 65) return 'norm';
+    if (t <= 75) return 'warm';
+    return 'hot';
   }
+  var TEMP_LABEL = {
+    opt: 'tempOpt', norm: 'tempNorm', warm: 'tempWarm', hot: 'tempHot'
+  };
 
   /* ---- data normaliser ------------------------------------------------- */
   function read(s) {
@@ -6709,10 +6714,11 @@ window.Flux.accentContrast = function (hex) {
     var t = classicRefs.temp;
     if (t) {
       /* Full scale is 100°C: 51°C lights ~half the bar, not ~73%.
-         Thresholds are absolute: <70 theme accent, 70-84 amber, >=85 red. */
+         Bar colour and subtitle share tempBand(): four fixed semantic bands
+         independent of --accent, so theme switches never change their meaning. */
       var ratio = d.hasTemp ? Math.min(1, d.temp / 100) : 0;
-      var level = !d.hasTemp ? 'off' : (d.temp >= 85 ? 'hot' : (d.temp >= 70 ? 'warm' : 'ok'));
-      setBar(t, ratio * 100, d.hasTemp ? tempStatus(d.temp, Lb) : '',
+      var level = !d.hasTemp ? 'off' : tempBand(d.temp);
+      setBar(t, ratio * 100, d.hasTemp ? Lb[TEMP_LABEL[level]] : '',
         d.hasTemp ? d.temp.toFixed(1) + ' °C' : Lb.noSensor, level);
     }
   }
