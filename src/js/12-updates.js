@@ -24,7 +24,7 @@
   let inflight = null, lastFetch = 0, cached = null, busy = false, currentRes = null;
 
   function currentVersion() {
-    return (F.themeVersion && F.themeVersion()) || '1.1.2';
+    return (F.themeVersion && F.themeVersion()) || '1.1.3';
   }
   function parseVer(v) {
     const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());
