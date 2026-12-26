@@ -8755,7 +8755,10 @@ window.Flux.accentContrast = function (hex) {
   function readCache() {
     try {
       const o = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      return o && typeof o.checkedAt === 'number' && Date.now() - o.checkedAt <= TTL ? o : null;
+      /* Discard the 12h cache when the installed version changed, so an
+         upgrade never keeps reporting the previous check's verdict. */
+      return o && typeof o.checkedAt === 'number' && Date.now() - o.checkedAt <= TTL
+        && o.current === currentVersion() ? o : null;
     } catch (e) { return null; }
   }
   function writeCache(o) {
@@ -8879,9 +8882,23 @@ window.Flux.accentContrast = function (hex) {
         } catch (e) { /* bridge absent: still show release info */ }
       }
       let rel = null, err = '', source = '';
-      /* 1) Static version.json via jsDelivr — no api.github.com rate limit. */
+      const fromApi = async () => {
+        const api = await fetchJson(API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }, 7000);
+        if (!api || !api.tag_name) throw new Error('invalid release payload');
+        return {
+          latest: api.tag_name,
+          tag: api.tag_name,
+          name: api.name || '',
+          body: String(api.body || ''),
+          htmlUrl: api.html_url || RELEASES,
+          assets: Array.isArray(api.assets) ? api.assets : []
+        };
+      };
+      /* 1) Static version.json via jsDelivr — no api.github.com rate limit.
+         @main is cached at the edge for up to 12h, so append a cache-busting
+         timestamp; browser 'no-store' alone cannot expire an edge cache. */
       try {
-        const vj = await fetchJson(CDN_JSON, { cache: 'no-store' }, 6000);
+        const vj = await fetchJson(CDN_JSON + '?t=' + Date.now(), { cache: 'no-store' }, 6000);
         if (!vj || !vj.version) throw new Error('invalid version.json');
         const urls = safeAssets([vj.ipk_url, vj.apk_url]);
         if (!urls.length) throw new Error('no package urls in version.json');
@@ -8894,20 +8911,22 @@ window.Flux.accentContrast = function (hex) {
           assets: urls
         };
         source = 'jsDelivr CDN';
+        /* If the CDN still appears stale (no newer version), cross-check the
+           authoritative Releases API before declaring "already up to date". */
+        if (cmpVer(rel.latest, currentVersion()) <= 0) {
+          try {
+            const apiRel = await fromApi();
+            if (cmpVer(apiRel.latest, rel.latest) > 0) {
+              rel = apiRel;
+              source = 'GitHub API';
+            }
+          } catch (e2) { /* API rate-limited: keep the CDN verdict */ }
+        }
       } catch (e) {
         err = (e && e.message) || 'network error';
         /* 2) Fallback to the official Releases API. */
         try {
-          const api = await fetchJson(API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }, 7000);
-          if (!api || !api.tag_name) throw new Error('invalid release payload');
-          rel = {
-            latest: api.tag_name,
-            tag: api.tag_name,
-            name: api.name || '',
-            body: String(api.body || ''),
-            htmlUrl: api.html_url || RELEASES,
-            assets: Array.isArray(api.assets) ? api.assets : []
-          };
+          rel = await fromApi();
           source = 'GitHub API';
           err = '';
         } catch (e2) { err = (e2 && e2.message) || err; }
