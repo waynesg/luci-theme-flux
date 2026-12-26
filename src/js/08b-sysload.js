@@ -186,8 +186,9 @@
     var t = classicRefs.temp;
     if (t) {
       /* Full scale is 100°C: 51°C lights ~half the bar, not ~73%.
-         Bar colour and subtitle share tempBand(): four fixed semantic bands
-         independent of --accent, so theme switches never change their meaning. */
+         tempBand() drives both the 4-band subtitle and [data-level]:
+         <=75°C the bar follows the theme's secondary colour, >75°C it and
+         the value/subtitle switch to alert red (see 06b-sysload.css). */
       var ratio = d.hasTemp ? Math.min(1, d.temp / 100) : 0;
       var level = !d.hasTemp ? 'off' : tempBand(d.temp);
       setBar(t, ratio * 100, d.hasTemp ? Lb[TEMP_LABEL[level]] : '',

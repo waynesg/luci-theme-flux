@@ -20,13 +20,10 @@
   --sl-sub: #64748b;
   --sl-seg-off: #e2e8f0;
   --sl-seg-on: var(--accent);      /* CPU / memory / disk follow the theme */
-  /* Temperature uses FIXED semantic colours independent of --accent, so
-     switching presets never changes what a temperature band means.
-     Paired with tempBand() in 08b-sysload.js (shared with the subtitle). */
-  --sl-temp-opt: #0ea5e9;          /* <45°C  cool cyan */
-  --sl-temp-norm: var(--ok);       /* 45–65°C healthy emerald */
-  --sl-temp-warm: var(--warn);     /* 65–75°C amber */
-  --sl-temp-hot: var(--hw-alert);  /* >75°C  alert red */
+  /* <=75°C the temperature bar follows the theme's secondary colour so it
+     stays visually unified with the primary-coloured bars; >75°C this fixed
+     alert red takes over the bar, numeric value and "注意散热" subtitle. */
+  --sl-temp-hot: var(--danger);
   /* Balanced double-layer wireframe: the outer frame is a soft mid-grey that
      echoes the RJ45 slate face on the left (present but never louder than the
      segmented bars); the inner track stays hairline-pale so the two layers
@@ -40,8 +37,6 @@ html[data-mode="dark"] .flux-sysload-panel {
   --sl-icon: #94a3b8;
   --sl-sub: #94a3b8;
   --sl-seg-off: rgba(255, 255, 255, .08);
-  --sl-temp-opt: #38bdf8;
-  --sl-temp-hot: var(--danger);
   --sl-frame-border: rgba(148, 163, 184, .35);
   --sl-track-bg: rgba(255, 255, 255, .03);
   --sl-track-border: rgba(255, 255, 255, .06);
@@ -139,17 +134,21 @@ html[data-mode="dark"] .flux-sysload-panel {
 @media (prefers-reduced-motion: reduce) {
   .flux-sl-seg.active.is-tip, .load-seg.active.is-tip { animation: none; }
 }
-/* Temperature graded by the four absolute °C bands on a 0–100°C scale,
-   with fixed semantic inks (theme-independent).  Icons stay neutral slate. */
-.flux-sl-bar-temp[data-level="opt"]  { --sl-seg-on: var(--sl-temp-opt); }
-.flux-sl-bar-temp[data-level="norm"] { --sl-seg-on: var(--sl-temp-norm); }
-.flux-sl-bar-temp[data-level="warm"] { --sl-seg-on: var(--sl-temp-warm); }
+/* Temperature: <=75°C (opt/norm/warm) uses the theme's secondary colour,
+   keeping the subtitle and numeric value in regular ink; >75°C (hot) turns
+   the bar, value and "注意散热" subtitle fixed alert red so the warning is
+   never lost on a warm-toned secondary preset.  Icons stay neutral slate. */
+.flux-sl-bar-temp[data-level="opt"],
+.flux-sl-bar-temp[data-level="norm"],
+.flux-sl-bar-temp[data-level="warm"] { --sl-seg-on: var(--accent-secondary); }
 .flux-sl-bar-temp[data-level="hot"]  { --sl-seg-on: var(--sl-temp-hot); }
 .flux-sl-bar-val {
   text-align: right; font-size: 13px; font-weight: 600;
   color: var(--crystal-head); white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.flux-sl-bar-temp[data-level="hot"] .flux-sl-bar-val,
+.flux-sl-bar-temp[data-level="hot"] .flux-sl-bar-sub { color: var(--sl-temp-hot); }
 /* Keep the pre-existing .fl-load-* rules authoritative in the legacy rows. */
 
 /* ==========================================================================
