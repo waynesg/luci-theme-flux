@@ -28,7 +28,26 @@
   // Bounce to LuCI's sysauth page (the Flux-styled login).  Handle the
   // iframe case by redirecting the top window so we don't render a login
   // form inside the dashboard frame.
+  // Circuit-breaker: if the redirect itself comes back with another 401
+  // (e.g. an auth-gate mismatch between LuCI and flux-api), navigating again
+  // would spin the page in an endless reload loop.  Allow at most one
+  // redirect per 8s per tab, then stop and ask the user to refresh manually.
+  const LOGIN_REDIRECT_KEY = 'flux.login_redirect_ts';
+  const LOGIN_REDIRECT_COOLDOWN = 8000;
+  let lastRedirect = 0;
+  try { lastRedirect = Number(sessionStorage.getItem(LOGIN_REDIRECT_KEY)) || 0; } catch (e) {}
+  let loginWarned = false;
   F.requireLogin = function () {
+    const now = Date.now();
+    if (now - lastRedirect < LOGIN_REDIRECT_COOLDOWN) {
+      if (!loginWarned) {
+        loginWarned = true;
+        if (F.toast) F.toast(F._('登录状态异常，请手动刷新或重新登录'));
+      }
+      return false;
+    }
+    lastRedirect = now;
+    try { sessionStorage.setItem(LOGIN_REDIRECT_KEY, String(now)); } catch (e) {}
     try {
       if (window.top && window.top !== window.self)
         window.top.location.href = LOGIN_URL;
@@ -37,6 +56,7 @@
     } catch (e) {
       window.location.href = LOGIN_URL;
     }
+    return true;
   };
 
   function wave(n, base, amp, phase) {

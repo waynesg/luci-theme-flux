@@ -1518,3 +1518,5 @@ msgstr "Invalid mirror prefix"
 msgid "无法连接更新源，请稍后重试或手动升级"
 msgstr "Cannot reach the update source. Try again later or upgrade manually."
 
+msgid "登录状态异常，请手动刷新或重新登录"
+msgstr "Session error — please refresh or sign in again"

@@ -1,13 +1,23 @@
 #!/bin/sh
-# FLUX_AUTH_GATE_V1
+# FLUX_AUTH_GATE_V2
 # Validate the LuCI session cookie before serving any telemetry JSON.
 # Reads sysauth_http / sysauth_https (cookie path widened to / by deploy).
+# Split on ';' and whitespace: with extra cookies (common on mobile browsers)
+# the old word-splitting parser kept a trailing ';' or missed the cookie
+# entirely, so ubus rejected a valid LuCI session, flux-api returned 401 and
+# the dashboard reloaded /cgi-bin/luci/ -> dashboard -> 401 in a loop.
 FLUX_SID=""
-for __fc in $HTTP_COOKIE; do
+__oldIFS=$IFS
+__nl='
+'
+IFS=$__nl
+for __fc in $(printf '%s' "$HTTP_COOKIE" | tr '; \t\r' '\n\n\n\n'); do
 	case "$__fc" in
 		sysauth_http=*|sysauth_https=*) FLUX_SID=${__fc#*=} ;;
 	esac
 done
+IFS=$__oldIFS
+FLUX_SID=${FLUX_SID#\"}; FLUX_SID=${FLUX_SID%\"}
 FLUX_OK=0
 if [ -n "$FLUX_SID" ]; then
 	FLUX_SESS=$(ubus call session get "{\"ubus_rpc_session\":\"$FLUX_SID\"}" 2>/dev/null)
