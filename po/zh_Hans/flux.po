@@ -1300,8 +1300,8 @@ msgstr "锥形"
 msgid "受限型"
 msgstr "受限型"
 
-msgid "温度占告警阈值 %d°C 的比例"
-msgstr "温度占告警阈值 %d°C 的比例"
+msgid "CPU 温度量程 0-100°C（当前 %d°C）"
+msgstr "CPU 温度量程 0-100°C（当前 %d°C）"
 
 msgid "系统负载模块样式"
 msgstr "系统负载模块样式"
@@ -1425,4 +1425,22 @@ msgstr "%d秒"
 
 msgid "Docker 容器"
 msgstr "Docker 容器"
+
+msgid "已显示 %d 台在线设备"
+msgstr "已显示 %d 台在线设备"
+
+msgid "实时遥测 %s 刷新"
+msgstr "实时遥测 %s 刷新"
+
+msgid "今日合计 %s"
+msgstr "今日合计 %s"
+
+msgid "已显示 %d / %d 台在线设备"
+msgstr "已显示 %d / %d 台在线设备"
+
+msgid "展开剩余 %d 台"
+msgstr "展开剩余 %d 台"
+
+msgid "收起列表"
+msgstr "收起列表"
 

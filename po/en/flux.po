@@ -1302,8 +1302,8 @@ msgstr "Cone"
 msgid "受限型"
 msgstr "Restricted NAT"
 
-msgid "温度占告警阈值 %d°C 的比例"
-msgstr "Share of the %d°C thermal warning threshold"
+msgid "CPU 温度量程 0-100°C（当前 %d°C）"
+msgstr "CPU temperature on a 0-100°C scale (now %d°C)"
 
 msgid "系统负载模块样式"
 msgstr "System Load Style"
@@ -1427,4 +1427,22 @@ msgstr "%ds"
 
 msgid "Docker 容器"
 msgstr "Docker Container"
+
+msgid "已显示 %d 台在线设备"
+msgstr "%d online devices shown"
+
+msgid "实时遥测 %s 刷新"
+msgstr "Live telemetry, %s refresh"
+
+msgid "今日合计 %s"
+msgstr "Today total %s"
+
+msgid "已显示 %d / %d 台在线设备"
+msgstr "Showing %d / %d online devices"
+
+msgid "展开剩余 %d 台"
+msgstr "Show %d more"
+
+msgid "收起列表"
+msgstr "Collapse list"
 

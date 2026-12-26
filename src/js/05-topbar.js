@@ -496,6 +496,18 @@
     return frag;
   }
 
+  /* Split the localized "100% 健康" / "100% OK" into a numeric core and a
+     qualifier so CSS container queries can drop the qualifier (and then the
+     "在线 ·" prefix) on narrow KPI cards without losing bilingual wording. */
+  function okHealthNode() {
+    const word = F.el('span', 'kpi-ok-word');
+    const parts = String(F._('100% 健康') || '100%').trim().split(/\s+/);
+    word.appendChild(F.el('span', 'kpi-ok-pct', parts[0] || '100%'));
+    if (parts.length > 1)
+      word.appendChild(F.el('span', 'kpi-ok-tail', ' ' + parts.slice(1).join(' ')));
+    return word;
+  }
+
   /* ---------- Style A: compact — merged title/value + one info row ------ */
   function buildCompact(card, id, s) {
     const wan = s.wan || {}, cl = clientCounts(s), hw = s.hw || {};
@@ -512,8 +524,11 @@
         /* v3.9.167 — health-aware: amber breathing dot + reconnect copy on a
            dropped upstream, while the rest of the snapshot stays untouched. */
         const down = F.Health && !F.Health.online;
-        first = mk(down ? F._('连接中断 · 正在重连...') : (F._('在线 ·') + ' '), 'is-ok' + (down ? ' is-reconnecting' : ''));
-        if (!down) first.lastChild.appendChild(F.el('span', 'kpi-ok-word', F._('100% 健康')));
+        first = mk(down ? F._('连接中断 · 正在重连...') : '', 'is-ok' + (down ? ' is-reconnecting' : ''));
+        if (!down) {
+          first.lastChild.appendChild(F.el('span', 'kpi-ok-prefix', F._('在线 ·') + ' '));
+          first.lastChild.appendChild(okHealthNode());
+        }
         first.insertBefore(F.el('i', 'fl-dot' + (down ? ' fl-dot-warn' : '')), first.firstChild);
         second = down
           ? foot(F._('等待路由器响应'))
@@ -626,8 +641,12 @@
         cat = F._('网络状态');
         main = F.el('span', 'kpi-d-main sm ' + (down ? 'reconnecting' : 'ok'));
         main.appendChild(F.el('i', 'fl-dot' + (down ? ' fl-dot-warn' : '')));
-        main.appendChild(document.createTextNode(down ? F._('连接中断 · 正在重连...') : (F._('在线 ·') + ' ')));
-        if (!down) main.appendChild(F.el('span', 'kpi-ok-word', F._('100% 健康')));
+        if (down) {
+          main.appendChild(document.createTextNode(F._('连接中断 · 正在重连...')));
+        } else {
+          main.appendChild(F.el('span', 'kpi-ok-prefix', F._('在线 ·') + ' '));
+          main.appendChild(okHealthNode());
+        }
         extra = miniHeartbeat(!!down);
         if (down) {
           bot.textContent = F._('等待路由器响应');
@@ -681,16 +700,17 @@
         }
         bot.textContent = F.fmt(F._('CPU 负载: %s · %d 核'), cpuText, (hw.cores || 4));
         if (hasTemp(s)) {
-          /* Arc = current temperature / thermal warning threshold (flux_telemetry
-             temp_warn when available, 70 °C otherwise); centre shows the rounded
-             temperature in degrees instead of a redundant second percentage. */
-          const tv = Number(hw.temp), tw = Number(hw.tempWarn) || 70;
-          const ratio = Math.min(100, Math.max(0, tv / tw * 100));
-          const arcColor = ratio >= 100 ? 'var(--pill-alert-fg)'
-                         : ratio >= 85  ? 'var(--pill-warn-fg)'
+          /* Fixed 0–100 °C linear scale: 52 °C is 52% of the ring, matching the
+             system-load temperature bar (tempPct = min(100, temp)).  Centre
+             shows rounded degrees; the tooltip names the full scale so the arc
+             is never mistaken for a share of the warning threshold. */
+          const tv = Number(hw.temp);
+          const ratio = Math.min(Math.max(tv, 0), 100);
+          const arcColor = ratio >= 85 ? 'var(--pill-alert-fg)'
+                         : ratio >= 70 ? 'var(--pill-warn-fg)'
                          : 'var(--ok)';
           extra = miniRing(ratio, arcColor, Math.round(tv) + '°',
-            F.fmt(F._('温度占告警阈值 %d°C 的比例'), tw));
+            F.fmt(F._('CPU 温度量程 0-100°C（当前 %d°C）'), Math.round(tv)));
         } else {
           const cpuPct = Number(hw.cpu) || 0;
           extra = miniRing(cpuPct, severityColor(cpuPct, 70, 90));

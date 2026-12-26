@@ -2695,6 +2695,54 @@ body.flux-luci .fl-client-tip-arrow { width: 12px; height: 12px; }
   body.flux-luci .fl-client-divider-more { font-size: 11px; }
 }
 
+/* Embedded hairline page control + single closing hairline (LuCI chrome reset). */
+body.flux-luci .fl-client-more-wrap {
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  margin: 12px 0 4px !important; padding: 0 !important;
+}
+body.flux-luci .fl-client-more-wrap::before,
+body.flux-luci .fl-client-more-wrap::after {
+  content: '' !important; display: block !important; flex: 1 1 auto !important;
+  height: 1px !important; margin: 0 !important; padding: 0 !important;
+  background: var(--grid-line) !important; border: 0 !important;
+}
+body.flux-luci .fl-client-more-wrap.is-hidden { display: none !important; }
+body.flux-luci .fl-client-more-btn {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  flex: none !important; gap: 5px !important;
+  font-size: 11px !important; font-weight: 500 !important; line-height: 1.4 !important;
+  color: #64748b !important; padding: 4px 14px !important; margin: 0 !important;
+  border: none !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important;
+  min-height: 0 !important; height: auto !important; cursor: pointer !important;
+  transition: color .18s ease !important;
+}
+body.flux-luci .fl-client-more-ico {
+  display: block !important; flex: none !important;
+  width: 12px !important; height: 12px !important;
+  transition: transform .18s ease !important;
+}
+body.flux-luci .fl-client-more-btn.is-expanded .fl-client-more-ico {
+  transform: rotate(180deg) !important;
+}
+body.flux-luci .fl-client-more-btn:hover { color: var(--accent) !important; }
+body.flux-luci .fl-client-more-btn:hover .fl-client-more-ico {
+  transform: translateY(1px) !important;
+}
+body.flux-luci .fl-client-more-btn.is-expanded:hover .fl-client-more-ico {
+  transform: rotate(180deg) translateY(1px) !important;
+}
+body.flux-luci .flux-dashboard-footer {
+  border-top: 1px solid var(--grid-line) !important;
+}
+/* Single seam: when the embedded expand bar is shown, its flanking 1px line
+   replaces the footer's own border-top (<=10 devices keeps this one line). */
+body.flux-luci .flux-dashboard-footer.is-seamless {
+  border-top: 0 !important;
+}
+body.flux-luci .fl-clients .fl-tbody > :last-child { border-bottom: 0 !important; }
+body.flux-luci .fl-clients .fl-tbody > .fl-client-divider:last-child { border-top: 0 !important; }
+
 /* ==========================================================================
    v3.9.161 — Third-party plugin page isolation
    OpenClash / PassWall / SSR Plus+ / Docker / iStore and friends ship dense,

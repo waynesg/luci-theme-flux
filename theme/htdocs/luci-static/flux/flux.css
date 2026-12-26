@@ -1298,6 +1298,18 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
 /* Healthy live dot (both densities) matches the emerald health ink. */
 .kpi-d-main.ok > .fl-dot,
 .kpi-c-primary.is-ok > .fl-dot { color: var(--ok); }
+/* Narrow KPI cards degrade the health headline by CARD width rather than
+   viewport: drop the "健康 / OK" qualifier first (leaving "在线 · 100%"),
+   then the "在线 ·" prefix so the emerald "100%" always stays intact while
+   the heartbeat chart keeps its shape. */
+.fl-status-card { container-type: inline-size; }
+@container (max-width: 265px) {
+  .kpi-ok-tail { display: none; }
+  .kpi-d-mid .kpi-d-pulse { flex: 0 1 84px; width: 84px; }
+}
+@container (max-width: 245px) {
+  .kpi-ok-prefix { display: none; }
+}
 
 /* --- Reconnecting state (v3.9.167) -------------------------------------
    A dropped upstream turns the first card's live dot amber with a soft
@@ -2040,6 +2052,111 @@ html[data-mode="dark"] .fl-client-tip { background: rgba(255, 255, 255, 0.02); }
 }
 .fl-client-tip-link:hover { text-decoration: underline; }
 .fl-client-tip-arrow { width: 12px; height: 12px; }
+
+/* Embedded hairline expand/collapse bar under the first PAGE_SIZE rows.
+   Two 1px rules identical to the row divider flank a lightweight label, so
+   the button sits on the seam without capsule chrome — its bottom edge is
+   never glued to a border. --grid-line is #e2e8f0 light and an optical match
+   for rgba(255,255,255,.08) on the dark card. */
+.fl-client-more-wrap {
+  display: flex; align-items: center; justify-content: center;
+  margin: 12px 0 4px;
+}
+.fl-client-more-wrap::before,
+.fl-client-more-wrap::after {
+  content: ''; flex: 1 1 auto; height: 1px;
+  background: var(--grid-line);
+}
+.fl-client-more-wrap.is-hidden { display: none; }
+.fl-client-more-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  flex: none;
+  padding: 4px 14px; margin: 0;
+  font-size: 11px; font-weight: 500; line-height: 1.4;
+  color: #64748b; background: transparent; border: none;
+  box-shadow: none; border-radius: 0; cursor: pointer;
+  transition: color .18s ease;
+}
+.fl-client-more-ico {
+  display: block; flex: none; width: 12px; height: 12px;
+  transition: transform .18s ease;
+}
+.fl-client-more-btn.is-expanded .fl-client-more-ico { transform: rotate(180deg); }
+.fl-client-more-btn:hover { color: var(--accent); }
+.fl-client-more-btn:hover .fl-client-more-ico { transform: translateY(1px); }
+/* After the 180deg flip, +1px local Y reads as 1px upward on screen. */
+.fl-client-more-btn.is-expanded:hover .fl-client-more-ico {
+  transform: rotate(180deg) translateY(1px);
+}
+/* Single closing hairline: the last body element drops its bottom edge so
+   the footer's 1px top border is the only line separating list and footer. */
+.fl-clients .fl-tbody > :last-child { border-bottom: 0; }
+.fl-clients .fl-tbody > .fl-client-divider:last-child { border-top: 0; }
+
+/* Page-bottom footer: one restrained line directly under the last client
+   row, anchored to the bottom of the console.  Fixed slate ink in both
+   modes (light #94a3b8 / dark #64748b), matching the hardware summary's
+   neutral register; the tiny dot keeps the emerald health colour.
+   When the embedded expand bar is visible its flanking hairline IS the
+   single separator, so .is-seamless drops this second border-top. */
+.flux-dashboard-footer {
+  margin: 0 8px;
+  padding: 8px 0 16px;
+  border-top: 1px solid var(--grid-line);
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 10px;
+  font-size: 11px; line-height: 1.2;
+  color: #94a3b8;
+}
+html[data-mode="dark"] .flux-dashboard-footer { color: #64748b; }
+.flux-dashboard-footer.is-seamless { border-top: 0; }
+/* Both sides are self-contained inline-flex units with zero box-model drift:
+   identical line-height, margin, padding and vertical-align keep the dot,
+   status text and GitHub link on one optical axis in both modes. */
+.fl-footer-left,
+.fl-footer-brand {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0; padding: 0; line-height: 1;
+  vertical-align: middle; white-space: nowrap;
+}
+.fl-footer-left { min-width: 0; }
+.fl-footer-text { min-width: 0; margin: 0; padding: 0; vertical-align: middle; }
+.fl-footer-dot {
+  display: block; flex: none; flex-shrink: 0;
+  width: 5px; height: 5px; border-radius: 50%;
+  margin: 0; padding: 0; vertical-align: middle;
+  background: var(--ok);
+}
+.fl-footer-today { font-variant-numeric: tabular-nums; }
+.fl-footer-brand {
+  flex: none; color: inherit; text-decoration: none;
+  transition: color .15s;
+}
+.fl-footer-brand-txt {
+  display: inline-block; margin: 0; padding: 0;
+  line-height: 1; vertical-align: middle;
+}
+.fl-footer-ico {
+  display: block; flex-shrink: 0;
+  width: 13px; height: 13px;
+  margin: 0; padding: 0;
+  line-height: 1; vertical-align: middle;
+  fill: currentColor;
+  transform: translateY(-0.5px);
+}
+.fl-footer-brand:hover { color: #64748b; }
+html[data-mode="dark"] .fl-footer-brand:hover { color: #94a3b8; }
+
+@media (max-width: 639px) {
+  .flux-dashboard-footer {
+    flex-direction: column; gap: 6px; text-align: center; margin: 0;
+  }
+  /* Stacked lines have the full panel width, but the optional today-total
+     can still exceed a 390px phone; allow a clean wrap instead of clipping. */
+  .fl-footer-left { width: 100%; max-width: 100%; justify-content: center; white-space: normal; }
+  .fl-footer-text { max-width: 100%; white-space: normal; }
+  .fl-footer-brand { justify-content: center; }
+}
 
 .fl-empty { padding: 32px; text-align: center; color: var(--faint); }
 

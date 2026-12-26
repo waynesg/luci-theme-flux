@@ -2904,6 +2904,18 @@ window.Flux.accentContrast = function (hex) {
     return frag;
   }
 
+  /* Split the localized "100% 健康" / "100% OK" into a numeric core and a
+     qualifier so CSS container queries can drop the qualifier (and then the
+     "在线 ·" prefix) on narrow KPI cards without losing bilingual wording. */
+  function okHealthNode() {
+    const word = F.el('span', 'kpi-ok-word');
+    const parts = String(F._('100% 健康') || '100%').trim().split(/\s+/);
+    word.appendChild(F.el('span', 'kpi-ok-pct', parts[0] || '100%'));
+    if (parts.length > 1)
+      word.appendChild(F.el('span', 'kpi-ok-tail', ' ' + parts.slice(1).join(' ')));
+    return word;
+  }
+
   /* ---------- Style A: compact — merged title/value + one info row ------ */
   function buildCompact(card, id, s) {
     const wan = s.wan || {}, cl = clientCounts(s), hw = s.hw || {};
@@ -2920,8 +2932,11 @@ window.Flux.accentContrast = function (hex) {
         /* v3.9.167 — health-aware: amber breathing dot + reconnect copy on a
            dropped upstream, while the rest of the snapshot stays untouched. */
         const down = F.Health && !F.Health.online;
-        first = mk(down ? F._('连接中断 · 正在重连...') : (F._('在线 ·') + ' '), 'is-ok' + (down ? ' is-reconnecting' : ''));
-        if (!down) first.lastChild.appendChild(F.el('span', 'kpi-ok-word', F._('100% 健康')));
+        first = mk(down ? F._('连接中断 · 正在重连...') : '', 'is-ok' + (down ? ' is-reconnecting' : ''));
+        if (!down) {
+          first.lastChild.appendChild(F.el('span', 'kpi-ok-prefix', F._('在线 ·') + ' '));
+          first.lastChild.appendChild(okHealthNode());
+        }
         first.insertBefore(F.el('i', 'fl-dot' + (down ? ' fl-dot-warn' : '')), first.firstChild);
         second = down
           ? foot(F._('等待路由器响应'))
@@ -3034,8 +3049,12 @@ window.Flux.accentContrast = function (hex) {
         cat = F._('网络状态');
         main = F.el('span', 'kpi-d-main sm ' + (down ? 'reconnecting' : 'ok'));
         main.appendChild(F.el('i', 'fl-dot' + (down ? ' fl-dot-warn' : '')));
-        main.appendChild(document.createTextNode(down ? F._('连接中断 · 正在重连...') : (F._('在线 ·') + ' ')));
-        if (!down) main.appendChild(F.el('span', 'kpi-ok-word', F._('100% 健康')));
+        if (down) {
+          main.appendChild(document.createTextNode(F._('连接中断 · 正在重连...')));
+        } else {
+          main.appendChild(F.el('span', 'kpi-ok-prefix', F._('在线 ·') + ' '));
+          main.appendChild(okHealthNode());
+        }
         extra = miniHeartbeat(!!down);
         if (down) {
           bot.textContent = F._('等待路由器响应');
@@ -3089,16 +3108,17 @@ window.Flux.accentContrast = function (hex) {
         }
         bot.textContent = F.fmt(F._('CPU 负载: %s · %d 核'), cpuText, (hw.cores || 4));
         if (hasTemp(s)) {
-          /* Arc = current temperature / thermal warning threshold (flux_telemetry
-             temp_warn when available, 70 °C otherwise); centre shows the rounded
-             temperature in degrees instead of a redundant second percentage. */
-          const tv = Number(hw.temp), tw = Number(hw.tempWarn) || 70;
-          const ratio = Math.min(100, Math.max(0, tv / tw * 100));
-          const arcColor = ratio >= 100 ? 'var(--pill-alert-fg)'
-                         : ratio >= 85  ? 'var(--pill-warn-fg)'
+          /* Fixed 0–100 °C linear scale: 52 °C is 52% of the ring, matching the
+             system-load temperature bar (tempPct = min(100, temp)).  Centre
+             shows rounded degrees; the tooltip names the full scale so the arc
+             is never mistaken for a share of the warning threshold. */
+          const tv = Number(hw.temp);
+          const ratio = Math.min(Math.max(tv, 0), 100);
+          const arcColor = ratio >= 85 ? 'var(--pill-alert-fg)'
+                         : ratio >= 70 ? 'var(--pill-warn-fg)'
                          : 'var(--ok)';
           extra = miniRing(ratio, arcColor, Math.round(tv) + '°',
-            F.fmt(F._('温度占告警阈值 %d°C 的比例'), tw));
+            F.fmt(F._('CPU 温度量程 0-100°C（当前 %d°C）'), Math.round(tv)));
         } else {
           const cpuPct = Number(hw.cpu) || 0;
           extra = miniRing(cpuPct, severityColor(cpuPct, 70, 90));
@@ -4503,6 +4523,12 @@ window.Flux.accentContrast = function (hex) {
   'use strict';
 
   let tbody, tabs, panel, flowHead, range7Btn, acctWarn, selectedId = null, drawerTrend = 'live';
+  let footerEl = null, footCount = null, footRate = null, footToday = null;
+  const REPO_URL = 'https://github.com/waynesg/luci-theme-flux';
+  /* Default 10-device page.  listExpanded is panel-lifetime state: routine
+     1s ticks, tab/range switches and search filtering never reset it. */
+  const PAGE_SIZE = 10;
+  let listExpanded = false, moreWrap = null, moreBtn = null, moreLabel = null;
 
   /* Quick-search state (方案二: collapsible magnifier capsule).  The search
      box lives in the panel head, which is built ONCE by clientPanel(); tick
@@ -4782,7 +4808,90 @@ window.Flux.accentContrast = function (hex) {
     scrollShell.appendChild(tbody);
     table.appendChild(scrollShell);
     sec.appendChild(table);
+    moreWrap = F.el('div', 'fl-client-more-wrap');
+    moreBtn = F.el('button', 'fl-client-more-btn');
+    moreBtn.type = 'button';
+    moreLabel = F.el('span', 'fl-client-more-label');
+    moreBtn.appendChild(moreLabel);
+    moreBtn.appendChild(moreChevron());
+    moreBtn.onclick = () => { listExpanded = !listExpanded; renderTable(); };
+    moreWrap.appendChild(moreBtn);
+    sec.appendChild(moreWrap);
+    footerEl = buildFooter();
+    sec.appendChild(footerEl);
     return sec;
+  }
+
+  /* Single-row page-bottom footer under the last client divider.
+     The version is read from the cache-busted ?v= on flux.js, which is
+     driven by /usr/share/flux/version — no second version constant to drift. */
+  function themeVersion() {
+    const scripts = document.scripts || [];
+    for (let i = 0; i < scripts.length; i++) {
+      const src = scripts[i].src || '';
+      const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
+      if (m && /flux\.js/i.test(src)) return m[1];
+    }
+    return '1.1.1';
+  }
+
+  /* 14px GitHub mark, fill:currentColor so it tracks the footer ink and its
+     hover highlight without a separate colour rule. */
+  function githubIcon() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'fl-footer-ico');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '13');
+    svg.setAttribute('height', '13');
+    svg.setAttribute('fill', 'currentColor');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z');
+    path.setAttribute('fill', 'currentColor');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function buildFooter() {
+    const foot = F.el('footer', 'flux-dashboard-footer');
+    const left = F.el('div', 'fl-footer-left');
+    left.appendChild(F.el('i', 'fl-footer-dot'));
+    const text = F.el('span', 'fl-footer-text');
+    footCount = F.el('span', 'fl-footer-count');
+    footRate = F.el('span', 'fl-footer-rate');
+    footToday = F.el('span', 'fl-footer-today');
+    F.add(text, [footCount, footRate, footToday]);
+    left.appendChild(text);
+    const link = F.el('a', 'fl-footer-brand');
+    link.appendChild(githubIcon());
+    link.appendChild(F.el('span', 'fl-footer-brand-txt', 'luci-theme-flux v' + themeVersion()));
+    link.href = REPO_URL;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    F.add(foot, [left, link]);
+    return foot;
+  }
+
+  function updateFooter(s, counts, shownRows, totalRows) {
+    if (!footerEl) return;
+    const shown = (totalRows > PAGE_SIZE && !listExpanded)
+      ? F.fmt(F._('已显示 %d / %d 台在线设备'), Math.min(shownRows, PAGE_SIZE), totalRows)
+      : F.fmt(F._('已显示 %d 台在线设备'), shownRows);
+    if (footCount.textContent !== shown) footCount.textContent = shown;
+    const ms = F.Settings && F.Settings.refreshMs ? F.Settings.refreshMs() : 1000;
+    const rate = (Math.round(ms / 100) / 10) + 's';
+    const live = ' · ' + F.fmt(F._('实时遥测 %s 刷新'), rate);
+    if (footRate.textContent !== live) footRate.textContent = live;
+    let today = '';
+    if (clientRange === 'today') {
+      let sum = 0;
+      (Array.isArray(s.clients) ? s.clients : []).forEach(c => {
+        if (c && c.online) sum += Number(c.today) || 0;
+      });
+      if (sum > 0) today = ' · ' + F.fmt(F._('今日合计 %s'), F.bytes(sum));
+    }
+    if (footToday.textContent !== today) footToday.textContent = today;
   }
 
   /* v3.9.141 — compact wireless access badge.  Only used when hasWireless is
@@ -4983,6 +5092,20 @@ window.Flux.accentContrast = function (hex) {
       plan.push({ key: 'tip:few', kind: 'tip' });
     }
 
+    /* Default 10-device page.  Keep the full row count for the footer and
+       the expand control, then truncate only the rendered slots.  Helpers
+       (recent-offline divider / few-device tip) only appear below 5 rows,
+       so the first PAGE_SIZE slots are always device rows. */
+    const totalRows = plan.filter(slot => slot.kind === 'row').length;
+    if (!listExpanded && totalRows > PAGE_SIZE) {
+      let seen = 0;
+      for (let i = 0; i < plan.length; i++) {
+        if (plan[i].kind === 'row' && ++seen === PAGE_SIZE) { plan.length = i + 1; break; }
+      }
+    }
+    const shownRows = plan.filter(slot => slot.kind === 'row').length;
+    syncMoreButton(totalRows);
+
     if (!plan.length) {
       rowCache.clear();
       tbody.innerHTML = '';
@@ -4998,6 +5121,7 @@ window.Flux.accentContrast = function (hex) {
         tbody.appendChild(F.el('div', 'fl-empty', F._('暂无设备')));
       }
       fitClientRows();
+      updateFooter(s, counts, 0, 0);
       return;
     }
 
@@ -5059,6 +5183,44 @@ window.Flux.accentContrast = function (hex) {
       cell.title = txt !== '--' ? F._('在线时长') + ' ' + txt : '';
     });
     fitClientRows();
+    updateFooter(s, counts, shownRows, totalRows);
+  }
+
+  /* 12x12 linear chevron in its own coordinate space so stroke-width 1.75
+     stays a crisp hairline instead of scaling down inside a 24x24 viewBox. */
+  function moreChevron() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'fl-client-more-ico');
+    svg.setAttribute('viewBox', '0 0 12 12');
+    svg.setAttribute('width', '12');
+    svg.setAttribute('height', '12');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.75');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M2.75 4.5L6 7.75L9.25 4.5');
+    svg.appendChild(path);
+    return svg;
+  }
+
+  /* Embedded hairline control between the visible rows and the footer seam.
+     When visible, its flanking hairline is the only separator above the
+     footer, so the footer drops its own top border (.is-seamless). */
+  function syncMoreButton(totalRows) {
+    if (!moreWrap || !moreBtn) return;
+    const visible = totalRows > PAGE_SIZE;
+    moreWrap.classList.toggle('is-hidden', !visible);
+    if (footerEl) footerEl.classList.toggle('is-seamless', visible);
+    if (!visible) return;
+    const label = listExpanded
+      ? F._('收起列表')
+      : F.fmt(F._('展开剩余 %d 台'), totalRows - PAGE_SIZE);
+    if (moreLabel.textContent !== label) moreLabel.textContent = label;
+    moreBtn.classList.toggle('is-expanded', listExpanded);
   }
 
   /* Compact separator row above the backfilled offline devices.  Reuses a
@@ -5862,6 +6024,12 @@ window.Flux.accentContrast = function (hex) {
     bindSearchShortcut();
     bindClientFit();
     renderTable();
+    document.addEventListener('flux:refreshchange', function () {
+      const s = F.snapshot();
+      if (!footerEl || !s) return;
+      const list = Array.isArray(s.clients) ? s.clients : [];
+      updateFooter(s, { online: list.filter(c => c.online).length });
+    });
   };
   F.renderClients = renderTable;
   F.fitClients = fitClientRows;   // exposed for console/QA verification
