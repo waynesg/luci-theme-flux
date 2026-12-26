@@ -1305,18 +1305,6 @@ msgstr "Restricted NAT"
 msgid "CPU 温度量程 0-100°C（当前 %d°C）"
 msgstr "CPU temperature on a 0-100°C scale (now %d°C)"
 
-msgid "系统负载模块样式"
-msgstr "System Load Style"
-
-msgid "SYSTEM LOAD STYLE"
-msgstr "SYSTEM LOAD STYLE"
-
-msgid "经典条形"
-msgstr "Segment Bars"
-
-msgid "晶体分段"
-msgstr "Micro Rings"
-
 msgid "正常"
 msgstr "Normal"
 
@@ -1343,15 +1331,6 @@ msgstr "Duplex"
 
 msgid "链路速率"
 msgstr "Link Speed"
-
-msgid "环形微图"
-msgstr "Radial Rings"
-
-msgid "全息波纹"
-msgstr "Holographic"
-
-msgid "机甲模块舱"
-msgstr "Mecha Grid"
 
 msgid "核"
 msgstr "Cores"

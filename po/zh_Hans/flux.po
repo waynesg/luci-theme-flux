@@ -1303,18 +1303,6 @@ msgstr "受限型"
 msgid "CPU 温度量程 0-100°C（当前 %d°C）"
 msgstr "CPU 温度量程 0-100°C（当前 %d°C）"
 
-msgid "系统负载模块样式"
-msgstr "系统负载模块样式"
-
-msgid "SYSTEM LOAD STYLE"
-msgstr "SYSTEM LOAD STYLE"
-
-msgid "经典条形"
-msgstr "分段灯条"
-
-msgid "晶体分段"
-msgstr "环形微图"
-
 msgid "正常"
 msgstr "正常"
 
@@ -1341,15 +1329,6 @@ msgstr "双工模式"
 
 msgid "链路速率"
 msgstr "链路速率"
-
-msgid "环形微图"
-msgstr "环形微图"
-
-msgid "全息波纹"
-msgstr "全息波纹"
-
-msgid "机甲模块舱"
-msgstr "机甲模块舱"
 
 msgid "核"
 msgstr "核"

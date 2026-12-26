@@ -69,15 +69,6 @@
 
   var MODES = [['auto', '自动'], ['light', '日间'], ['dark', '夜间']];
   var SCALES = [['0.9', '紧凑'], ['1', '标准'], ['1.1', '舒适'], ['1.2', '大号']];
-  /* System-load module styles.  Raw msgids passed through F._() at render
-     time (see segment()).  The default 'classic' id now renders the 2x2
-     crystal segmented LED bays, keeping existing UCI settings forward-compatible. */
-  var SYSLOAD_STYLES = [
-    ['classic', '细环仪表'],
-    ['rings', '环形微图'],
-    ['holo', '全息波纹'],
-    ['mecha', '机甲模块舱']
-  ];
   /* Global English font — one face is applied to EVERY English glyph and
      digit across the whole theme (top bar, KPI telemetry, chart ticks,
      interface/IP/client tables, nav menu, LuCI forms and the drawer), while
@@ -162,8 +153,7 @@
     cardStyle: 'compact',
     loginEffect: 'fiber',
     density: 'normal',
-    refreshMs: 1000,
-    sysloadStyle: 'classic'
+    refreshMs: 1000
   };
 
   /* ---------- tiny helpers --------------------------------------------- */
@@ -264,7 +254,6 @@
        left in localStorage/uci so the control cannot linger after removal. */
     o.density = 'normal';
     o.refreshMs = oneOf(number(o.refreshMs, 1000, 1000, 5000), [1000, 2000, 5000], 1000);
-    o.sysloadStyle = oneOf(o.sysloadStyle, SYSLOAD_STYLES.map(function (s) { return s[0]; }), 'classic');
     return o;
   }
 
@@ -364,9 +353,6 @@
       document.dispatchEvent(new CustomEvent('flux:refreshchange', { detail: { ms: cfg.refreshMs } }));
     }
     document.dispatchEvent(new CustomEvent('flux:settingschange', { detail: F.Settings.get() }));
-    /* System-load module switches style live (no reload) whenever the saved
-       value changes; the module reads F.Settings.get().sysloadStyle itself. */
-    document.dispatchEvent(new CustomEvent('flux:sysloadstyle', { detail: { style: cfg.sysloadStyle } }));
   }
 
   /* A user edit marks the session dirty so a late UCI fetch cannot roll it
@@ -478,9 +464,7 @@
       loginpulse: cfg.loginPulse ? '1' : '0',
       fontscale: String(cfg.fontScale),
       refreshms: String(cfg.refreshMs),
-      density: cfg.density,
-      sysload_style: cfg.sysloadStyle,
-      sysloadstyle: cfg.sysloadStyle
+      density: cfg.density
     };
   }
 
@@ -545,8 +529,6 @@
     if (cs === 'compact' || cs === 'detailed') p.cardStyle = cs;
     var le = s.login_effect || s.logineffect || s.loginEffect;
     if (le) p.loginEffect = le;
-    var ss = s.sysload_style || s.sysloadstyle || s.sysloadStyle;
-    if (ss) p.sysloadStyle = ss;
 
     var defs = F.CARD_DEFS || [];
     function parseIds(v) {
@@ -1051,16 +1033,6 @@
     kpiField.classList.add('fl-set-kpi-field');
     s1.appendChild(kpiField);
 
-    /* System-load module style — 4 segment buttons, live swap inside a
-       fixed-footprint container.  Uses generic fl-set-seg so it inherits the
-       existing capsule styling; mark('sysload') keeps it in sync. */
-    var sysField = stacked(F._('系统负载模块样式'), F._('SYSTEM LOAD STYLE'),
-      segment('sysload', SYSLOAD_STYLES, cfg.sysloadStyle, function (v) {
-        cfg = sanitize(merge(clone(cfg), { sysloadStyle: v })); commit(true);
-      }));
-    sysField.classList.add('fl-set-sysload-field');
-    s1.appendChild(sysField);
-
     cardsHost = el('div', 'fl-set-cards');
     renderCards();
     s1.appendChild(stacked(F._('顶部状态卡片'),
@@ -1220,7 +1192,6 @@
     mark('scale', cfg.fontScale);
     mark('refresh', cfg.refreshMs);
     mark('loginfx', cfg.loginEffect);
-    mark('sysload', cfg.sysloadStyle);
     F.$$('.fl-set-font-btn', wrap).forEach(function (b) {
       b.classList.toggle('is-active', b.getAttribute('data-v') === cfg.hostFont);
     });
