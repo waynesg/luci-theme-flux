@@ -1,6 +1,6 @@
 {
-  "version": "1.1.3",
-  "notes": "移除自定义「系统负载模块样式」四选一功能，系统负载卡片固定为经典灯条布局；修复 jsDelivr 缓存导致的新版本检测滞后；修复一键升级 root 会话校验（兼容 ubus values 结构）。\nRemoved the custom System Load style selector (fixed classic layout restored); guarded update checks against stale jsDelivr CDN caches; fixed one-click upgrade root session validation for ubus values payloads.",
-  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.1.3/luci-theme-flux_1.1.3-r1_all.ipk",
-  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.1.3/luci-theme-flux-1.1.3-r1.apk"
+  "version": "1.1.4",
+  "notes": "修复移动端首页因 Cookie 解析导致 401 的整页反复重载，并加入 8 秒跳转熔断；系统负载温度行新增四档动态副标题，≤75°C 灯条跟随主题副色、>75°C 灯条与文字同步转警示红；修正客户端页脚在线/离线计数口径。\nFixed the mobile full-page reload loop caused by cookie parsing 401s (with an 8s redirect breaker); added a four-band dynamic temperature subtitle, secondary-colour temperature bar at ≤75°C and fixed alert red on bar/value/subtitle above 75°C; corrected client footer online/offline counts.",
+  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.1.4/luci-theme-flux_1.1.4-r1_all.ipk",
+  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.1.4/luci-theme-flux-1.1.4-r1.apk"
 }

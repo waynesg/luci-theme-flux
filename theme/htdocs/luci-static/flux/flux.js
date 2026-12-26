@@ -4852,7 +4852,7 @@ window.Flux.accentContrast = function (hex) {
       const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
       if (m && /flux\.js/i.test(src)) return m[1];
     }
-    return '1.1.3';
+    return '1.1.4';
   }
   F.themeVersion = themeVersion;
 
@@ -8593,7 +8593,7 @@ window.Flux.accentContrast = function (hex) {
   let inflight = null, lastFetch = 0, cached = null, busy = false, currentRes = null;
 
   function currentVersion() {
-    return (F.themeVersion && F.themeVersion()) || '1.1.3';
+    return (F.themeVersion && F.themeVersion()) || '1.1.4';
   }
   function parseVer(v) {
     const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());

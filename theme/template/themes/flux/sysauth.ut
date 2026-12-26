@@ -41,7 +41,7 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 
 	let flux_version = trim(readfile('/usr/share/flux/version') ?? '');
 	if (!match(flux_version, /^[0-9A-Za-z._-]{1,40}$/))
-		flux_version = '1.1.3';
+		flux_version = '1.1.4';
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
