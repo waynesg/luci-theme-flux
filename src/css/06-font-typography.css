@@ -1,105 +1,88 @@
 /* ============================================================
-   luci-theme-flux — Global Display & Telemetry Typography tuning
+   luci-theme-flux — dashboard-scoped font binding + three-role hierarchy
    ------------------------------------------------------------
-   The global font stack (--flux-font-global in 00-tokens.css) makes every
-   English glyph and digit across the theme follow the picked face, while Han
-   glyphs fall through to the system CJK black-body face.  Two of the picked
-   faces are materially WIDER than the default sans:
+   The settings font picker drives --font-display / --font-sans /
+   --font-mono AND --flux-font-global ONLY on #flux-dashboard, so the
+   custom face applies to the dashboard (brand wordmark, KPI cards,
+   titles, buttons, status capsules, system load, physical ports,
+   charts) while all other OpenWrt / LuCI pages stay on --font-system.
 
-     • Orbitron   — aerospace wide-body, wide digits + caps
-     • Silkscreen — 5x7 dot-matrix, near-monospaced but very wide advance
+   Three dense reading zones opt out onto --font-system via the fixed
+   --font-readable-* pair in 06c-readable-locks.css (上网信息 /
+   网络接口状态 / 客户端):
+     --font-readable-sans  --font-system  labels, device names, access
+     --font-readable-mono  --font-system  IP / MAC / rates / totals
+                                          (tabular-nums)
 
-   Without correction their large KPI readouts and table headings can push
-   past a card edge or wrap unexpectedly, especially at <=640px.  This file
-   applies a restrained ~0.92 optical scale (multiplied into the SAME
-   calc(... * var(--font-scale)) ladder used everywhere else, so the font
-   size tier still works) plus tighter tracking ONLY in those two states
-   (html[data-font="..."]), on desktop and phone alike.  All other picks keep
-   the original metrics byte-for-byte.
+   Role hierarchy below still applies to the sitewide face:
+     --font-display  main KPI numeric cores >=16px + brand wordmark
+     --font-mono     addresses, parameters, chart ticks, long digits
+     --font-sans     subtitles, uptime, peaks, units, buttons, menus
    ============================================================ */
 
-/* ---- Orbitron: wide aerospace geometry ------------------------------ */
-html[data-font="orbitron"] .kpi-c-strong {
-  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+/* ---- role defaults: clean sans for reading surfaces ----------------- */
+body, button, input, select, textarea,
+.fl-nav-group, .fl-nav-item, .fl-crumbs, .fl-btn, .fl-chip, .fl-seg,
+.fl-thead, .fl-tr-head, .fl-th, .fl-pill, .fl-set-seg > button,
+.fl-set-fx-grid > button,
+.kpi-c-cat, .kpi-c-secondary, .kpi-d-cat, .kpi-d-bottom,
+.fl-uptime, .fl-agg-metric-foot, .fl-agg-card-title, .fl-agg-legend,
+.fl-agg-live-pill, .fl-agg-core-sub, .fl-agg-today, .fl-agg-online-sub,
+.fl-agg-seg-lab, .fl-agg-seg-val, .fl-agg-seg-title,
+.kpi-d-badge, .fl-agg-seg-badge {
+  font-family: var(--font-sans), var(--font-cjk);
 }
-html[data-font="orbitron"] .kpi-d-main {
-  font-size: calc(17px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="orbitron"] .kpi-d-main.sm {
-  font-size: calc(16px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="orbitron"] .kpi-d-main.conns-value,
-html[data-font="orbitron"] .kpi-d-main.mem-value {
-  font-size: calc(14px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="orbitron"] .fl-uptime,
-html[data-font="orbitron"] .fl-brand-name {
-  letter-spacing: -0.02em !important;
-}
-/* Column headings / pill labels / segmented buttons: tighter tracking so
-   "DOWNLOAD", "PROTOCOL" and range capsules never wrap inside the header. */
-html[data-font="orbitron"] .fl-thead,
-html[data-font="orbitron"] .fl-tr-head,
-html[data-font="orbitron"] .fl-th,
-html[data-font="orbitron"] .fl-chip,
-html[data-font="orbitron"] .fl-seg,
-html[data-font="orbitron"] .fl-pill,
-html[data-font="orbitron"] .fl-set-seg > button,
-html[data-font="orbitron"] .fl-set-fx-grid > button {
-  letter-spacing: -0.01em !important;
+/* Uptime, peaks and captions keep tabular digits for stable ticking. */
+.fl-uptime, .kpi-c-secondary, .kpi-d-bottom,
+.fl-agg-metric-foot, .fl-agg-core-sub, .fl-agg-today {
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---- Silkscreen: dot-matrix, very wide advance ----------------------- */
-html[data-font="silkscreen"] .kpi-c-strong {
-  font-size: calc(14px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="silkscreen"] .kpi-d-main {
-  font-size: calc(17px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="silkscreen"] .kpi-d-main.sm {
-  font-size: calc(16px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="silkscreen"] .kpi-d-main.conns-value,
-html[data-font="silkscreen"] .kpi-d-main.mem-value {
-  font-size: calc(14px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="silkscreen"] .fl-uptime,
-html[data-font="silkscreen"] .fl-brand-name {
-  letter-spacing: -0.02em !important;
-}
-html[data-font="silkscreen"] .fl-thead,
-html[data-font="silkscreen"] .fl-tr-head,
-html[data-font="silkscreen"] .fl-th,
-html[data-font="silkscreen"] .fl-chip,
-html[data-font="silkscreen"] .fl-seg,
-html[data-font="silkscreen"] .fl-pill,
-html[data-font="silkscreen"] .fl-set-seg > button,
-html[data-font="silkscreen"] .fl-set-fx-grid > button {
-  letter-spacing: -0.015em !important;
+/* ---- mono: addresses, parameters, chart ticks, long digits ----------- */
+.mono, .fl-info-val, .fl-dns-pill, .fl-mac-copy, .fl-mac-txt,
+.fl-public-ip, .fl-iface-drawer-kv-val, .fl-conn-row > span,
+.fl-chart-xaxis text, .fl-grid-label,
+.fl-agg-seg-txt.mono, .fl-agg-seg-core, .fl-agg-lat-txt,
+.fl-brand-ver, .kpi-d-ring .kpi-ring-txt,
+.kpi-c-primary.mono, .kpi-d-main.mono,
+.kpi-d-main.conns-value, .kpi-d-main.mem-value,
+.kpi-c-primary.conns-value, .kpi-c-strong.mem-value {
+  font-family: var(--font-mono), var(--font-cjk);
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---- Phone (<=640px): extra shrink so a long value never breaks a 2-up
-       KPI card.  Medium faces are untouched; only the two wide ones scale. */
+/* ---- display: main KPI numeric cores + brand wordmark only ----------- */
+.fl-brand-name,
+.fl-num:not(.fl-num-mono) {
+  font-family: var(--font-display), var(--font-cjk);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+/* Belt-and-braces <14px guard: even if a helper ever emits .fl-num inside
+   a small caption, the display face is swapped out for mono. */
+.kpi-strip[data-card-style="compact"] .fl-num,
+.kpi-c-secondary .fl-num, .kpi-d-bottom .fl-num,
+.kpi-d-badge .fl-num, .fl-agg-seg-val .fl-num,
+.fl-agg-core-sub .fl-num, .fl-agg-today .fl-num,
+.fl-agg-online-sub .fl-num, .fl-agg-lat-txt .fl-num,
+.fl-agg-metric-foot .fl-num, .fl-uptime .fl-num {
+  font-family: var(--font-mono), var(--font-cjk);
+  letter-spacing: 0;
+}
+
+/* ---- Picker optical tuning: wide display faces only ------------------ */
+/* Reading text stays on the native system stack; only display tracking is
+   relaxed for Silkscreen's dot-matrix advance. */
+#flux-dashboard[data-font="silkscreen"] .fl-num:not(.fl-num-mono),
+#flux-dashboard[data-font="silkscreen"] .fl-brand-name {
+  letter-spacing: 0 !important;
+}
+#flux-dashboard[data-font="orbitron"] .fl-brand-name {
+  letter-spacing: .02em !important;
+}
+
+/* ---- Phone (<=640px): wide display digits stay inside 2-up cards ----- */
 @media (max-width: 640px) {
-  html[data-font="orbitron"] .kpi-c-strong,
-  html[data-font="silkscreen"] .kpi-c-strong {
-    font-size: calc(14px * var(--font-scale) * 0.88) !important;
-  }
-  html[data-font="orbitron"] .kpi-d-main,
-  html[data-font="silkscreen"] .kpi-d-main {
-    font-size: calc(17px * var(--font-scale) * 0.88) !important;
-  }
-  html[data-font="orbitron"] .kpi-c-strong,
-  html[data-font="orbitron"] .kpi-d-main,
-  html[data-font="silkscreen"] .kpi-c-strong,
-  html[data-font="silkscreen"] .kpi-d-main {
-    letter-spacing: -0.03em !important;
-  }
-  /* Wide headers on the phone: keep the traffic capsule row on one line. */
-  html[data-font="orbitron"] .fl-traffic .fl-chip,
-  html[data-font="orbitron"] .fl-traffic .fl-seg,
-  html[data-font="silkscreen"] .fl-traffic .fl-chip,
-  html[data-font="silkscreen"] .fl-traffic .fl-seg {
-    letter-spacing: -0.02em !important;
-  }
+  #flux-dashboard[data-font="silkscreen"] .fl-num:not(.fl-num-mono) { letter-spacing: -.02em !important; }
+  #flux-dashboard[data-font="silkscreen"] .fl-brand-name { font-size: 14px !important; }
 }

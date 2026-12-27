@@ -239,17 +239,31 @@ html[data-mode="dark"] .fl-name-row .fl-id-name { color: #F1F5F9; }
 /* Subtitle: system hostname · MAC, 12px / #64748B. */
 .fl-id-sub { font-size: 12px; line-height: 1.35; color: #64748B; word-break: break-all; }
 html[data-mode="dark"] .fl-id-sub { color: #94A3B8; }
-.fl-id-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+/* Status pills below the MAC line — generous padding, pill radius, system sans. */
+.fl-id-tags {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px;
+}
+.fl-id-tags .fl-id-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 999px; box-sizing: border-box;
+  font-family: var(--font-system);
+  font-size: 11px; line-height: 1.2; font-weight: 500;
+  letter-spacing: 0; white-space: nowrap;
+}
+.fl-id-tags .fl-id-badge-dot {
+  width: 6px; height: 6px; flex: none; border-radius: 50%;
+  background: currentColor;
+}
+.fl-id-tags .fl-badge-online.is-offline .fl-id-badge-dot {
+  background: transparent; border: 1.5px solid currentColor;
+  box-sizing: border-box;
+}
 /* Status badges — exact effect colours: green online, neutral access. */
 .fl-id-tags .fl-badge-online {
-  font-size: 11px; font-weight: 600; letter-spacing: .2px;
   color: #059669; background: #ECFDF5; border: 1px solid #D1FAE5;
-  font-family: var(--font-mono);
 }
 .fl-id-tags .fl-badge-access {
-  font-size: 11px; font-weight: 600; letter-spacing: .2px;
   color: #475569; background: #F1F5F9; border: 1px solid #E2E8F0;
-  font-family: var(--font-mono);
 }
 html[data-mode="dark"] .fl-id-tags .fl-badge-online {
   color: #34D399; background: rgba(5, 150, 105, .16); border-color: rgba(52, 211, 153, .28);
@@ -274,9 +288,7 @@ html[data-mode="dark"] .fl-id-tags .fl-badge-online.is-offline {
 }
 /* Lease badge: static lease is highlighted in the theme colour, dynamic is neutral. */
 .fl-id-tags .fl-badge-lease {
-  font-size: 11px; font-weight: 600; letter-spacing: .2px;
   color: #475569; background: #F1F5F9; border: 1px solid #E2E8F0;
-  font-family: var(--font-mono);
 }
 .fl-id-tags .fl-badge-lease.is-static {
   color: var(--theme-primary); background: var(--primary-soft);

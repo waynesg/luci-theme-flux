@@ -3,13 +3,14 @@
   'use strict';
 
   let areaChart, todayChart, weekChart, elRxPeak, elTxPeak, elSummary, trafficSec;
+  let txMiniEl, txScaleArea, txScaleLine, elTxMiniVal;
   let range = '15m', filter = 'both', refresh = true;
   let infoEls = {}, ifaceBody, ifacePill, ifacePillCount, ifaceSec;
   let ifaceDrawer = null, ifaceMask = null, ifaceDrawerBadge = null, ifaceDrawerBody = null;
   /* Zero-placeholder header entry: only the first 4 interfaces live in document
      flow; clicking the header capsule opens a fixed right-hand side drawer
      showing every interface with extended telemetry. */
-  const IFACE_DEFAULT_N = 4;
+  const IFACE_DEFAULT_N = 5;
   let ifaceOpen = false, ifaceCloseTimer = null;
   let ifaceEntries = [];
 
@@ -192,11 +193,56 @@
     F.add(wrap, [areaChart.el, todayChart.el, weekChart.el]);
     sec.appendChild(wrap);
 
+    /* Upload-only subordinate strip directly beneath the main chart: full
+       width and the exact same [92, 990] x-axis window so its timestamps
+       align with the live dual area wave above it. */
+    const G = F.ChartGeom;
+    txMiniEl = F.el('div', 'fl-tx-scale');
+    const txHead = F.el('div', 'fl-tx-scale-head');
+    txHead.appendChild(F.el('span', 'fl-tx-scale-label', F._('上传独立刻度')));
+    elTxMiniVal = F.el('span', 'mono fl-tx-scale-val');
+    txHead.appendChild(elTxMiniVal);
+    const txSvg = G.node('svg', {
+      viewBox: '0 0 1000 44', preserveAspectRatio: 'none',
+      class: 'fl-tx-scale-svg', 'aria-hidden': 'true'
+    });
+    const defs = G.node('defs', {});
+    const grad = G.node('linearGradient', {
+      id: 'fl-tx-scale-grad', x1: 0, y1: 0, x2: 0, y2: 1
+    });
+    grad.appendChild(G.node('stop', { offset: '0%', 'stop-color': 'var(--rate-tx)', 'stop-opacity': .28 }));
+    grad.appendChild(G.node('stop', { offset: '100%', 'stop-color': 'var(--rate-tx)', 'stop-opacity': .02 }));
+    defs.appendChild(grad); txSvg.appendChild(defs);
+    txScaleArea = G.node('path', { fill: 'url(#fl-tx-scale-grad)', stroke: 'none' });
+    txScaleLine = G.node('path', {
+      fill: 'none', stroke: 'var(--rate-tx)', 'stroke-width': '1.6',
+      'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    });
+    txSvg.appendChild(txScaleArea); txSvg.appendChild(txScaleLine);
+    F.add(txMiniEl, [txHead, txSvg]);
+    sec.appendChild(txMiniEl);
+
+    /* Legend + peaks share one compact row below the charts. */
+    const foot = F.el('div', 'fl-chart-foot');
+    const legend = F.el('div', 'fl-chart-legend');
+    const legendItem = (color, label) => {
+      const it = F.el('span', 'fl-chart-legend-item');
+      const sw = F.el('i', 'fl-chart-legend-line');
+      sw.style.background = color;
+      it.appendChild(sw);
+      it.appendChild(document.createTextNode(label));
+      return it;
+    };
+    F.add(legend, [
+      legendItem('var(--rate-rx)', F._('下载')),
+      legendItem('var(--rate-tx)', F._('上传'))
+    ]);
     const peaks = F.el('div', 'fl-peaks');
     elRxPeak = F.el('span', 'mono', '');
     elTxPeak = F.el('span', 'mono', '');
     F.add(peaks, [F.el('span', 'fl-peak-label', F._('峰值下载：')), elRxPeak, F.el('span', 'fl-peak-sep', '·'), F.el('span', 'fl-peak-label', F._('峰值上传：')), elTxPeak]);
-    sec.appendChild(peaks);
+    F.add(foot, [legend, peaks]);
+    sec.appendChild(foot);
     elSummary = F.el('div', 'fl-week-summary', '');
     sec.appendChild(elSummary);
     return sec;
@@ -209,6 +255,7 @@
     todayChart.el.classList.toggle('is-active', range === 'today');
     weekChart.el.classList.toggle('is-active', range === '7d');
     if (trafficSec) trafficSec.classList.toggle('is-week', range === '7d');
+    if (txMiniEl) txMiniEl.hidden = range !== '15m' || filter === 'rx';
 
     if (range === 'today') {
       const b = hourlySeries(s);
@@ -253,6 +300,18 @@
     elRxPeak.textContent = F.rate(s.traffic.peakRx);
     elTxPeak.textContent = F.rate(s.traffic.peakTx);
     elSummary.textContent = '';
+    /* Upload-only scale strip, aligned to the main chart's [92, 990] window. */
+    if (txScaleLine) {
+      const G = F.ChartGeom;
+      const txSeries = G.renderSmooth((s.traffic.tx || []).slice());
+      const txMax = Math.max(0.01, Math.max.apply(null, txSeries.concat([0])) * 1.05);
+      const pts = G.buildSeries(txSeries, txMax, 1000, 44, { l: 92, r: 10, t: 5, b: 5 });
+      const d = pts.length ? G.smoothPath(pts) : '';
+      txScaleLine.setAttribute('d', d);
+      txScaleArea.setAttribute('d', d && pts.length > 1
+        ? `${d}L${pts[pts.length - 1][0]} 44L${pts[0][0]} 44Z` : '');
+      elTxMiniVal.textContent = F.rate(s.tx);
+    }
   }
 
   function infoPanel() {
@@ -279,11 +338,11 @@
       const val = F.el('span', 'fl-info-val mono ' + (cls || '') + (priv ? ' fl-private' : ''));
       row.appendChild(val); infoEls[label] = val; rows.appendChild(row); return val;
     };
-    /* Privacy mode: redact only public/WAN identifiers. The LAN default
-       gateway is a local infrastructure address — keep it legible. */
+    /* Privacy mode: redact WAN-side identifiers including the default
+       gateway and DNS resolvers, so no network topology leaks on screen. */
     addRow('WAN IPv4', '', true);
-    addRow(F._('公网 IPv4'), '', true);
-    addRow(F._('默认网关'), '', false);
+    addRow(F._('公网 IPv4'), '', false);
+    addRow(F._('默认网关'), '', true);
     /* Latency is a live SEVERITY, not a selection: start on the theme's
        secondary link hue and let updateInfo() re-tier it by real thresholds. */
     const lat = F.el('span', 'fl-pill flux-pill-cyan mono', '');
@@ -298,10 +357,12 @@
 
     const v6Row = F.el('div', 'fl-info-row');
     v6Row.appendChild(F.el('span', 'fl-info-label', 'IPv6'));
-    const v6 = F.el('button', 'fl-copy-pill mono', ''); v6.type = 'button'; v6.title = F._('点击复制');
-    v6.onclick = () => F.copy(infoEls['IPv6'].textContent, F._('IPv6 已复制'));
-    v6.appendChild(F.el('span', 'fl-private', ''));
-    v6.appendChild(F.icon('copy', 'fl-ico-sm'));
+    const v6 = F.el('button', 'fl-copy-pill fl-private-copy mono', '');
+    v6.type = 'button'; v6.title = F._('点击复制');
+    v6.onclick = () => F.copy(F.$('span', v6).textContent, F._('IPv6 已复制'), v6);
+    v6.appendChild(F.el('span', 'fl-private-default', ''));
+    v6.appendChild(F.icon('copy', 'fl-ico-sm fl-copy-ico'));
+    v6.appendChild(F.icon('lock', 'fl-ico-sm fl-lock-ico'));
     v6Row.appendChild(v6); infoEls['IPv6'] = v6; rows.appendChild(v6Row);
 
     sec.appendChild(rows);
@@ -350,7 +411,7 @@
       badge.title = F._('运营商内网出口（非独立公网 IP）');
       host.appendChild(badge);
     }
-    const ip = F.el('span', 'fl-public-ip' + (cgnat ? ' is-cgnat' : ''), pub);
+    const ip = F.el('span', 'fl-public-ip fl-private-default' + (cgnat ? ' is-cgnat' : ''), pub);
     host.appendChild(ip);
   }
 
@@ -407,25 +468,41 @@
     }
     latEl.textContent = (!isFinite(ms) || ms <= 0) ? F._('超时') : (s.wan.latency + ' ms');
     const dnsWrap = infoEls[F._('DNS 服务器')];
-    const sig = s.wan.dns.join('|');
+    const dns = s.wan.dns || [];
+    const sig = dns.join('|');
     if (dnsWrap.dataset.sig !== sig) {
-      dnsWrap.dataset.sig = sig; dnsWrap.innerHTML = '';
+      dnsWrap.dataset.sig = sig; dnsWrap.dataset.dnsAll = dns.join('\n'); dnsWrap.innerHTML = '';
       /* Design: exactly two compact IPv4 pills, with the label fully visible.
          Extra resolvers (including IPv6 DNS) remain available in the row
          tooltip — no +N badge, so the value area never pushes into the label. */
-      const dns = s.wan.dns || [];
       const v4 = dns.filter(d => /^\d+\.\d+\.\d+\.\d+$/.test(d));
       const shown = (v4.length ? v4 : dns).slice(0, 2);
-      dnsWrap.title = dns.join('\n');
       shown.forEach(d => {
-        const pill = F.el('span', 'fl-dns-pill mono', d);
-        pill.title = d;
+        const pill = F.el('span', 'fl-dns-pill mono fl-private-default', d);
         dnsWrap.appendChild(pill);
       });
     }
     const v6Text = s.wan.ipv6 || '—';
     F.$('span', infoEls['IPv6']).textContent = v6Text;
-    infoEls['IPv6'].title = F._('点击复制：') + v6Text;
+    syncPrivacyViews();
+  }
+
+  /* Privacy mode: tooltips must not leak blurred gateway/DNS/IPv6 values,
+     and the IPv6 copy pill announces that copying is locked until revealed. */
+  function syncPrivacyViews() {
+    const dnsWrap = infoEls && infoEls[F._('DNS 服务器')];
+    const v6 = infoEls && infoEls['IPv6'];
+    if (dnsWrap) {
+      const locked = F.Privacy && F.Privacy.isLocked(dnsWrap);
+      dnsWrap.title = locked ? '' : (dnsWrap.dataset.dnsAll || '');
+    }
+    if (v6) {
+      const locked = F.Privacy && F.Privacy.isLocked(v6);
+      v6.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      v6.title = locked
+        ? F._('隐私模式下已禁用复制 · 点击显示明文')
+        : F._('点击复制：') + (F.$('span', v6) ? F.$('span', v6).textContent : '');
+    }
   }
 
   function interfacesPanel() {
@@ -511,7 +588,7 @@
        rebinding copy handlers or rebuilding rows. */
     ifaceDrawerBody.addEventListener('click', e => {
       const btn = e.target.closest ? e.target.closest('.fl-copy-pill') : null;
-      if (btn && btn.dataset.copy) F.copy(btn.dataset.copy, F._('已复制'));
+      if (btn && btn.dataset.copy) F.copy(btn.dataset.copy, F._('已复制'), btn);
     });
     document.addEventListener('keydown', e => {
       if (ifaceOpen && e.key === 'Escape') {
@@ -697,12 +774,13 @@
   function drawerCopyRow(tag, addr, priv) {
     const line = F.el('div', 'fl-iface-drawer-addr');
     line.appendChild(F.el('span', 'fl-iface-drawer-addr-tag', tag));
-    const btn = F.el('button', 'fl-copy-pill mono');
+    const btn = F.el('button', 'fl-copy-pill mono' + (priv ? ' fl-private-copy' : ''));
     btn.type = 'button';
     btn.title = F._('点击复制');
     btn.dataset.copy = addr;
     btn.appendChild(F.el('span', priv ? 'fl-private' : '', addr));
-    btn.appendChild(F.icon('copy', 'fl-ico-sm'));
+    btn.appendChild(F.icon('copy', 'fl-ico-sm fl-copy-ico'));
+    if (priv) btn.appendChild(F.icon('lock', 'fl-ico-sm fl-lock-ico'));
     line.appendChild(btn);
     return line;
   }
@@ -857,5 +935,7 @@
       if (!refresh) return;
       updateChart(); updateInfo(); updateIfaces();
     });
+    document.addEventListener('flux:privacy', syncPrivacyViews);
+    document.addEventListener('click', () => setTimeout(syncPrivacyViews, 0));
   };
 })(window.Flux);

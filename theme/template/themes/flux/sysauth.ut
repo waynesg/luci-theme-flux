@@ -41,7 +41,7 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 
 	let flux_version = trim(readfile('/usr/share/flux/version') ?? '');
 	if (!match(flux_version, /^[0-9A-Za-z._-]{1,40}$/))
-		flux_version = '1.1.4';
+		flux_version = '1.2.0';
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
@@ -215,13 +215,9 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 					root.style.setProperty('--accent-shadow', _Y >= 150 ? 'none' : '0 1px 1px rgba(0, 0, 0, .2)');
 				}
 			} catch (e) {}
-			/* Global English font: write the selected face + data-font hook.
-			   --flux-font-global consumes --flux-selected-font and appends the
-			   CJK fallback; --hostname-font stays as a legacy alias. */
-			var hfStack = HOST_FONTS[hostFont] || HOST_FONTS['default'];
-			root.style.setProperty('--flux-selected-font', hfStack);
-			root.style.setProperty('--hostname-font', 'var(--flux-font-global)');
-			root.setAttribute('data-font', hostFont);
+			/* Login page stays on --font-system (system native): the custom
+			   theme font is scoped to #flux-dashboard only, never to login
+			   or other OpenWrt / LuCI pages. */
 			root.setAttribute('data-flux-login-pulse', store('loginPulse', true) === false ? '0' : '1');
 
 			/* Telemetry Crosshair favicon — bake the CURRENT primary/secondary

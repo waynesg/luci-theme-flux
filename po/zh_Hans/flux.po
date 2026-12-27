@@ -171,14 +171,8 @@ msgstr "↓ 当前下载"
 msgid "① 核心数值 / 正文 / CBI 表单：1:1 联动　② 侧栏菜单与二级 Tab：阻尼微调，防折行　③ 徽章 / MAC / 坐标轴：固定 10~11px"
 msgstr "① 核心数值 / 正文 / CBI 表单：1:1 联动　② 侧栏菜单与二级 Tab：阻尼微调，防折行　③ 徽章 / MAC / 坐标轴：固定 10~11px"
 
-msgid "○ 离线"
-msgstr "○ 离线"
-
 msgid "● 在线"
 msgstr "● 在线"
-
-msgid "● 活跃在线"
-msgstr "● 活跃在线"
 
 msgid "✓ 已保存 · /etc/config/dhcp 静态租约已生效"
 msgstr "✓ 已保存 · /etc/config/dhcp 静态租约已生效"
@@ -192,8 +186,8 @@ msgstr "✓ 已删除静态租约并重载 dnsmasq"
 msgid "一体机"
 msgstr "一体机"
 
-msgid "三层联动"
-msgstr "三层联动"
+msgid "所选字体 + 三层联动"
+msgstr "所选字体 + 三层联动"
 
 msgid "上传"
 msgstr "上传"
@@ -222,8 +216,8 @@ msgstr "下载: %s"
 msgid "个人终端"
 msgstr "个人终端"
 
-msgid "全局英文字体"
-msgstr "全局英文字体"
+msgid "全站字体"
+msgstr "全站字体"
 
 msgid "主色"
 msgstr "主色"
@@ -678,9 +672,6 @@ msgstr "更换图标"
 msgid "有线"
 msgstr "有线"
 
-msgid "有线接入"
-msgstr "有线接入"
-
 msgid "有线接入 · %s"
 msgstr "有线接入 · %s"
 
@@ -1131,14 +1122,11 @@ msgstr "静态 IP"
 msgid "静态租约"
 msgstr "静态租约"
 
-msgid "静态租约生效"
-msgstr "静态租约生效"
-
 msgid "静态租约管理"
 msgstr "静态租约管理"
 
-msgid "全站英文、数字与指标统一应用"
-msgstr "全站英文、数字与指标统一应用"
+msgid "全站跟随所选字体 · 上网信息/接口/客户端列表锁定易读字体"
+msgstr "全站跟随所选字体 · 上网信息/接口/客户端列表锁定易读字体"
 
 msgid "顶部状态卡片"
 msgstr "顶部状态卡片"
@@ -1518,3 +1506,129 @@ msgstr "无法连接更新源，请稍后重试或手动升级"
 
 msgid "登录状态异常，请手动刷新或重新登录"
 msgstr "登录状态异常，请手动刷新或重新登录"
+
+msgid "流量主卡 + 状态带"
+msgstr "流量主卡 + 状态带"
+
+msgid "经典双行十卡"
+msgstr "经典双行十卡"
+
+msgid "三段信息卡片"
+msgstr "三段信息卡片"
+
+msgid "聚合模式结构固定，卡片显隐与排序不可调整"
+msgstr "聚合模式结构固定，卡片显隐与排序不可调整"
+
+msgid "隐私模式：已显示明文 · 点击恢复默认模糊"
+msgstr "隐私模式：已显示明文 · 点击恢复默认模糊"
+
+msgid "隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文"
+msgstr "隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文"
+
+msgid "上传独立刻度"
+msgstr "上传独立刻度"
+
+msgid "实时刷新 · 1 秒"
+msgstr "实时刷新 · 1 秒"
+
+msgid "峰值下载 %s"
+msgstr "峰值下载 %s"
+
+msgid "峰值上传 %s"
+msgstr "峰值上传 %s"
+
+msgid "CPU 核心数"
+msgstr "CPU 核心数"
+
+msgid "统一 · %s 负载"
+msgstr "统一 · %s 负载"
+
+msgid "IPv6 已分配"
+msgstr "IPv6 已分配"
+
+msgid "未配置"
+msgstr "未配置"
+
+msgid "已就绪"
+msgstr "已就绪"
+
+msgid "WAN 连接"
+msgstr "WAN 连接"
+
+msgid "%d 台"
+msgstr "%d 台"
+
+msgid "NAT"
+msgstr "NAT"
+
+msgid "WAN"
+msgstr "WAN"
+
+msgid "%d 核"
+msgstr "%d 核"
+
+msgid "隐私模式下已禁用复制 · 请先显示明文"
+msgstr "隐私模式下已禁用复制 · 请先显示明文"
+
+msgid "隐私模式下已禁用复制 · 点击显示明文"
+msgstr "隐私模式下已禁用复制 · 点击显示明文"
+
+msgid "隐私模式下已禁用复制 · 请先显示明文"
+msgstr "隐私模式下已禁用复制 · 请先显示明文"
+
+msgid "隐私模式下已禁用复制 · 点击显示明文"
+msgstr "隐私模式下已禁用复制 · 点击显示明文"
+
+msgid "近 15 分钟 · WAN 重连 %d 次"
+msgstr "近 15 分钟 · WAN 重连 %d 次"
+
+msgid "近 15 分钟网关延迟"
+msgstr "近 15 分钟网关延迟"
+
+msgid "今日合计"
+msgstr "今日合计"
+
+msgid "最活跃"
+msgstr "最活跃"
+
+msgid "最活跃：%s · %s"
+msgstr "最活跃：%s · %s"
+
+msgid "无线"
+msgstr "无线"
+
+msgid "%d° 注意"
+msgstr "%d° 注意"
+
+msgid "%d° 告警"
+msgstr "%d° 告警"
+
+msgid "无温度传感器"
+msgstr "无温度传感器"
+
+msgid "已用 %s"
+msgstr "已用 %s"
+
+msgid "缓存 %s"
+msgstr "缓存 %s"
+
+msgid "已用 + 缓存，其余可用"
+msgstr "已用 + 缓存，其余可用"
+
+msgid "Conn."
+msgstr "连接数"
+
+msgid "GW Lat."
+msgstr "网关延迟"
+
+msgid "Load"
+msgstr "系统负载"
+
+msgid "近 15 分钟"
+msgstr "近 15 分钟"
+
+msgid "近 15 分钟最低 %s°C · 最高 %s°C"
+msgstr "近 15 分钟最低 %s°C · 最高 %s°C"
+
+msgid "%s–%s°C"
+msgstr "%s–%s°C"

@@ -49,13 +49,16 @@
   stroke-width: 1; vector-effect: non-scaling-stroke;
 }
 /* Compact tooltip lives in HTML outside the squashed SVG, so glyphs stay
-   true-to-size and all colours follow the active light/dark token set. */
+   true-to-size and all colours follow the active light/dark token set.
+   Solid opaque face (#ffffff day / #101420 night) + top stacking level keep
+   bars, hover bands and peak labels ("5.2 GB") from bleeding through. */
 .fl-chart-tip {
-  position: absolute; z-index: 6; pointer-events: none;
+  position: absolute; z-index: 30; pointer-events: none; user-select: none;
   min-width: 128px; padding: 7px 9px; border-radius: 10px;
-  background: var(--bg-card); color: var(--text-primary);
-  border: 1px solid var(--chart-grid-line); box-shadow: var(--shadow-pop);
-  font-size: 11px; line-height: 1.5;
+  background: var(--chart-tip-bg, #ffffff); color: var(--text-primary);
+  border: 1px solid var(--chart-tip-border, #cbd5e1);
+  box-shadow: var(--shadow-pop);
+  opacity: 1; font-size: 11px; line-height: 1.5;
 }
 .fl-chart-tip-title {
   color: var(--text-muted); font-family: var(--font-mono);
@@ -121,3 +124,32 @@ html[data-mode="dark"] .fl-area-svg .fl-line.tx {
 .fl-peaks .mono { color: var(--ink); font-weight: 650; }
 .fl-peak-label { color: var(--text-muted); }
 .fl-peak-sep { color: var(--grid-line-strong); }
+
+/* Upload-only subordinate strip: full chart width and the exact same
+   [92, 990] plot window as the 15m area chart above it, so timestamps line
+   up vertically instead of a 120px patch stuck in the corner. */
+.fl-tx-scale { margin-top: 2px; }
+.fl-tx-scale[hidden] { display: none; }
+.fl-tx-scale-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 1% 0 9.2%;
+  font-size: 10px; line-height: 14px; color: var(--text-muted);
+}
+.fl-tx-scale-label { white-space: nowrap; }
+.fl-tx-scale-val { color: var(--rate-tx); font-weight: 650; white-space: nowrap; }
+.fl-tx-scale-svg { width: 100%; height: 26px; display: block; overflow: hidden; }
+
+/* Live-chart legend + peaks share one compact row. */
+.fl-chart-foot {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 6px; font-size: 10.5px; color: var(--text-muted);
+}
+.fl-chart-legend {
+  display: flex; align-items: center; gap: 12px;
+  color: var(--text-muted);
+}
+.fl-chart-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.fl-chart-legend-line {
+  width: 14px; height: 3px; border-radius: 2px; flex: 0 0 auto;
+}
+.fl-chart-foot .fl-peaks { margin-top: 0; }

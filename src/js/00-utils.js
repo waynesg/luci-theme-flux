@@ -67,6 +67,36 @@ window.Flux.accentContrast = function (hex) {
     return parent;
   };
 
+  /* Split a KPI value into numeric core(s) + de-emphasised sans units,
+     prefixes and slashes.  mode='display' puts >=16px core numbers in
+     --font-display (Orbitron), mode='mono' keeps long digit runs and
+     14-15px readouts in --font-mono (JetBrains Mono).  Cached via
+     data-vkey so 1s ticks only rewrite the DOM when text actually changes. */
+  F.valueMarkup = function (el, text, mode) {
+    if (!el) return el;
+    const s = text == null ? '' : String(text);
+    const key = (mode === 'mono' ? 'm' : 'd') + s;
+    if (el.dataset.vkey === key) return el;
+    el.dataset.vkey = key;
+    el.textContent = '';
+    const parts = s.match(/[0-9][0-9,.]*%?|\s*\/\s*|[^0-9/]+/g) || [s];
+    const core = mode === 'mono' ? 'fl-num fl-num-mono' : 'fl-num';
+    let seenNum = false;
+    parts.forEach(p => {
+      if (/^[0-9]/.test(p)) {
+        seenNum = true;
+        el.appendChild(F.el('span', core, p));
+      } else if (/^\s*\/\s*$/.test(p)) {
+        el.appendChild(F.el('span', 'fl-slash', '/'));
+      } else if (!seenNum) {
+        el.appendChild(F.el('span', 'fl-val-prefix', p));
+      } else {
+        el.appendChild(F.el('span', 'fl-unit', p));
+      }
+    });
+    return el;
+  };
+
   /* v3.9.141 — the single render gate for every wireless UI element.  All
      wireless features stay completely dormant (identical wired-only DOM)
      unless a snapshot positively reports hasWireless === true AND at least
@@ -297,6 +327,9 @@ window.Flux.accentContrast = function (hex) {
     'kpi-nat': '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 10h6l-2-2M15 14H9l2 2"/>',
     'kpi-mem': '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11v2M10.5 11v2M14 11v2M17.5 11v2M6 17v2M10 17v2M14 17v2M18 17v2"/>',
     'kpi-load': '<path d="M3 12h3l2-5 3 10 2.5-7 2 4h5.5"/>',
+    /* Stopwatch for gateway latency (round-trip time), distinct from the
+       load waveform used by the system-load segment. */
+    'kpi-gwlat': '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5M12 2.5v3.5M18.2 7.3l1.6-1.6"/>',
     /* Docker container / whale — minimal 24x24 outline matching the 1.6
        stroke device set: stacked shipping containers over a whale hull with
        a small tail fin and eye dot.  Auto-selected for 02:42:* MACs. */
@@ -737,38 +770,90 @@ window.Flux.accentContrast = function (hex) {
     del(k) { try { localStorage.removeItem('flux.' + k); } catch (e) {} }
   };
 
-  /* v3.9.155 — Privacy mode (one-tap redaction for screen sharing).
-     State lives in localStorage and is reflected as a single root class,
-     `fl-privacy`. Sensitive fields carry .fl-private and are blurred by CSS;
-     hovering a field clears the blur for an instant peek. This is a pure
-     presentation layer: no snapshot value is ever altered, so copy/hover and
-     the telemetry data layer stay untouched. Works on both the standalone
-     preview and the LuCI header because both call F.Privacy.apply(). */
+  /* Single source of truth for CPU core count.  flux-api emits board.cores
+     (derived from /proc/cpuinfo via flux-snapshot-native.sh); older snapshots
+     may also expose hw.cores or top-level cpu_cores.  All three core-count
+     readouts (CPU temperature card, system-load card, right-hand load panel)
+     must call this helper so they can never disagree again. */
+  F.cpuCores = function (s) {
+    const pick = v => {
+      const n = Number(v);
+      return isFinite(n) && n >= 1 && n <= 256 ? Math.floor(n) : 0;
+    };
+    return pick(s && s.hw && s.hw.cores)
+      || pick(s && s.board && s.board.cores)
+      || pick(s && s.cpu_cores)
+      || 2;
+  };
+
+  /* Privacy protection — public identifiers and client MACs are blurred
+     BY DEFAULT.  Public IPv4 / IPv6 carry .fl-private-default / .fl-private;
+     client MACs (list column, detail subtitle, MAC copy pill) carry
+     .fl-private-mac.  Clicking a blurred value reveals it in place
+     (.is-revealed) and the header eye button toggles reveal-all vs. default
+     redaction.  filter:blur is purely visual: it never changes an element's
+     layout box, so toggling or refreshing cannot shift the surrounding
+     layout.  No snapshot value is altered, but copy buttons carrying
+     redacted values are locked via F.copy(..., button) until revealed. */
   F.Privacy = {
-    KEY: 'privacy',
+    KEY: 'privacy_reveal',   // true = user revealed every sensitive value
+    MAC_KEY: 'privacy_mac',  // legacy storage key, kept for old bookmarks
     _mem: null,
-    get() {
+    get() {                  // true = reveal-all active
       if (this._mem != null) return this._mem;
       return F.store.get(this.KEY, false) === true;
     },
     set(on) {
-      this._mem = !!on;                 // authoritative even without storage
-      F.store.set(this.KEY, this._mem); // best-effort persistence
+      this._mem = !!on;
+      F.store.set(this.KEY, this._mem);
       this.apply();
     },
     toggle() { this.set(!this.get()); },
+    macDefault() { return true; },
+    setMacDefault() { this.apply(); },
+    /* True when el (or any descendant) still holds a blurred private value.
+       Callers use this to disable copy actions so a redacted address can
+       never be copied from a tooltip, button or drawer row. */
+    isLocked(el) {
+      if (!el || this.get()) return false;
+      const SEL = '.fl-private-default, .fl-private, .fl-private-mac';
+      const list = (el.matches && el.matches(SEL))
+        ? [el]
+        : (el.querySelectorAll ? Array.prototype.slice.call(el.querySelectorAll(SEL)) : []);
+      return list.some(n => !n.classList.contains('is-revealed'));
+    },
+    bindReveal() {
+      if (this._bound) return;
+      this._bound = true;
+      document.addEventListener('click', e => {
+        const t = e.target && e.target.closest
+          ? e.target.closest('.fl-private-default, .fl-private, .fl-private-mac') : null;
+        if (t) t.classList.toggle('is-revealed');
+      });
+    },
     apply() {
-      const on = this.get();
-      document.documentElement.classList.toggle('fl-privacy', on);
+      const revealed = this.get(), macOn = this.macDefault();
+      const root = document.documentElement;
+      root.classList.toggle('fl-privacy-revealed', revealed);
+      root.classList.toggle('fl-privacy-mac', macOn);
+      /* Legacy alias: 'fl-privacy' now means default redaction is active.
+         Only explicitly tagged classes blur (public IP / optional MAC), so
+         LAN IP and gateway remain legible. */
+      root.classList.toggle('fl-privacy', !revealed);
+      this.bindReveal();
       /* Sync every header button regardless of which shell rendered it. */
       F.$$('.fl-privacy-btn').forEach(b => {
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.title = on ? F._('隐私模式：已开启 · 点击关闭（悬停敏感信息可临时查看）') : F._('隐私模式：已关闭 · 点击隐藏 IP / MAC');
+        b.classList.toggle('is-active', revealed);
+        b.setAttribute('aria-pressed', revealed ? 'true' : 'false');
+        b.title = revealed
+          ? F._('隐私模式：已显示明文 · 点击恢复默认模糊')
+          : F._('隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文');
         const old = b.firstChild;
-        if (old) b.replaceChild(F.icon(on ? 'eye-off' : 'eye', null, '1.75', 18), old);
+        if (old) b.replaceChild(F.icon(revealed ? 'eye' : 'eye-off', null, '1.75', 18), old);
       });
-      document.dispatchEvent(new CustomEvent('flux:privacy', { detail: { enabled: on } }));
+      document.dispatchEvent(new CustomEvent('flux:privacy', {
+        detail: { enabled: !revealed, revealed, macDefault: macOn }
+      }));
     },
     init() { this.apply(); }
   };

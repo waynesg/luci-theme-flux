@@ -36,11 +36,11 @@
    (2.2 / 1.5 / 1.75 / 2) and var(--theme-*) colours inline.  Never
    re-assert a blanket stroke-width here — it would flatten the layered
    geometry that keeps the small favicon legible. */
-.fl-brand-name { font-size: 15px; font-family: var(--hostname-font, var(--font-sans)); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.fl-brand-name { font-size: 15px; font-family: var(--font-display), var(--font-cjk); font-weight: 600; letter-spacing: .03em; white-space: nowrap; }
 .fl-brand-ver-wrap { padding: 8px 6px 20px; }
 .fl-brand-ver {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 10.5px; font-family: var(--font-mono); color: var(--fwver-fg);
+  font-size: 10.5px; font-family: var(--font-mono), var(--font-cjk); color: var(--fwver-fg);
   border: 1px solid var(--fwver-line);
   background: var(--fwver-bg);
   padding: 3px 8px; border-radius: 999px; white-space: nowrap;
@@ -145,14 +145,45 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-primary) 12%, transparent);
 }
 
-/* ---- Privacy redaction (one-tap screen-share safe) --------------------
-   Only fields explicitly tagged .fl-private are blurred — names, traffic
-   totals, icons stay crisp so the dashboard remains usable. Hovering a
-   blurred field clears the filter for an instant peek; copy buttons keep
-   working because the underlying text is never modified. */
-html.fl-privacy .fl-private { filter: blur(5px); transition: filter .12s; cursor: help; }
-html.fl-privacy .fl-private:hover,
-html.fl-privacy .fl-private:focus-within { filter: none; cursor: auto; }
+/* ---- Privacy redaction (public IP + client MAC, default on) -----------
+   Public IPv4/IPv6 (.fl-private-default, .fl-private) and client MACs
+   (.fl-private-mac) are blurred by default whenever privacy protection is
+   active — no per-browser option needed.  CSS filter is purely visual and
+   never changes the element's box width, so neither a reveal nor a 1s data
+   tick can shift the surrounding layout.  Hover peeks, click toggles
+   .is-revealed, and the header eye toggles reveal-all.  Copy keeps working
+   because the underlying text is never modified. */
+html:not(.fl-privacy-revealed) .fl-private-default:not(.is-revealed),
+html:not(.fl-privacy-revealed) .fl-private:not(.is-revealed),
+html:not(.fl-privacy-revealed) .fl-private-mac:not(.is-revealed) {
+  filter: blur(5px);
+  transition: filter .12s;
+  cursor: pointer;
+}
+html:not(.fl-privacy-revealed) .fl-private-default:hover,
+html:not(.fl-privacy-revealed) .fl-private:hover,
+html:not(.fl-privacy-revealed) .fl-private-mac:hover,
+html:not(.fl-privacy-revealed) .fl-private-default:focus-within,
+html:not(.fl-privacy-revealed) .fl-private:focus-within,
+html:not(.fl-privacy-revealed) .fl-private-mac:focus-within {
+  filter: none;
+  cursor: auto;
+}
+/* Redacted copy pills swap the copy glyph for a lock so copying is visibly
+   disabled until the value is revealed (F.copy also guards the click). */
+.fl-lock-ico { display: none; }
+html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):not(:has(.is-revealed)) .fl-copy-ico,
+html:not(.fl-privacy-revealed) .fl-mac-copy.fl-private-copy-mac:not(.is-revealed):not(:has(.is-revealed)) .fl-copy-ico {
+  display: none;
+}
+html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):not(:has(.is-revealed)) .fl-lock-ico,
+html:not(.fl-privacy-revealed) .fl-mac-copy.fl-private-copy-mac:not(.is-revealed):not(:has(.is-revealed)) .fl-lock-ico {
+  display: block;
+  opacity: .55;
+}
+html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):not(:has(.is-revealed)) {
+  cursor: pointer;
+}
 
 /* ---------- content canvas ----------
    The main work area is edge-to-edge: it starts exactly at the sidebar's
@@ -239,8 +270,10 @@ html.fl-privacy .fl-private:focus-within { filter: none; cursor: auto; }
      the two right columns grow to ~26.5% each, so `DNS 服务器`, gateway
      latency and interface IPs fit without clipping. */
   grid-template-columns: 1.85fr 1.05fr 1.05fr;
-  /* Content-sized columns: no stretched cell walls hanging below IPv6/VPN0. */
-  align-items: start;
+  /* Stretch all three cells to the shared row height (set by the traffic
+     card with its legend/peak footer) so the panel border-left dividers run
+     unbroken from the top edge down to the bottom seam. */
+  align-items: stretch;
   border-bottom: 0;
 }
 .fl-grid-telemetry > .fl-panel { height: auto; }

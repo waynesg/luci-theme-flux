@@ -111,29 +111,43 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
   background: var(--bg-strip);
   transition: padding .28s ease, background-color .28s ease, border-color .28s ease;
 }
-/* Two balanced rows inside the strip.  Each row is its own grid whose --cols
-   equals the number of cards it holds, so a 4+3 split gives two full-width,
-   left/right edge-aligned rows with no trailing gap.  A single row simply
-   hides the bottom container. */
-.kpi-row {
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
+/* Two INDEPENDENT Flex rows, owned exclusively by compact / detailed modes.
+   Every row fills the strip edge-to-edge with its actual visible cards
+   (flex: 1 1 0), so cancelling cards from the back (5+5 -> 5+4 -> 5+3 ->
+   5+2 -> 5+1) stretches the remaining cards evenly with no trailing slot.
+   Aggregate mode is excluded from every rule here; it uses .fl-agg-* only. */
+.kpi-row-bottom { display: none; }
+.kpi-strip:not([data-card-style="aggregate"]) .kpi-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   gap: 12px;
   align-items: stretch;
   min-width: 0;
 }
-.kpi-row-bottom { display: none; }
-.kpi-row > * { min-width: 0; }
+.kpi-strip:not([data-card-style="aggregate"]) .kpi-row-bottom { display: none; }
+.kpi-strip:not([data-card-style="aggregate"])[data-rows="2"] .kpi-row-bottom { display: flex; }
+.kpi-strip:not([data-card-style="aggregate"]) .kpi-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .kpi-strip[data-card-style="compact"]  { padding: 10px 24px; }
 .kpi-strip[data-card-style="detailed"] { padding: 14px 24px; }
 
-/* Responsive downgrade: fixed column counts regardless of --cols. */
-@media (max-width: 1199px) and (min-width: 768px) {
-  .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Responsive downgrade: wrap at 3-per-row (tablet) / 2-per-row (phone),
+   while flex-grow still stretches the last partial row to full width. */
+@media (max-width: 1199px) and (min-width: 769px) {
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row { flex-wrap: wrap; }
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row > * {
+    flex: 1 1 calc((100% - 25px) / 3);
+  }
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .kpi-strip { gap: 10px; padding-left: 14px; padding-right: 14px; }
-  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row { flex-wrap: wrap; gap: 10px !important; }
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row > * {
+    flex: 1 1 calc((100% - 21px) / 2);
+  }
 }
 
 .fl-status-card {
@@ -181,7 +195,7 @@ html[data-mode="dark"] .fl-status-card {
 /* Status dots (online health / device online) stay green in every palette —
    they signal live state, not the chosen theme accent. */
 .kpi-c-primary .fl-dot { color: var(--ok); }
-.kpi-c-primary.mono { font-family: var(--font-mono); }
+.kpi-c-primary.mono { font-family: var(--font-mono), var(--font-cjk); }
 .kpi-c-primary.is-rx .kpi-c-strong { color: var(--theme-primary); }
 .kpi-c-primary.is-tx .kpi-c-strong { color: var(--theme-secondary); }
 .kpi-c-strong {
@@ -299,7 +313,7 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
    below the load text so it can never truncate "1,474 / 65,535". */
 .kpi-d-main.conns-value { font-size: 14px; letter-spacing: -.03em; }
 .kpi-d-conns-bar { flex: 0 0 4px; width: 100%; height: 4px; }
-.kpi-d-main.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.kpi-d-main.mono { font-family: var(--font-mono), var(--font-cjk); font-variant-numeric: tabular-nums; }
 .kpi-d-main.ok { color: var(--ok); }
 .kpi-d-main.rx { color: var(--theme-primary); }
 .kpi-d-main.tx { color: var(--theme-secondary); }
@@ -328,7 +342,7 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
   transition: stroke-dasharray .45s ease, stroke .25s ease;
 }
 .kpi-ring-txt {
-  fill: var(--ink); font-family: var(--font-mono);
+  fill: var(--ink); font-family: var(--font-mono), var(--font-cjk);
   font-size: 9.5px; font-weight: 700; letter-spacing: -.03em;
   font-variant-numeric: tabular-nums;
 }
@@ -437,25 +451,18 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
 /* KPI label micro-icons never outgrow the 13px text they sit beside. */
 .fl-status-card .fl-ico-sm, .kpi-c-primary .fl-ico-sm, .kpi-d-cat .fl-ico-sm { width: 13px; height: 13px; }
 
-/* ---------- Wide-screen KPI layout (compact vs detailed) --------------
-   [data-kpi-mode] mirrors [data-card-style] and owns the breakpoint switch:
-   compact uses 5x2 from 1280-1919px and a single 10x1 row at >=1920px;
-   detailed stays 5x2 on desktop so badges and subtitles never get crushed. */
-@media (min-width: 1280px) and (max-width: 1599px) {
-  .kpi-strip[data-kpi-mode="compact"] .kpi-row {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
+/* ---------- Wide-screen KPI layout (compact / detailed ONLY) ----------
+   No fixed repeat(5) column count anywhere: both rows are independent Flex
+   rows whose children share the full width by flex: 1 1 0.  Aggregate mode
+   never matches these selectors — its .fl-agg-main-row / .fl-agg-status-band
+   are styled solely in 02b-aggregate.css. */
 @media (min-width: 1200px) {
-  .kpi-strip[data-kpi-mode="detailed"] .kpi-row {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  .kpi-strip[data-kpi-mode="detailed"]:not([data-card-style="aggregate"]) .kpi-row {
+    align-items: stretch;
   }
-  .kpi-strip[data-kpi-mode="detailed"] .kpi-row { align-items: stretch; }
 }
 /* >=1600px: the canvas fills the whole wide/2K/4K screen (no centered
-   1640px cap) and every KPI row stretches edge-to-edge using the JS-published
-   --cols count (9 cards -> 5+4, 10 -> 5+5).  Both rows are full-width, so
-   there is never a trailing empty slot in the bottom-right corner. */
+   1640px cap) and every KPI row still stretches edge-to-edge by Flex. */
 @media (min-width: 1600px) {
   .fl-main { background: var(--bg-strip); }
   .fl-content.main-content[data-kpi-mode="detailed"],
@@ -464,14 +471,13 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
     margin-left: 0 !important;
     margin-right: 0 !important;
   }
-  .kpi-strip[data-kpi-mode] {
+  .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"]) {
     display: flex; flex-direction: column; gap: 12px;
     padding-left: 0; padding-right: 0;
   }
-  .kpi-strip[data-kpi-mode] .kpi-row-top,
-  .kpi-strip[data-rows="2"] .kpi-row-bottom {
-    display: grid !important;
-    grid-template-columns: repeat(var(--cols, 5), minmax(175px, 1fr)) !important;
+  .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"]) .kpi-row-top,
+  .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"])[data-rows="2"] .kpi-row-bottom {
+    display: flex !important;
     gap: 12px !important;
     align-items: stretch;
   }
@@ -497,22 +503,27 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
 .fl-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--theme-primary); transition: width .45s ease; }
 
 /* ---------- info rows ----------
-   Content-sized list: no forced 232px band and no flex:1 stretching, so the
-   card ends right after the IPv6 row with no dead white space underneath. */
+   The info panel stretches to the shared telemetry row height; its six
+   parameter rows divide that height evenly so there is no dead white space
+   under the IPv6 row and the last row aligns with the adjacent columns. */
+.fl-panel.fl-info {
+  display: flex; flex-direction: column;
+  height: 100%; min-height: 0;
+  padding-left: 20px; padding-right: 20px;
+}
 .fl-info-rows {
   display: flex; flex-direction: column;
   justify-content: flex-start !important; align-content: flex-start;
-  height: auto; min-height: 0; flex: 0 0 auto;
+  flex: 1 1 auto; height: auto; min-height: 0;
 }
 /* v3.9.115 — all five cells now share one uniform 18px 20px inset inside
    the continuous panel; the narrower compact columns rely on ellipsis for
    any unusually long WAN/DNS/IPv6 value. */
-.fl-panel.fl-info { padding-left: 20px; padding-right: 20px; }
 .fl-info-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 6px 0 !important; min-height: 32px;
   border-bottom: 1px solid var(--border-hairline);
-  flex: 0 0 auto;
+  flex: 1 1 0;
 }
 .fl-info-row .fl-info-val { letter-spacing: -.02em; }
 .fl-info-row:last-child { border-bottom: 0; }
@@ -581,16 +592,15 @@ html[data-mode="dark"] .fl-dns-pill:hover, html[data-mode="dark"] .fl-copy-pill:
 .fl-copy-pill svg { flex: none; width: 12px; height: 12px; }
 
 /* ---------- interfaces ----------
-   Content-sized flex column (no height:100% / min-height band): ≤5 rows flow
-   naturally and the card ends right under the last interface. Only the >5
-   state (data-scroll="1") caps height and scrolls internally. */
+   Stretch to the shared telemetry row height; up to five rows divide it
+   evenly so the last interface lines up with the info card's IPv6 row. */
 .fl-ifaces {
-  display: flex; flex-direction: column; height: auto;
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
 }
 .fl-iface-rows {
   display: flex; flex-direction: column;
   justify-content: flex-start !important; align-content: flex-start;
-  flex: 0 0 auto; min-height: 0; max-height: none;
+  flex: 1 1 auto; min-height: 0; max-height: none;
   padding-bottom: 4px; /* bottom aligns with the info card's IPv6 row */
   /* v3.9.156 — ≤5 rows: no scroll context at all, so the wheel chains to the
      page. Both axes must stay visible: overflow-x:hidden + overflow-y:visible
@@ -633,7 +643,7 @@ html[data-mode="dark"] .fl-dns-pill:hover, html[data-mode="dark"] .fl-copy-pill:
 /* v3.9.152 — ≤5 rows:每行等分容器高度（min 255px），底边贴合面板底，与左侧
    「上网信息」IPv6 行严丝合缝；4 行时均分填充不显空旷。>5 行：固定 51px
    节奏 + 260px 上限 + 4px 细滚动条，锁高内部滚动。 */
-.fl-iface-rows:not([data-scroll="1"]) .fl-iface-row { min-height: 0; }
+.fl-iface-rows:not([data-scroll="1"]) .fl-iface-row { flex: 1 1 0; min-height: 0; }
 /* v3.9.156 — only strictly >5 rows (JS sets data-scroll="1") may scroll.
    overscroll-behavior:auto keeps native scroll chaining at top/bottom. */
 .fl-iface-rows[data-scroll="1"] { max-height: 236px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }

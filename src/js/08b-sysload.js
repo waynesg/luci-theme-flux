@@ -50,7 +50,7 @@
       cpu: cpu, memPct: memPct, diskPct: diskPct,
       memUsed: h.memUsed || 0, memTotal: h.memTotal || 0,
       diskUsed: h.diskUsed || 0, diskTotal: h.diskTotal || 0,
-      cores: b.cores || 2, arch: b.arch || 'x86_64',
+      cores: F.cpuCores(s), arch: b.arch || 'x86_64',
       hasTemp: hasTemp, temp: temp
     };
   }

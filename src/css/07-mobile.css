@@ -268,9 +268,12 @@
 @media (max-width: 768px) {
   /* ---- 1. Status overview: 2 columns, tighter cards ------------------- */
   .kpi-strip { gap: 8px !important; padding-left: 12px !important; padding-right: 12px !important; }
-  .kpi-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row {
+    display: flex !important; flex-wrap: wrap !important;
     gap: 8px !important;
+  }
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row > * {
+    flex: 1 1 calc((100% - 9px) / 2) !important;
   }
   .fl-status-card { padding: 10px 12px !important; border-radius: 10px !important; }
   /* Main metric numbers settle to 14–15px on a phone (compact .kpi-c-strong
@@ -391,11 +394,43 @@
     align-items: center !important;
     justify-content: space-between !important;
     gap: 8px !important;
+    flex: 0 0 auto !important;
   }
   .fl-info-row .fl-info-val,
   .fl-iface-row .fl-info-val,
-  .fl-iface-row .fl-pill,
   .fl-info-val.fl-public-wrap { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  /* Desktop equal-division fitter relies on a shared grid row height across
+     the telemetry trio.  On a single-column phone there is no shared height,
+     so flex:1 1 0 + min-height:0 collapses each two-line interface row into
+     ~17px and the name, subtitle and status pill overlap.  Let the list and
+     its rows define their own height on phones. */
+  .fl-ifaces { height: auto !important; }
+  .fl-iface-rows,
+  .fl-iface-rows:not([data-scroll="1"]),
+  .fl-iface-rows[data-scroll="1"] {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding-bottom: 0 !important;
+  }
+  .fl-iface-rows[data-scroll="1"] { max-height: 286px !important; overflow-y: auto !important; }
+  .fl-iface-row,
+  .fl-iface-rows:not([data-scroll="1"]) .fl-iface-row,
+  .fl-iface-rows[data-scroll="1"] .fl-iface-row {
+    flex: 0 0 auto !important;
+    min-height: 52px !important;
+    padding: 9px 0 !important;
+    gap: 10px !important;
+  }
+  .fl-iface-left { min-width: 0 !important; overflow: hidden !important; }
+  .fl-iface-left strong { line-height: 1.4 !important; }
+  .fl-iface-sub,
+  .fl-radio-iface-sub { line-height: 1.45 !important; margin-top: 3px !important; }
+  .fl-iface-row > .fl-pill {
+    flex: 0 0 auto !important; white-space: nowrap !important;
+    overflow: visible !important; text-overflow: clip !important;
+  }
 
   /* ---- 5. Client list: headerless compact two-line row cards ---------
      DOM order is [dev, mac, access, rx, tx, total, uptime]; the mac +

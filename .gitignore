@@ -45,7 +45,9 @@ luci-modulecache/
 __pycache__/
 
 # Dev-only artifacts — useful locally, never shipped in the package.
-# Screenshot archive (20 MB) and one-off legacy deploy helpers.
-docs/
+# Keep docs/screenshots/ (README promo & showcase images); ignore the legacy
+# 20 MB screenshot archive and one-off deploy helpers.
+docs/*
+!docs/screenshots/
 deploy-login.sh
 scripts/30_luci-theme-flux

@@ -51,6 +51,8 @@
       publicIpCgnat: true,
       gateway: '198.51.100.1',
       latency: 2,
+      latencyHistory: wave(30, 2.2, 1.6, 0.7),
+      reconnects: 1,
       dns: ['203.0.113.170', '203.0.113.238'],
       ipv6: '2001:db8::991d',
       proto: 'PPPoE', dev: 'eth0', speed: '1000M',
@@ -76,7 +78,8 @@
       { name: 'eth4', role: 'LAN4', speed: 'Disconnected', up: false },
       { name: 'eth5', role: 'LAN5', speed: 'Disconnected', up: false }
     ],
-    hw: { cpu: 4.2, memUsed: 766, memTotal: 4896, diskUsed: 1.2, diskTotal: 4.8, temp: 33.6 },
+    hw: { cpu: 4.2, memUsed: 766, memTotal: 4896, memCached: 690, diskUsed: 1.2, diskTotal: 4.8,
+          temp: 33.6, tempHistory: wave(30, 32.5, 3.2, 1.1) },
     traffic: { rx: [], tx: [], peakRx: 128.4 * 1048576, peakTx: 52.1 * 1048576 },
     clients: seedClients(),
     load: { load1: 0.32, load5: 0.28, load15: 0.25 },
@@ -132,10 +135,13 @@
     data.hw.cpu = +drift(data.hw.cpu, 2.4, 0.4, 62).toFixed(1);
     data.hw.temp = +drift(data.hw.temp, .5, 28, 78).toFixed(1);
     data.hw.memUsed = +drift(data.hw.memUsed, 4, 600, 4400).toFixed(0);
+    data.hw.memCached = +drift(data.hw.memCached, 6, 120, 1400).toFixed(0);
 
     function push(series, val) { series.push(val); if (series.length > 72) series.shift(); }
     push(data.traffic.rx, data.rx / 1048576);
     push(data.traffic.tx, data.tx / 1048576);
+    push(data.wan.latencyHistory, data.wan.latency);
+    push(data.hw.tempHistory, data.hw.temp);
     data.traffic.peakRx = Math.max(data.traffic.peakRx, data.rx);
     data.traffic.peakTx = Math.max(data.traffic.peakTx, data.tx);
 

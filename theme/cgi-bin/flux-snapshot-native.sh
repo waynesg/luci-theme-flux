@@ -176,8 +176,31 @@ else
   printf '%s|%s|%s\n' "$now" "$NAT_TYPE|$NAT_METHOD|$NAT_NOTE" > "$NAT_CACHE" 2>/dev/null
 fi
 
+# WAN reconnect counter: netifd's interface uptime resets whenever the WAN
+# link is re-established.  Persist the last observed uptime + count on tmpfs
+# and bump only on a real drop (>=3s) from an established link, so a jittery
+# sample or a slow polling gap can never inflate the number.
+WAN_UPTIME=$(printf '%s' "$WAN_JSON" | jq -r '.uptime // 0' 2>/dev/null)
+case "$WAN_UPTIME" in ''|*[!0-9]*) WAN_UPTIME=0 ;; esac
+WAN_RECONNECTS=0
+WAN_STATEF=/tmp/flux-wan-uptime
+if [ -f "$WAN_STATEF" ]; then
+	read _ws_ts _ws_up _ws_cnt < "$WAN_STATEF" 2>/dev/null
+	case "$_ws_up" in ''|*[!0-9]*) _ws_up=0 ;; esac
+	case "$_ws_cnt" in ''|*[!0-9]*) _ws_cnt=0 ;; esac
+	WAN_RECONNECTS=$_ws_cnt
+	if [ "$_ws_up" -gt 3 ] && [ "$WAN_UPTIME" -lt $((_ws_up - 3)) ]; then
+		WAN_RECONNECTS=$((_ws_cnt + 1))
+	fi
+fi
+if [ "$WAN_UPTIME" -gt 0 ]; then
+	printf '%s %s %s\n' "$now" "$WAN_UPTIME" "$WAN_RECONNECTS" > "${WAN_STATEF}.tmp" 2>/dev/null
+	mv -f "${WAN_STATEF}.tmp" "$WAN_STATEF" 2>/dev/null
+fi
+
 # gateway latency: one quick ping (cached 30s to keep 1s poll cheap)
 GW_LAT=0
+GW_LAT_FRESH=0
 if [ -n "$WAN_GW" ] && [ -f /tmp/flux-gw-lat ]; then
 	read _gt _gv < /tmp/flux-gw-lat 2>/dev/null
 	if [ -n "$_gt" ] && [ $((now - _gt)) -lt 30 ]; then GW_LAT=${_gv:-0}; fi
@@ -186,7 +209,20 @@ if [ "$GW_LAT" = "0" ] && [ -n "$WAN_GW" ]; then
 	_p=$(ping -c 1 -W 1 "$WAN_GW" 2>/dev/null | sed -n 's/.*time=\([0-9.]*\) ms.*/\1/p' | head -1)
 	case "$_p" in ''|*[!0-9.]*) GW_LAT=0 ;; *) GW_LAT=$_p ;; esac
 	printf '%s %s\n' "$now" "$GW_LAT" > /tmp/flux-gw-lat 2>/dev/null
+	GW_LAT_FRESH=1
 fi
+# 15-minute ring of REAL ping samples (append only when a fresh ping ran).
+LATHIST=/tmp/flux-lat-history
+if [ -f "$LATHIST" ]; then
+	awk -v now="$now" '$1+0 >= now-900 && $2+0 > 0 { print }' "$LATHIST" > "${LATHIST}.tmp" 2>/dev/null
+	mv -f "${LATHIST}.tmp" "$LATHIST" 2>/dev/null
+fi
+if [ "$GW_LAT_FRESH" -eq 1 ] && [ "$GW_LAT" != "0" ]; then
+	printf '%s %s\n' "$now" "$GW_LAT" >> "$LATHIST" 2>/dev/null
+fi
+LAT_HISTORY='[]'
+[ -f "$LATHIST" ] && LAT_HISTORY=$(awk '{ printf "%s%s", (n++ ? "," : "["), $2 } END { if (n) print "]" }' "$LATHIST")
+[ -z "$LAT_HISTORY" ] && LAT_HISTORY='[]'
 
 # ---- rx/tx rate from /proc/net/dev (delta over cached sample) -------------
 IFACE="$WAN_DEV"
@@ -216,6 +252,14 @@ BOARD=$(ubus call system board 2>/dev/null || echo '{}')
 UPTIME=$(printf '%s' "$SYS" | jq -r '.uptime // 0' 2>/dev/null)
 MEM_TOTAL=$(printf '%s' "$SYS" | jq -r '.memory.total // 0' 2>/dev/null)
 MEM_AVAIL=$(printf '%s' "$SYS" | jq -r '.memory.available // 0' 2>/dev/null)
+# Cache readout straight from ubus system info memory (cached + buffered).
+# Leave EMPTY when the firmware does not expose these fields so the UI renders
+# ONLY the used segment instead of inventing a cache figure.
+MEM_CACHE=$(printf '%s' "$SYS" | jq -r '
+  if (.memory|type)=="object" and ((.memory.cached!=null) or (.memory.buffered!=null) or (.memory.buffers!=null))
+  then ((.memory.cached // 0) + (.memory.buffered // .memory.buffers // 0))
+  else empty end' 2>/dev/null)
+case "$MEM_CACHE" in ''|*[!0-9]*) MEM_CACHE="" ;; esac
 MODEL=$(printf '%s' "$BOARD" | jq -r '.model // "OpenWrt Device"' 2>/dev/null)
 RELEASE=$(printf '%s' "$BOARD" | jq -r '.release.description // .release.version // ""' 2>/dev/null)
 HOSTNAME=$(printf '%s' "$BOARD" | jq -r '.hostname // "OpenWrt"' 2>/dev/null)
@@ -285,6 +329,21 @@ for _tz in /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp*_i
 	# Keep the hottest sensor (CPU package) over idle board/acpitz readings.
 	if [ "$TEMP" -eq -1 ] || [ "$_tv" -gt "$TEMP" ]; then TEMP=$_tv; fi
 done
+# 15-minute ring of REAL thermal samples (one every >=25s, no sensor = no data).
+TEMPHIST=/tmp/flux-temp-history
+if [ -f "$TEMPHIST" ]; then
+	awk -v now="$now" '$1+0 >= now-900 && $2+0 > 0 { print }' "$TEMPHIST" > "${TEMPHIST}.tmp" 2>/dev/null
+	mv -f "${TEMPHIST}.tmp" "$TEMPHIST" 2>/dev/null
+fi
+_TLAST=0
+[ -f "$TEMPHIST" ] && _TLAST=$(tail -1 "$TEMPHIST" 2>/dev/null | awk '{print $1}')
+case "$_TLAST" in ''|*[!0-9]*) _TLAST=0 ;; esac
+if [ "$TEMP" -gt 0 ] && [ $((now - _TLAST)) -ge 25 ]; then
+	printf '%s %s\n' "$now" "$TEMP" >> "$TEMPHIST" 2>/dev/null
+fi
+TEMP_HISTORY='[]'
+[ -f "$TEMPHIST" ] && TEMP_HISTORY=$(awk '{ printf "%s%s", (n++ ? "," : "["), $2 } END { if (n) print "]" }' "$TEMPHIST")
+[ -z "$TEMP_HISTORY" ] && TEMP_HISTORY='[]'
 
 # storage (overlay/root)
 STORAGE=$(df -k /overlay 2>/dev/null | tail -1)
@@ -1105,6 +1164,9 @@ jq -n -c \
 	--argjson wanreaderr "$WAN_READ_ERROR" \
 	--argjson ifacereaderr "$IFACE_READ_ERROR" \
 	--argjson gwlat "$GW_LAT" \
+	--argjson lathist "$LAT_HISTORY" \
+	--argjson temphist "$TEMP_HISTORY" \
+	--argjson wanreconnects "$WAN_RECONNECTS" \
 	--arg natpublicip "$NAT_PUBLIC_IP" \
 	--argjson natcgnat "$NAT_CGNAT" \
 	--arg natnote "$NAT_NOTE" \
@@ -1114,6 +1176,7 @@ jq -n -c \
 	--argjson tx "$TXR" \
 	--argjson memt "$MEM_TOTAL" \
 	--argjson mema "$MEM_AVAIL" \
+	--arg memcache "$MEM_CACHE" \
 	--argjson st "${ST_TOTAL:-0}" \
 	--argjson sa "${ST_AVAIL:-0}" \
 	--argjson frs "$ST_RS" \
@@ -1137,6 +1200,7 @@ jq -n -c \
 		cpu_percent: $cpu,
 		load: { load1: $load1, load5: $load5, load15: $load15 },
 		temperature: $temp,
+		temperature_history: $temphist,
 		board: { model: $model, release: $release, hostname: $hostname },
 		settings: { brand_title: $brand, interfaces: $ifaces, iface_read_error: $ifacereaderr },
 		wan: {
@@ -1144,12 +1208,15 @@ jq -n -c \
 			device: $wandev, proto: $wanproto,
 			ip: $wanip, gateway: $wangw,
 			gateway_latency_ms: $gwlat,
+			latency_history: $lathist,
+			reconnects: $wanreconnects,
 			dns: $wandns, ipv6: $wanipv6,
 			read_error: $wanreaderr
 		},
 		latest_rate: { time: $now, rx: $rx, tx: $tx },
 		connections: { count: $cc, max: $cm },
-		memory: { total: $memt, available: $mema, free: $mema },
+		memory: { total: $memt, available: $mema, free: $mema,
+		          cached: (if ($memcache|length)>0 then ($memcache|tonumber) else null end) },
 		storage: { btotal: $st, bavail: $sa, frsize: $frs },
 		nat: { type: $nattype, method: $natmethod, note: $natnote, public_ip: $natpublicip, cgnat: $natcgnat },
 		ports: $ports,

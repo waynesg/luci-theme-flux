@@ -167,13 +167,16 @@
     return { rx: Math.min(w / 2, r / sx), ry: Math.min(h / 2, r / sy) };
   }
   /* Compact HTML tooltip anchored inside .fl-chart-wrap (outside the squashed
-     SVG, so every glyph renders at natural size in both light and dark mode). */
+     SVG, so every glyph renders at natural size in both light and dark mode).
+     `opts` supports side-safe placement: for column charts the tip sits beside
+     the hovered bar instead of over its peak total ("5.2 GB"), flipping away
+     from the container edges on the first/last day. */
   function chartTip(wrap) {
     const tip = F.el('div', 'fl-chart-tip');
     tip.style.display = 'none';
     wrap.appendChild(tip);
     return {
-      show(title, rows, xPx) {
+      show(title, rows, xPx, opts) {
         tip.innerHTML = '';
         tip.appendChild(F.el('div', 'fl-chart-tip-title', title));
         rows.forEach(row => {
@@ -190,10 +193,30 @@
           tip.appendChild(line);
         });
         tip.style.display = 'block';
+        const o = opts || {};
         const w = tip.offsetWidth || 150;
+        const h = tip.offsetHeight || 72;
         const cw = wrap.clientWidth || 320;
-        tip.style.left = Math.max(4, Math.min(cw - w - 4, xPx - w / 2)) + 'px';
-        tip.style.top = '6px';
+        const ch = wrap.clientHeight || 176;
+        const M = 4, GAP = 18;
+        const cx = o.cxPx != null ? o.cxPx : xPx;
+        const halfB = Math.max(0, (o.bwPx || 0) / 2);
+        const rightX = cx + halfB + GAP;
+        const leftX = cx - halfB - GAP - w;
+        const fitsRight = rightX + w <= cw - M;
+        const fitsLeft = leftX >= M;
+        let side = o.side || 'auto';
+        let left;
+        if (side === 'right' && fitsRight) left = rightX;
+        else if (side === 'left' && fitsLeft) left = leftX;
+        else if (side === 'right' && fitsLeft) { side = 'left'; left = leftX; }
+        else if (side === 'left' && fitsRight) { side = 'right'; left = rightX; }
+        else if (fitsRight) { side = 'right'; left = rightX; }
+        else if (fitsLeft) { side = 'left'; left = leftX; }
+        else { side = 'top'; left = cx - w / 2; }
+        tip.style.left = Math.round(F.clamp(left, M, Math.max(M, cw - w - M))) + 'px';
+        tip.style.top = Math.round(o.top != null ? o.top
+          : (side === 'top' ? M : F.clamp((ch - h) / 2, M, Math.max(M, ch - h - M)))) + 'px';
       },
       hide() { tip.style.display = 'none'; }
     };
@@ -329,16 +352,14 @@
     F.add(svg, [areaGroup, lineGroup, peakGroup, xAxis, hoverGroup, hit]);
 
     const tip = chartTip(opts.wrap || svg.parentElement);
-    let last = null;
+    let last = null, hoveredIndex = -1;
 
-    function hoverAt(e) {
-      if (!last) return;
+    function renderHover() {
+      if (!last || hoveredIndex < 0) return;
       const r = svg.getBoundingClientRect();
       if (!r.width) return;
-      const xView = (e.clientX - r.left) / r.width * W;
-      const n = Math.max(1, last.rx.length || last.tx.length);
-      const i = Math.round(F.clamp((xView - pad.l) / plotW, 0, 1) * (n - 1));
-      const x = pad.l + i * plotW / Math.max(1, n - 1);
+      const i = hoveredIndex;
+      const x = pad.l + i * plotW / Math.max(1, Math.max(1, last.rx.length || last.tx.length) - 1);
       const scale = chartScale(svg, W, H);
       hoverGroup.innerHTML = '';
       hoverGroup.appendChild(node('line', {
@@ -349,7 +370,7 @@
         const y = pad.t + (1 - F.clamp(v / last.max, 0, 1)) * plotH;
         hoverGroup.appendChild(node('ellipse', {
           cx: x, cy: y, rx: Math.min(4 / scale.sx, 9), ry: Math.min(4 / scale.sy, 9),
-          fill: 'var(--bg-card)', stroke: color, 'stroke-width': 2,
+          fill: 'var(--chart-tip-bg, #ffffff)', stroke: color, 'stroke-width': 2,
           'vector-effect': 'non-scaling-stroke'
         }));
       };
@@ -363,9 +384,18 @@
       if (last.tx && last.tx.length) rows.push({ label: F._('平均上传'), value: rate(last.tx[i]), color: 'var(--rate-tx)' });
       if (last.rxPeak && last.rxPeak.length) rows.push({ label: F._('峰值下载'), value: rate(last.rxPeak[i]) });
       if (last.txPeak && last.txPeak.length) rows.push({ label: F._('峰值上传'), value: rate(last.txPeak[i]) });
-      tip.show((last.labels && last.labels[i]) || '', rows, (x / W) * r.width);
+      tip.show((last.labels && last.labels[i]) || '', rows, (x / W) * r.width, { top: 6 });
     }
-    function clearHover() { hoverGroup.innerHTML = ''; tip.hide(); }
+    function hoverAt(e) {
+      if (!last) return;
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      const xView = (e.clientX - r.left) / r.width * W;
+      const n = Math.max(1, last.rx.length || last.tx.length);
+      hoveredIndex = Math.round(F.clamp((xView - pad.l) / plotW, 0, 1) * (n - 1));
+      renderHover();
+    }
+    function clearHover() { hoveredIndex = -1; hoverGroup.innerHTML = ''; tip.hide(); }
     svg.addEventListener('mousemove', hoverAt);
     svg.addEventListener('mouseleave', clearHover);
 
@@ -414,6 +444,7 @@
           t.textContent = (payload.labels && payload.labels[i]) || '';
           xAxis.appendChild(t);
         });
+        if (hoveredIndex >= 0) renderHover();
       }
     };
     return api;
@@ -454,11 +485,80 @@
 
     const tip = chartTip(opts.wrap || svg.parentElement);
     let last = null;
+    /* Hover state lives outside update() so the 1s telemetry tick can never
+       clear it.  The hit rect is created once and never rebuilt; refresh only
+       patches bar geometry / total text in place and re-renders the hover
+       overlay from this index with the newest values. */
+    let hoveredIndex = -1, shapeSig = '', dataSig = '', cols = [];
 
+    function setRect(el, x, y, w, h, scale) {
+      const rad = h > 0 ? capsuleRadius(w, h, scale.sx, scale.sy) : { rx: 0, ry: 0 };
+      el.setAttribute('x', x.toFixed(1));
+      el.setAttribute('y', y.toFixed(1));
+      el.setAttribute('width', w.toFixed(1));
+      el.setAttribute('height', Math.max(0, h).toFixed(1));
+      el.setAttribute('rx', rad.rx.toFixed(2));
+      el.setAttribute('ry', rad.ry.toFixed(2));
+    }
+    function buildColumns(n, groupW, bw, labels) {
+      barGroup.innerHTML = ''; labelGroup.innerHTML = ''; xAxis.innerHTML = '';
+      cols = [];
+      for (let i = 0; i < n; i++) {
+        const cx = pad.l + groupW * (i + .5);
+        const col = node('g', { class: 'fl-week-col' });
+        const rxRect = node('rect', { fill: 'url(#flux-week-rx)' });
+        const txRect = node('rect', { fill: 'url(#flux-week-tx)' });
+        F.add(col, [rxRect, txRect]);
+        barGroup.appendChild(col);
+        const pill = node('rect', {
+          width: 66, height: 20, class: 'fl-week-peak-pill'
+        });
+        labelGroup.appendChild(pill);
+        const total = styleTick(node('text', { class: 'fl-week-total' }));
+        total.style.setProperty('font-size', '15px', 'important');
+        labelGroup.appendChild(total);
+        const xl = styleTick(node('text', { class: 'fl-grid-label' }));
+        placeCenteredTick(xl, cx, H - 8, svg, W, H);
+        xl.textContent = labels[i] || '';
+        xAxis.appendChild(xl);
+        cols.push({ col, rxRect, txRect, pill, total, xl });
+      }
+    }
     function clearHover() {
+      hoveredIndex = -1;
       hoverGroup.innerHTML = '';
-      F.$$('.fl-week-col', barGroup).forEach(el => el.classList.remove('is-dim'));
+      cols.forEach(c => c.col.classList.remove('is-dim'));
       tip.hide();
+    }
+    function renderHover() {
+      if (!last || hoveredIndex < 0 || !cols[hoveredIndex]) {
+        hoverGroup.innerHTML = '';
+        tip.hide();
+        return;
+      }
+      const i = hoveredIndex, n = cols.length;
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      const groupW = plotW / n;
+      const cx = pad.l + groupW * (i + .5);
+      const bw = Math.max(8, Math.min(44, groupW * .36));
+      hoverGroup.innerHTML = '';
+      hoverGroup.appendChild(node('rect', {
+        x: pad.l + i * groupW + 2, y: pad.t, width: Math.max(4, groupW - 4), height: plotH,
+        rx: 6, class: 'fl-chart-hover-band'
+      }));
+      cols.forEach((c, k) => c.col.classList.toggle('is-dim', k !== i));
+      const rx = last.rx[i] || 0, tx = last.tx[i] || 0;
+      const cxPx = (cx / W) * r.width, bwPx = (bw / W) * r.width;
+      /* Left-edge days anchor the tip to the right, right-edge days to the
+         left; mid-week prefers the side with room.  The tip sits vertically
+         centred beside the column, clear of the bar and its peak "5.2 GB". */
+      const side = i <= 1 ? 'right' : (i >= n - 2 ? 'left' : 'auto');
+      tip.show((last.dates && last.dates[i]) ? last.dates[i] + ' ' + last.labels[i] : last.labels[i], [
+        { label: F._('下载流量'), value: F.bytes(rx), color: 'var(--rate-rx)', em: false },
+        { label: F._('上传流量'), value: F.bytes(tx), color: 'var(--rate-tx)', em: false },
+        { label: F._('总流量'), value: F.bytes(rx + tx), em: true }
+      ], cxPx, { cxPx, bwPx, side });
     }
     function hoverAt(e) {
       if (!last) return;
@@ -466,23 +566,12 @@
       if (!r.width) return;
       const xView = (e.clientX - r.left) / r.width * W;
       const n = Math.max(1, last.labels.length);
-      const groupW = plotW / n;
-      const i = Math.round(F.clamp((xView - pad.l) / groupW - .5, 0, n - 1));
-      const cx = pad.l + groupW * (i + .5);
-      hoverGroup.innerHTML = '';
-      hoverGroup.appendChild(node('rect', {
-        x: pad.l + i * groupW + 2, y: pad.t, width: Math.max(4, groupW - 4), height: plotH,
-        rx: 6, class: 'fl-chart-hover-band'
-      }));
-      F.$$('.fl-week-col', barGroup).forEach((el, k) => el.classList.toggle('is-dim', k !== i));
-      const rx = last.rx[i] || 0, tx = last.tx[i] || 0;
-      tip.show((last.dates && last.dates[i]) ? last.dates[i] + ' ' + last.labels[i] : last.labels[i], [
-        { label: F._('下载流量'), value: F.bytes(rx), color: 'var(--rate-rx)', em: false },
-        { label: F._('上传流量'), value: F.bytes(tx), color: 'var(--rate-tx)', em: false },
-        { label: F._('总流量'), value: F.bytes(rx + tx), em: true }
-      ], (cx / W) * r.width);
+      hoveredIndex = Math.round(F.clamp((xView - pad.l) / (plotW / n) - .5, 0, n - 1));
+      renderHover();
     }
-    svg.addEventListener('mousemove', hoverAt);
+    hit.addEventListener('mouseenter', hoverAt);
+    hit.addEventListener('mousemove', hoverAt);
+    hit.addEventListener('mouseleave', clearHover);
     svg.addEventListener('mouseleave', clearHover);
 
     const api = {
@@ -491,10 +580,11 @@
       update(payload) {
         const m = payload.max || initMax;
         const rx = payload.rx || [], tx = payload.tx || [], labels = payload.labels || [];
+        const sig = JSON.stringify([rx, tx, labels, payload.dates, payload.peakIndex, m]);
+        if (sig === dataSig) return;
+        dataSig = sig;
         last = { rx, tx, labels, dates: payload.dates, max: m };
         [...yLabels.children].forEach((t, i) => { t.textContent = axisVolume(m - i * m / 4); });
-        barGroup.innerHTML = ''; labelGroup.innerHTML = ''; xAxis.innerHTML = ''; hoverGroup.innerHTML = '';
-        tip.hide();
 
         const n = Math.max(1, labels.length);
         const groupW = plotW / n;
@@ -503,62 +593,44 @@
         const scale = chartScale(svg, W, H);
         /* True 2px visual gap regardless of card width. */
         const gap = Math.min(plotH * .08, 2 / scale.sy);
-
+        const nextShape = n + '|' + labels.join('|');
+        if (nextShape !== shapeSig || cols.length !== n) {
+          shapeSig = nextShape;
+          buildColumns(n, groupW, bw, labels);
+          if (hoveredIndex >= n) hoveredIndex = n - 1;
+        }
         for (let i = 0; i < n; i++) {
+          const c = cols[i];
           const cx = pad.l + groupW * (i + .5);
           const x = cx - bw / 2;
           const total = (rx[i] || 0) + (tx[i] || 0);
           const usable = plotH - gap;
           const hRx = Math.max(total ? 2 / scale.sy : 0, (rx[i] || 0) / m * usable);
           const hTx = Math.max(total ? 2 / scale.sy : 0, (tx[i] || 0) / m * usable);
-          const col = node('g', { class: 'fl-week-col' });
-
-          if (hRx > 0) {
-            const rad = capsuleRadius(bw, hRx, scale.sx, scale.sy);
-            col.appendChild(node('rect', {
-              x: x.toFixed(1), y: (base - hRx).toFixed(1),
-              width: bw.toFixed(1), height: hRx.toFixed(1),
-              rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
-              fill: 'url(#flux-week-rx)'
-            }));
-          }
-          if (hTx > 0) {
-            const yTx = base - hRx - gap - hTx;
-            const rad = capsuleRadius(bw, hTx, scale.sx, scale.sy);
-            col.appendChild(node('rect', {
-              x: x.toFixed(1), y: yTx.toFixed(1),
-              width: bw.toFixed(1), height: hTx.toFixed(1),
-              rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
-              fill: 'url(#flux-week-tx)'
-            }));
-          }
-          barGroup.appendChild(col);
+          setRect(c.rxRect, x, base - hRx, bw, hRx, scale);
+          setRect(c.txRect, x, base - hRx - gap - hTx, bw, hTx, scale);
 
           const top = base - hRx - (hTx > 0 ? gap + hTx : 0);
           const yTotal = Math.max(pad.t - 6, top - 7 / scale.sy);
-          if (i === payload.peakIndex) {
+          const isPeak = i === payload.peakIndex;
+          if (isPeak) {
             /* Soft capsule behind the busiest day's total. */
             const pw = 66, ph = 20;
             const rad = capsuleRadius(pw, ph, scale.sx, scale.sy);
-            labelGroup.appendChild(node('rect', {
-              x: (cx - pw / 2).toFixed(1), y: (yTotal - ph * .78).toFixed(1),
-              width: pw, height: ph, rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
-              class: 'fl-week-peak-pill'
-            }));
+            c.pill.style.display = '';
+            c.pill.setAttribute('x', (cx - pw / 2).toFixed(1));
+            c.pill.setAttribute('y', (yTotal - ph * .78).toFixed(1));
+            c.pill.setAttribute('rx', rad.rx.toFixed(2));
+            c.pill.setAttribute('ry', rad.ry.toFixed(2));
+            c.total.classList.add('is-peak');
+          } else {
+            c.pill.style.display = 'none';
+            c.total.classList.remove('is-peak');
           }
-          const t = styleTick(node('text', {
-            class: 'fl-week-total' + (i === payload.peakIndex ? ' is-peak' : '')
-          }));
-          t.style.setProperty('font-size', '15px', 'important');
-          placeCenteredTick(t, cx, yTotal, svg, W, H);
-          t.textContent = F.bytes(total);
-          labelGroup.appendChild(t);
-
-          const xl = styleTick(node('text', { class: 'fl-grid-label' }));
-          placeCenteredTick(xl, cx, H - 8, svg, W, H);
-          xl.textContent = labels[i] || '';
-          xAxis.appendChild(xl);
+          placeCenteredTick(c.total, cx, yTotal, svg, W, H);
+          c.total.textContent = F.bytes(total);
         }
+        if (hoveredIndex >= 0) renderHover();
       }
     };
     return api;
@@ -599,6 +671,12 @@
         d, stroke: color, 'stroke-width': 1.4, fill: 'none',
         'stroke-linecap': 'round', 'stroke-opacity': .55
       }));
+      svg._fluxPatch = function (series2) {
+        if (series2.length && series2.some(v => v > 0)) return false;
+        const p = svg.querySelector('path');
+        if (p) p.setAttribute('d', `M${PAD_L} ${H - 2.5}L${W - PAD_R} ${H - 2.5}`);
+        return true;
+      };
       return svg;
     }
     const fill = d + `L${pts[pts.length - 1][0]} ${H}L${PAD_L} ${H}Z`;
@@ -610,6 +688,30 @@
     defs.appendChild(g); svg.appendChild(defs);
     svg.appendChild(node('path', { d: fill, fill: `url(#${gid})` }));
     svg.appendChild(node('path', { d: d, stroke: color, 'stroke-width': 1.6, fill: 'none', 'stroke-linecap': 'round' }));
+    /* In-place patch hook for the 1s client-list refresh: updating the
+       existing <path> d attributes avoids rebuilding every row's SVG.
+       Returns false when the flat/idle state changed (caller replaces). */
+    svg._fluxPatch = function (series2, max2) {
+      const allZero2 = !series2.length || series2.every(v => !(v > 0));
+      if ((o.flat === true || allZero2) !== flat) return false;
+      const values2 = flat ? series2.map(() => 0) : series2;
+      const maxV = (o.max > 0) ? o.max : (flat ? 1 : Math.max(1, ...series2) * 1.15);
+      const pts2 = buildSeries(values2, maxV, W, H, { l: PAD_L, r: PAD_R, t: 2, b: 2 });
+      const d2 = flat ? `M${PAD_L} ${H - 2.5}L${W - PAD_R} ${H - 2.5}` : smoothPath(pts2);
+      const paths = svg.querySelectorAll('path');
+      if (flat) {
+        if (paths[0]) paths[0].setAttribute('d', d2);
+      } else {
+        if (paths[0]) paths[0].setAttribute('d', d2 + `L${pts2[pts2.length - 1][0]} ${H}L${PAD_L} ${H}Z`);
+        if (paths[1]) paths[1].setAttribute('d', d2);
+      }
+      return true;
+    };
     return svg;
   };
+
+  /* Shared geometry for subordinate strips: the upload-only scale chart uses
+     the same 1000-unit viewBox and [92, 990] plot window as the 15m area
+     chart, so its timestamps line up vertically with the main axis. */
+  F.ChartGeom = { node, smoothPath, renderSmooth, buildSeries };
 })(window.Flux);

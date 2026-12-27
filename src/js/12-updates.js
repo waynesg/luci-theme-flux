@@ -1,8 +1,9 @@
 /* luci-theme-flux — minimal update check & root-gated one-click upgrade.
    Quiet by default: jsDelivr's static version.json is tried first (no GitHub
-   API rate limit), with the Releases API as fallback.  A 12h localStorage
-   cache keeps dashboard reloads free of network requests; only an explicit
-   "Check for updates" click forces a fresh fetch. */
+   API rate limit), with the Releases API as fallback.  Every fresh page load
+   quietly re-checks so a newly published release lights up the footer badge
+   automatically; only positive "update available" verdicts are cached (12h),
+   and clicking the footer version always forces an immediate re-check. */
 (function (F) {
   'use strict';
 
@@ -24,7 +25,7 @@
   let inflight = null, lastFetch = 0, cached = null, busy = false, currentRes = null;
 
   function currentVersion() {
-    return (F.themeVersion && F.themeVersion()) || '1.1.4';
+    return (F.themeVersion && F.themeVersion()) || '1.2.0';
   }
   function parseVer(v) {
     const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());
@@ -39,14 +40,20 @@
   function readCache() {
     try {
       const o = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      /* Discard the 12h cache when the installed version changed, so an
-         upgrade never keeps reporting the previous check's verdict. */
-      return o && typeof o.checkedAt === 'number' && Date.now() - o.checkedAt <= TTL
+      /* Cache only positive verdicts: an "up to date" result must never
+         suppress automatic detection of a release published afterwards.
+         Discard the cache when the installed version changed, so an upgrade
+         never keeps reporting the previous check's verdict. */
+      return o && o.update && typeof o.checkedAt === 'number'
+        && Date.now() - o.checkedAt <= TTL
         && o.current === currentVersion() ? o : null;
     } catch (e) { return null; }
   }
   function writeCache(o) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(o)); } catch (e) {}
+    try {
+      if (o) localStorage.setItem(CACHE_KEY, JSON.stringify(o));
+      else localStorage.removeItem(CACHE_KEY);
+    } catch (e) {}
   }
   function readMirror() {
     try {
@@ -217,7 +224,7 @@
       }
       const result = buildResult(rel, manager, source);
       result.error = rel ? '' : err;
-      if (rel) writeCache(result);
+      if (rel) writeCache(result.update ? result : null);
       cached = result;
       return decorate(result);
     })().finally(() => { inflight = null; });
@@ -413,11 +420,12 @@
     bind(btn) {
       brandEl = btn;
       badgeEl = btn.querySelector('.fl-footer-update');
-      /* Initial paint uses the 12h cached verdict; only when the cache is
-         absent/expired do we run one quiet CDN-first check after 3s. */
+      /* Paint a cached "update available" badge immediately, then quietly
+         re-check on every fresh page load so new releases appear without a
+         click.  The 3s delay keeps initial dashboard rendering snappy. */
       const c = readCache();
       if (c) decorate(c);
-      else setTimeout(() => { check(false); }, 3000);
+      setTimeout(() => { check(false); }, 3000);
     },
     async open() {
       openOverlay();

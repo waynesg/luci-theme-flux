@@ -51,24 +51,34 @@
 }
 
 :root {
-  /* typography — Global Display & Telemetry Typography -------------------
-     --flux-selected-font holds ONLY the user-picked Latin stack (written by
-     10-settings.js on <html>).  --flux-font-global appends a clean system
-     CJK fallback: Latin/digits render in the picked instrument face while
-     Han glyphs fall through to the crisp native black-body face.  Fonts in
-     the picked stack are ASCII subsets, so any CJK codepoint automatically
-     skips them and lands on PingFang / Hiragino / YaHei. */
-  --flux-selected-font: "Oxanium", "Chakra Petch";
-  --flux-font-global: var(--flux-selected-font), -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  /* Single source of truth for the WHOLE theme: alias the legacy sans/mono
-     tokens onto the global stack so every surface — nav, KPI, chart ticks,
-     IP/MAC tables, LuCI forms, drawer — renders its English + digits in the
-     picked face with no per-selector edits.  Han glyphs still fall through
-     to the crisp CJK black-body face.  tabular-nums (set globally below)
-     keeps live numbers from jittering; "JetBrains Mono · 等宽代码" remains a
-     first-class pick because selecting it makes the global stack monospaced. */
-  --font-sans: var(--flux-font-global);
-  --font-mono: var(--flux-font-global);
+  /* typography — DASHBOARD-SCOPED picker + system-native elsewhere --------
+     --font-system is the fixed native stack for html/body and EVERY
+     non-dashboard surface (sidebar, top/bottom bars, CBI pages, forms,
+     buttons, tables, modals, settings drawer body, login page) in both modes.
+     The selected custom face (Orbitron / Silkscreen / ...) is written by
+     10-settings.js onto #flux-dashboard, plus --font-display on :root for
+     the header brand / model pill and the settings drawer headings only.
+     flux-luci.css whitelists those elements; everything else in OpenWrt /
+     LuCI stays native.  Inside the dashboard, three dense reading zones
+     (上网信息 / 网络接口状态 / 客户端) opt OUT via --font-readable-* below.
+     --font-cjk is appended wherever Latin tokens are ASCII subsets so Han
+     glyphs fall through to the crisp native black-body face. */
+  --font-system: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-display: var(--font-system);
+  --font-mono: var(--font-system);
+  --font-sans: var(--font-system);
+  --font-cjk: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /* Fixed native face for the three dense parameter / list zones.  Never
+     written by JS: switching the dashboard font leaves these zones on the
+     system native stack, with tabular-nums keeping columns stable. */
+  --font-readable-sans: var(--font-system);
+  --font-readable-mono: var(--font-system);
+  /* Picker variable + legacy aliases: defaults are system-native; 10-settings.js
+     overrides these ONLY on #flux-dashboard, never on :root. */
+  --flux-selected-font: var(--font-system);
+  --flux-font-global: var(--font-system);
+  --flux-mono-font: var(--font-system);
+  --hostname-font: var(--font-system);
 
   /* geometry */
   --sidebar-w: 212px;
@@ -189,12 +199,22 @@
   --set-input-bg: #f8fafc;
   /* Chart grid guides — #E2E8F0, identical to structural edges. */
   --chart-grid-line: #e2e8f0;
+  /* Chart hover tooltip: opaque solid surface so bars / peak labels never
+     bleed through, with a crisp edge distinct from the dashed grid guides. */
+  --chart-tip-bg: #ffffff;
+  --chart-tip-border: #cbd5e1;
   --control-line: #cbd5e1;
   --grid-line-strong: #cbd5e1;
   --hover: rgba(15, 23, 42, 0.05);
-  --ok: #059669;
-  --warn: #d97706;
-  --danger: #dc2626;
+  /* Fixed status-semantic palette — green / amber / red, independent of the
+     user's primary/secondary accent and all seven presets.  Legacy aliases
+     --ok/--warn/--danger point here so every consumer stays in sync. */
+  --flux-success: #059669;
+  --flux-warning: #d97706;
+  --flux-danger: #dc2626;
+  --ok: var(--flux-success);
+  --warn: var(--flux-warning);
+  --danger: var(--flux-danger);
 
   /* ---- Status-semantic capsule palette (mode-paired, accent-independent) --
      A badge reports STATE, never SELECTION.  The accent (--theme-primary) is
@@ -380,6 +400,8 @@ html[data-mode="dark"] {
   --set-line: var(--border-subtle);
   --set-input-bg: rgba(148, 163, 184, 0.06);
   --chart-grid-line: rgba(148, 163, 184, 0.15);
+  --chart-tip-bg: #101420;
+  --chart-tip-border: rgba(148, 163, 184, 0.34);
   --control-line: var(--border-strong);
   --grid-line-strong: var(--border-strong);
   --hover: rgba(148, 163, 184, 0.09);
@@ -412,10 +434,13 @@ html[data-mode="dark"] {
   --fwver-fg: var(--theme-secondary);
   --fwver-bg: color-mix(in srgb, var(--theme-secondary) 14%, transparent);
   --fwver-line: color-mix(in srgb, var(--theme-secondary) 34%, transparent);
-  --ok: #34d399;
+  --flux-success: #34d399;
+  --flux-warning: #fbbf24;
+  --flux-danger: #f87171;
+  --ok: var(--flux-success);
   --chart-tick: #94a3b8;
-  --warn: #fbbf24;
-  --danger: #f87171;
+  --warn: var(--flux-warning);
+  --danger: var(--flux-danger);
   --theme-primary: var(--preset-cyan-dark);
   --theme-secondary: var(--preset-cyan-dark2);
   /* Download main curve follows the live accent in BOTH modes. Previously
@@ -471,10 +496,9 @@ html, body { margin: 0; padding: 0; height: 100%; }
 body {
   background: var(--canvas);
   color: var(--ink);
-  /* Global Display & Telemetry Typography: every English glyph and digit on
-     every surface inherits this stack.  CJK falls through to the native
-     black-body face because the picked faces are ASCII subsets. */
-  font-family: var(--flux-font-global);
+  /* Native system face by default across OpenWrt / LuCI.  The custom picker
+     only overrides the role tokens inside #flux-dashboard. */
+  font-family: var(--font-system);
   /* Global tabular numerals: every live rate, percentage, IP and table value
      locks to a fixed digit advance so per-second refreshes never jitter. */
   font-variant-numeric: tabular-nums;
@@ -483,6 +507,9 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
+/* Dashboard scope: the ONLY subtree where the theme font picker is allowed
+   to take effect.  Outside it every LuCI page keeps --font-system. */
+#flux-dashboard { font-family: var(--font-sans), var(--font-cjk); }
 button { font-family: inherit; cursor: pointer; color: inherit; }
 input, select { font-family: inherit; color: inherit; }
 /* --- Global autofill neutralisation -------------------------------------
@@ -510,7 +537,39 @@ html[data-mode="dark"] input:-webkit-autofill:active {
   -webkit-box-shadow: 0 0 0 1000px var(--bg-elevated) inset !important;
   box-shadow: 0 0 0 1000px var(--bg-inset) inset !important;
 }
-.mono { font-family: var(--flux-font-global); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+/* Long digit runs, addresses and telemetry parameters share the mono tier. */
+.mono { font-family: var(--font-mono), var(--font-cjk); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+/* IP / MAC / endpoint identifiers use a dedicated monospace face so hex
+   pairs and dotted quads align cleanly in fixed columns without jitter. */
+.fl-mac-copy, .fl-mac-txt, .fl-dev-sub-txt, .fl-info-val,
+.fl-public-ip, .fl-dns-pill, .fl-iface-drawer-kv-val,
+.fl-conn-row > span { font-family: var(--flux-mono-font); font-variant-numeric: tabular-nums; }
+/* KPI value split: numeric core (display for >=16px, mono for smaller /
+   long strings) + de-emphasised sans unit, prefix and slash. */
+.fl-num, .fl-num-mono {
+  font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fl-num { font-family: var(--font-display), var(--font-cjk); letter-spacing: .03em; }
+.fl-num-mono { font-family: var(--font-mono), var(--font-cjk); letter-spacing: 0; }
+.fl-val-prefix {
+  font-family: var(--font-sans), var(--font-cjk);
+  font-size: .86em; font-weight: 600; opacity: .82; white-space: nowrap;
+}
+.fl-unit, .fl-slash {
+  font-family: var(--font-sans), var(--font-cjk);
+  font-size: .72em; font-weight: 500; opacity: .68;
+  letter-spacing: 0; margin-left: 2px; white-space: nowrap;
+}
+.fl-slash { margin: 0 3px; opacity: .5; }
+/* Danger action styling — fixed red for destructive operations (reboot). */
+.fl-btn-danger, .fl-danger-btn {
+  color: #ffffff !important;
+  background: var(--flux-danger) !important;
+  border-color: var(--flux-danger) !important;
+}
+html[data-mode="dark"] .fl-btn-danger, html[data-mode="dark"] .fl-danger-btn {
+  color: #0f172a !important;
+}
 .fl-ico-sm { width: 13px; height: 13px; flex: none; }
 ::selection { background: var(--primary-soft-2); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -556,11 +615,11 @@ html[data-mode="dark"] input:-webkit-autofill:active {
    (2.2 / 1.5 / 1.75 / 2) and var(--theme-*) colours inline.  Never
    re-assert a blanket stroke-width here — it would flatten the layered
    geometry that keeps the small favicon legible. */
-.fl-brand-name { font-size: 15px; font-family: var(--hostname-font, var(--font-sans)); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.fl-brand-name { font-size: 15px; font-family: var(--font-display), var(--font-cjk); font-weight: 600; letter-spacing: .03em; white-space: nowrap; }
 .fl-brand-ver-wrap { padding: 8px 6px 20px; }
 .fl-brand-ver {
   display: inline-flex; align-items: center; gap: 5px;
-  font-size: 10.5px; font-family: var(--font-mono); color: var(--fwver-fg);
+  font-size: 10.5px; font-family: var(--font-mono), var(--font-cjk); color: var(--fwver-fg);
   border: 1px solid var(--fwver-line);
   background: var(--fwver-bg);
   padding: 3px 8px; border-radius: 999px; white-space: nowrap;
@@ -665,14 +724,45 @@ html[data-mode="dark"] input:-webkit-autofill:active {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-primary) 12%, transparent);
 }
 
-/* ---- Privacy redaction (one-tap screen-share safe) --------------------
-   Only fields explicitly tagged .fl-private are blurred — names, traffic
-   totals, icons stay crisp so the dashboard remains usable. Hovering a
-   blurred field clears the filter for an instant peek; copy buttons keep
-   working because the underlying text is never modified. */
-html.fl-privacy .fl-private { filter: blur(5px); transition: filter .12s; cursor: help; }
-html.fl-privacy .fl-private:hover,
-html.fl-privacy .fl-private:focus-within { filter: none; cursor: auto; }
+/* ---- Privacy redaction (public IP + client MAC, default on) -----------
+   Public IPv4/IPv6 (.fl-private-default, .fl-private) and client MACs
+   (.fl-private-mac) are blurred by default whenever privacy protection is
+   active — no per-browser option needed.  CSS filter is purely visual and
+   never changes the element's box width, so neither a reveal nor a 1s data
+   tick can shift the surrounding layout.  Hover peeks, click toggles
+   .is-revealed, and the header eye toggles reveal-all.  Copy keeps working
+   because the underlying text is never modified. */
+html:not(.fl-privacy-revealed) .fl-private-default:not(.is-revealed),
+html:not(.fl-privacy-revealed) .fl-private:not(.is-revealed),
+html:not(.fl-privacy-revealed) .fl-private-mac:not(.is-revealed) {
+  filter: blur(5px);
+  transition: filter .12s;
+  cursor: pointer;
+}
+html:not(.fl-privacy-revealed) .fl-private-default:hover,
+html:not(.fl-privacy-revealed) .fl-private:hover,
+html:not(.fl-privacy-revealed) .fl-private-mac:hover,
+html:not(.fl-privacy-revealed) .fl-private-default:focus-within,
+html:not(.fl-privacy-revealed) .fl-private:focus-within,
+html:not(.fl-privacy-revealed) .fl-private-mac:focus-within {
+  filter: none;
+  cursor: auto;
+}
+/* Redacted copy pills swap the copy glyph for a lock so copying is visibly
+   disabled until the value is revealed (F.copy also guards the click). */
+.fl-lock-ico { display: none; }
+html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):not(:has(.is-revealed)) .fl-copy-ico,
+html:not(.fl-privacy-revealed) .fl-mac-copy.fl-private-copy-mac:not(.is-revealed):not(:has(.is-revealed)) .fl-copy-ico {
+  display: none;
+}
+html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):not(:has(.is-revealed)) .fl-lock-ico,
+html:not(.fl-privacy-revealed) .fl-mac-copy.fl-private-copy-mac:not(.is-revealed):not(:has(.is-revealed)) .fl-lock-ico {
+  display: block;
+  opacity: .55;
+}
+html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):not(:has(.is-revealed)) {
+  cursor: pointer;
+}
 
 /* ---------- content canvas ----------
    The main work area is edge-to-edge: it starts exactly at the sidebar's
@@ -759,8 +849,10 @@ html.fl-privacy .fl-private:focus-within { filter: none; cursor: auto; }
      the two right columns grow to ~26.5% each, so `DNS 服务器`, gateway
      latency and interface IPs fit without clipping. */
   grid-template-columns: 1.85fr 1.05fr 1.05fr;
-  /* Content-sized columns: no stretched cell walls hanging below IPv6/VPN0. */
-  align-items: start;
+  /* Stretch all three cells to the shared row height (set by the traffic
+     card with its legend/peak footer) so the panel border-left dividers run
+     unbroken from the top edge down to the bottom seam. */
+  align-items: stretch;
   border-bottom: 0;
 }
 .fl-grid-telemetry > .fl-panel { height: auto; }
@@ -1042,29 +1134,43 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
   background: var(--bg-strip);
   transition: padding .28s ease, background-color .28s ease, border-color .28s ease;
 }
-/* Two balanced rows inside the strip.  Each row is its own grid whose --cols
-   equals the number of cards it holds, so a 4+3 split gives two full-width,
-   left/right edge-aligned rows with no trailing gap.  A single row simply
-   hides the bottom container. */
-.kpi-row {
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
+/* Two INDEPENDENT Flex rows, owned exclusively by compact / detailed modes.
+   Every row fills the strip edge-to-edge with its actual visible cards
+   (flex: 1 1 0), so cancelling cards from the back (5+5 -> 5+4 -> 5+3 ->
+   5+2 -> 5+1) stretches the remaining cards evenly with no trailing slot.
+   Aggregate mode is excluded from every rule here; it uses .fl-agg-* only. */
+.kpi-row-bottom { display: none; }
+.kpi-strip:not([data-card-style="aggregate"]) .kpi-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   gap: 12px;
   align-items: stretch;
   min-width: 0;
 }
-.kpi-row-bottom { display: none; }
-.kpi-row > * { min-width: 0; }
+.kpi-strip:not([data-card-style="aggregate"]) .kpi-row-bottom { display: none; }
+.kpi-strip:not([data-card-style="aggregate"])[data-rows="2"] .kpi-row-bottom { display: flex; }
+.kpi-strip:not([data-card-style="aggregate"]) .kpi-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .kpi-strip[data-card-style="compact"]  { padding: 10px 24px; }
 .kpi-strip[data-card-style="detailed"] { padding: 14px 24px; }
 
-/* Responsive downgrade: fixed column counts regardless of --cols. */
-@media (max-width: 1199px) and (min-width: 768px) {
-  .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Responsive downgrade: wrap at 3-per-row (tablet) / 2-per-row (phone),
+   while flex-grow still stretches the last partial row to full width. */
+@media (max-width: 1199px) and (min-width: 769px) {
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row { flex-wrap: wrap; }
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row > * {
+    flex: 1 1 calc((100% - 25px) / 3);
+  }
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .kpi-strip { gap: 10px; padding-left: 14px; padding-right: 14px; }
-  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row { flex-wrap: wrap; gap: 10px !important; }
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row > * {
+    flex: 1 1 calc((100% - 21px) / 2);
+  }
 }
 
 .fl-status-card {
@@ -1112,7 +1218,7 @@ html[data-mode="dark"] .fl-status-card {
 /* Status dots (online health / device online) stay green in every palette —
    they signal live state, not the chosen theme accent. */
 .kpi-c-primary .fl-dot { color: var(--ok); }
-.kpi-c-primary.mono { font-family: var(--font-mono); }
+.kpi-c-primary.mono { font-family: var(--font-mono), var(--font-cjk); }
 .kpi-c-primary.is-rx .kpi-c-strong { color: var(--theme-primary); }
 .kpi-c-primary.is-tx .kpi-c-strong { color: var(--theme-secondary); }
 .kpi-c-strong {
@@ -1230,7 +1336,7 @@ html[data-mode="dark"] .kpi-band-chip.is-on { color: #22d3ee; background: rgba(3
    below the load text so it can never truncate "1,474 / 65,535". */
 .kpi-d-main.conns-value { font-size: 14px; letter-spacing: -.03em; }
 .kpi-d-conns-bar { flex: 0 0 4px; width: 100%; height: 4px; }
-.kpi-d-main.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.kpi-d-main.mono { font-family: var(--font-mono), var(--font-cjk); font-variant-numeric: tabular-nums; }
 .kpi-d-main.ok { color: var(--ok); }
 .kpi-d-main.rx { color: var(--theme-primary); }
 .kpi-d-main.tx { color: var(--theme-secondary); }
@@ -1259,7 +1365,7 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
   transition: stroke-dasharray .45s ease, stroke .25s ease;
 }
 .kpi-ring-txt {
-  fill: var(--ink); font-family: var(--font-mono);
+  fill: var(--ink); font-family: var(--font-mono), var(--font-cjk);
   font-size: 9.5px; font-weight: 700; letter-spacing: -.03em;
   font-variant-numeric: tabular-nums;
 }
@@ -1368,25 +1474,18 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
 /* KPI label micro-icons never outgrow the 13px text they sit beside. */
 .fl-status-card .fl-ico-sm, .kpi-c-primary .fl-ico-sm, .kpi-d-cat .fl-ico-sm { width: 13px; height: 13px; }
 
-/* ---------- Wide-screen KPI layout (compact vs detailed) --------------
-   [data-kpi-mode] mirrors [data-card-style] and owns the breakpoint switch:
-   compact uses 5x2 from 1280-1919px and a single 10x1 row at >=1920px;
-   detailed stays 5x2 on desktop so badges and subtitles never get crushed. */
-@media (min-width: 1280px) and (max-width: 1599px) {
-  .kpi-strip[data-kpi-mode="compact"] .kpi-row {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
+/* ---------- Wide-screen KPI layout (compact / detailed ONLY) ----------
+   No fixed repeat(5) column count anywhere: both rows are independent Flex
+   rows whose children share the full width by flex: 1 1 0.  Aggregate mode
+   never matches these selectors — its .fl-agg-main-row / .fl-agg-status-band
+   are styled solely in 02b-aggregate.css. */
 @media (min-width: 1200px) {
-  .kpi-strip[data-kpi-mode="detailed"] .kpi-row {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  .kpi-strip[data-kpi-mode="detailed"]:not([data-card-style="aggregate"]) .kpi-row {
+    align-items: stretch;
   }
-  .kpi-strip[data-kpi-mode="detailed"] .kpi-row { align-items: stretch; }
 }
 /* >=1600px: the canvas fills the whole wide/2K/4K screen (no centered
-   1640px cap) and every KPI row stretches edge-to-edge using the JS-published
-   --cols count (9 cards -> 5+4, 10 -> 5+5).  Both rows are full-width, so
-   there is never a trailing empty slot in the bottom-right corner. */
+   1640px cap) and every KPI row still stretches edge-to-edge by Flex. */
 @media (min-width: 1600px) {
   .fl-main { background: var(--bg-strip); }
   .fl-content.main-content[data-kpi-mode="detailed"],
@@ -1395,14 +1494,13 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
     margin-left: 0 !important;
     margin-right: 0 !important;
   }
-  .kpi-strip[data-kpi-mode] {
+  .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"]) {
     display: flex; flex-direction: column; gap: 12px;
     padding-left: 0; padding-right: 0;
   }
-  .kpi-strip[data-kpi-mode] .kpi-row-top,
-  .kpi-strip[data-rows="2"] .kpi-row-bottom {
-    display: grid !important;
-    grid-template-columns: repeat(var(--cols, 5), minmax(175px, 1fr)) !important;
+  .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"]) .kpi-row-top,
+  .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"])[data-rows="2"] .kpi-row-bottom {
+    display: flex !important;
     gap: 12px !important;
     align-items: stretch;
   }
@@ -1428,22 +1526,27 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
 .fl-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--theme-primary); transition: width .45s ease; }
 
 /* ---------- info rows ----------
-   Content-sized list: no forced 232px band and no flex:1 stretching, so the
-   card ends right after the IPv6 row with no dead white space underneath. */
+   The info panel stretches to the shared telemetry row height; its six
+   parameter rows divide that height evenly so there is no dead white space
+   under the IPv6 row and the last row aligns with the adjacent columns. */
+.fl-panel.fl-info {
+  display: flex; flex-direction: column;
+  height: 100%; min-height: 0;
+  padding-left: 20px; padding-right: 20px;
+}
 .fl-info-rows {
   display: flex; flex-direction: column;
   justify-content: flex-start !important; align-content: flex-start;
-  height: auto; min-height: 0; flex: 0 0 auto;
+  flex: 1 1 auto; height: auto; min-height: 0;
 }
 /* v3.9.115 — all five cells now share one uniform 18px 20px inset inside
    the continuous panel; the narrower compact columns rely on ellipsis for
    any unusually long WAN/DNS/IPv6 value. */
-.fl-panel.fl-info { padding-left: 20px; padding-right: 20px; }
 .fl-info-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 6px 0 !important; min-height: 32px;
   border-bottom: 1px solid var(--border-hairline);
-  flex: 0 0 auto;
+  flex: 1 1 0;
 }
 .fl-info-row .fl-info-val { letter-spacing: -.02em; }
 .fl-info-row:last-child { border-bottom: 0; }
@@ -1512,16 +1615,15 @@ html[data-mode="dark"] .fl-dns-pill:hover, html[data-mode="dark"] .fl-copy-pill:
 .fl-copy-pill svg { flex: none; width: 12px; height: 12px; }
 
 /* ---------- interfaces ----------
-   Content-sized flex column (no height:100% / min-height band): ≤5 rows flow
-   naturally and the card ends right under the last interface. Only the >5
-   state (data-scroll="1") caps height and scrolls internally. */
+   Stretch to the shared telemetry row height; up to five rows divide it
+   evenly so the last interface lines up with the info card's IPv6 row. */
 .fl-ifaces {
-  display: flex; flex-direction: column; height: auto;
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
 }
 .fl-iface-rows {
   display: flex; flex-direction: column;
   justify-content: flex-start !important; align-content: flex-start;
-  flex: 0 0 auto; min-height: 0; max-height: none;
+  flex: 1 1 auto; min-height: 0; max-height: none;
   padding-bottom: 4px; /* bottom aligns with the info card's IPv6 row */
   /* v3.9.156 — ≤5 rows: no scroll context at all, so the wheel chains to the
      page. Both axes must stay visible: overflow-x:hidden + overflow-y:visible
@@ -1564,7 +1666,7 @@ html[data-mode="dark"] .fl-dns-pill:hover, html[data-mode="dark"] .fl-copy-pill:
 /* v3.9.152 — ≤5 rows:每行等分容器高度（min 255px），底边贴合面板底，与左侧
    「上网信息」IPv6 行严丝合缝；4 行时均分填充不显空旷。>5 行：固定 51px
    节奏 + 260px 上限 + 4px 细滚动条，锁高内部滚动。 */
-.fl-iface-rows:not([data-scroll="1"]) .fl-iface-row { min-height: 0; }
+.fl-iface-rows:not([data-scroll="1"]) .fl-iface-row { flex: 1 1 0; min-height: 0; }
 /* v3.9.156 — only strictly >5 rows (JS sets data-scroll="1") may scroll.
    overscroll-behavior:auto keeps native scroll chaining at top/bottom. */
 .fl-iface-rows[data-scroll="1"] { max-height: 236px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
@@ -2667,6 +2769,484 @@ html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); co
 }
 
 
+/* ---- 02b-aggregate.css ---- */
+/* ============================================================
+   luci-theme-flux — aggregate card style (third layout mode)
+   Only applies under [data-card-style="aggregate"]. Compact and
+   detailed rules in 02-components.css stay completely untouched.
+   ============================================================ */
+
+.kpi-strip[data-card-style="aggregate"] {
+  padding: 10px 24px;
+}
+/* The classic compact/detailed Flex rows are hidden whenever the aggregate
+   template owns the strip, including at >=1600px bridge rules. */
+.kpi-strip[data-card-style="aggregate"] .kpi-row-top,
+.kpi-strip[data-card-style="aggregate"] .kpi-row-bottom {
+  display: none !important;
+}
+
+.fl-agg-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.fl-agg-layout[hidden] { display: none; }
+
+/* ---- Row 1: traffic hero (3/7 of the row) + 4 core cards (1/7 each) --- */
+.fl-agg-main-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+  min-width: 0;
+}
+.fl-agg-card {
+  min-width: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius);
+  box-shadow: var(--kpi-card-shadow);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fl-agg-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.fl-agg-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fl-agg-traffic-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.fl-agg-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.fl-agg-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fl-agg-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.fl-agg-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--pill-ok-fg);
+  background: var(--pill-ok-bg);
+  border: 1px solid var(--pill-ok-line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.fl-agg-live-pill .fl-dot {
+  width: 6px; height: 6px;
+  background: var(--flux-success);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--flux-success) 22%, transparent);
+}
+
+/* Two-column hero: each rate owns its own sparkline scale and has room for
+   the full number + peak caption at any desktop width. */
+.fl-agg-traffic-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--agg-cols, 2), minmax(0, 1fr));
+  gap: 14px;
+  flex: 1;
+  align-items: stretch;
+  min-width: 0;
+}
+.fl-agg-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-right: 14px;
+  border-right: 1px solid var(--border-subtle);
+}
+.fl-agg-metric:last-child { border-right: none; padding-right: 0; }
+.fl-agg-metric-lab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.fl-agg-metric-ico { width: 12px; height: 12px; flex: 0 0 auto; }
+.fl-agg-metric-ico.rx { color: var(--rate-rx); }
+.fl-agg-metric-ico.tx { color: var(--rate-tx); }
+/* Never ellipsise a live number — shrink one font step instead. */
+.fl-agg-metric-val {
+  font-size: clamp(16px, 1.65vw, 29px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.fl-agg-metric-val.rx { color: var(--rate-rx); }
+.fl-agg-metric-val.tx { color: var(--rate-tx); }
+/* Number in display face, unit in smaller quieter sans. */
+.fl-agg-metric-val .fl-unit {
+  font-family: var(--font-sans), var(--font-cjk);
+  font-size: .48em; font-weight: 500; opacity: .68;
+  letter-spacing: 0; margin-left: 3px;
+}
+.fl-agg-unit-sub { font-size: .58em; font-weight: 500; color: var(--faint); margin-left: 2px; white-space: nowrap; }
+.fl-agg-spark {
+  display: block;
+  width: 100%;
+  height: 24px;
+  min-height: 24px;
+  flex: 0 0 24px;
+}
+.fl-agg-metric-foot {
+  font-size: 10.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+/* ---- Secondary-zone tokens (mode-paired, no hardcoded light colours) --- */
+:root {
+  --agg-sep: #e2e8f0;
+  --agg-track: #e2e8f0;
+  --agg-cache: color-mix(in srgb, var(--theme-primary) 36%, transparent);
+}
+html[data-mode="dark"] {
+  --agg-sep: rgba(148, 163, 184, 0.16);
+  --agg-track: rgba(148, 163, 184, 0.14);
+  --agg-cache: color-mix(in srgb, var(--theme-primary) 40%, transparent);
+}
+
+/* Core cards: four fixed upper grid tracks keep every hairline separator at
+   the exact same height, while the last 1fr track fills the shared row height.
+   Live numbers may never be ellipsised — one font step down instead. */
+.fl-agg-core {
+  display: grid;
+  grid-template-rows: 14px 34px 22px minmax(0, 1fr);
+  row-gap: 4px;
+  min-height: 164px;
+  container-type: inline-size;
+}
+@container (max-width: 225px) {
+  .fl-agg-core .kpi-ok-tail { display: none; }
+}
+@container (max-width: 245px) {
+  .fl-agg-core .kpi-ok-prefix { display: inline; }
+}
+/* Compact cards (e.g. 1280px, ~146px inner width) drop the window prefix so
+   "52–56°C" and "85° 告警" / "85° Alert" never crowd or wrap. */
+@container (max-width: 175px) {
+  .fl-agg-core .fl-agg-temp-win { display: none; }
+}
+.fl-agg-core .kpi-d-top { align-items: center; }
+.fl-agg-core-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.fl-agg-core-mid .kpi-d-main {
+  font-size: clamp(17px, 1.4vw, 24px);
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+.fl-agg-core-mid .kpi-d-main.sm { font-size: clamp(16px, 1.05vw, 18px); }
+.fl-agg-core-mid .kpi-d-main.is-hot { color: var(--flux-danger) !important; }
+.fl-agg-core .kpi-d-ring { width: 34px; height: 34px; flex: 0 0 34px; }
+.fl-agg-core-sub {
+  font-size: 10px;
+  color: var(--faint);
+  white-space: normal;
+  line-height: 1.25;
+  overflow: visible;
+  text-wrap: balance;
+}
+.fl-agg-core .kpi-d-bottom.fl-agg-core-upper {
+  align-items: center;
+  gap: 4px;
+  overflow: visible;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fl-agg-online-sub { min-width: 0; }
+.fl-agg-devtxt { font-size: 10px; color: var(--faint); }
+.fl-agg-devtxt-dot { opacity: .55; }
+.fl-agg-devtxt .mono { color: var(--ink); font-weight: 700; }
+
+/* ---- Aligned lower secondary zone ------------------------------------ */
+.fl-agg-core-extra {
+  border-top: 1px solid var(--agg-sep);
+  padding-top: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+}
+.fl-agg-extra-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.fl-agg-extra-lab { font-size: 10px; color: var(--faint); }
+.fl-agg-extra-val { font-size: 11px; font-weight: 700; color: var(--ink); }
+.fl-agg-extra-cap {
+  font-size: 9px;
+  color: var(--faint);
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fl-agg-extra-spark {
+  display: block;
+  width: 100%;
+  height: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
+}
+/* 20–90 °C temperature plot: 40px uses the full secondary-zone slack so a
+   1–2 °C drift is legible, while the live dot stays a true circular overlay. */
+.fl-agg-core .fl-agg-temp-plot {
+  position: relative;
+  height: 40px; min-height: 40px; flex: 0 0 40px;
+  overflow: visible;
+}
+.fl-agg-core .fl-agg-temp-plot > .fl-agg-temp-spark {
+  display: block; width: 100%; height: 100%;
+  min-height: 0; flex: 0 0 auto;
+}
+.fl-agg-temp-dot {
+  position: absolute;
+  width: 7px; height: 7px; border-radius: 50%;
+  color: var(--flux-success); background: currentColor;
+  border: 1.5px solid var(--card-bg);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent),
+              0 0 7px 1px color-mix(in srgb, currentColor 50%, transparent);
+  animation: fl-agg-temp-breathe 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.fl-agg-temp-dot[hidden] { display: none; }
+@keyframes fl-agg-temp-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, currentColor 16%, transparent),
+                0 0 5px 0 color-mix(in srgb, currentColor 38%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 3.5px color-mix(in srgb, currentColor 26%, transparent),
+                0 0 11px 2px color-mix(in srgb, currentColor 72%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-agg-temp-dot { animation: none; }
+}
+
+/* Wired / wireless proportion bar + busiest-client line */
+.fl-agg-mix-bar, .fl-agg-stack {
+  display: flex;
+  width: 100%;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--agg-track);
+}
+.fl-agg-mix-wired, .fl-agg-mix-wifi,
+.fl-agg-stack-used, .fl-agg-stack-cache {
+  height: 100%;
+  transition: width .35s ease;
+}
+.fl-agg-mix-wired { background: var(--theme-primary); }
+.fl-agg-mix-wifi { background: var(--theme-secondary); }
+.fl-agg-top-dev {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: var(--faint);
+  min-width: 0;
+  white-space: nowrap;
+}
+.fl-agg-top-lab { flex: 0 0 auto; }
+.fl-agg-top-name {
+  flex: 1 1 auto; min-width: 0; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fl-agg-top-val { flex: 0 0 auto; white-space: nowrap; font-weight: 700; color: var(--ink); }
+
+/* 15-min real min–max caption + single 85 °C alert guide legend
+   (dashed underline mirrors the SVG guide).  Both stay on one line at 1280px. */
+.fl-agg-temp-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 9px;
+  line-height: 1.2;
+  white-space: nowrap;
+  min-width: 0;
+}
+.fl-agg-temp-range {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  min-width: 0;
+}
+.fl-agg-temp-win { font-style: normal; }
+.fl-agg-temp-win[hidden] { display: none; }
+.fl-agg-temp-range[hidden] { display: none; }
+.fl-agg-thr { white-space: nowrap; flex: 0 0 auto; padding-bottom: 1px; border-bottom: 1px dashed currentColor; }
+.fl-agg-thr-alert { color: var(--flux-danger); }
+
+/* Memory stacked bar: used / cache / remaining available */
+.fl-agg-stack-used { background: var(--theme-primary); }
+.fl-agg-stack-cache { background: var(--agg-cache); }
+.fl-agg-stack-cap {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1px 6px;
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: var(--faint);
+}
+.fl-agg-stack-kv { white-space: nowrap; }
+.fl-agg-stack-kv[hidden] { display: none; }
+
+/* ---- Row 2: single-line slim status band -----------------------------
+   Segments flex by content (never equal-width): a long English pair like
+   "Conn. 12,345 / 65,536" claims the room it needs while "WAN PPPOE" stays
+   compact.  Every segment has min-width:0 so it can shrink instead of
+   pushing text through the hairline dividers; fitStatusBand() drops the
+   value one size step only when the natural content still exceeds it. */
+.fl-agg-status-band {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius);
+  box-shadow: var(--kpi-card-shadow);
+  padding: 7px 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.fl-agg-seg {
+  /* Flex: 1 — remaining segments split the entire band equally when any
+     metric is switched off; the right border only sits BETWEEN items. */
+  flex: 1 1 0;
+  padding: 0 12px;
+  min-width: 0;
+  border-right: 1px solid var(--border-subtle);
+}
+.fl-agg-seg:last-child { border-right: none; }
+.fl-agg-seg-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-height: 20px;
+  min-width: 0;
+}
+.fl-agg-seg-lab {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.fl-agg-seg-lab .kpi-ico { width: 13px; height: 13px; flex: none; }
+.fl-agg-seg-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 0 1 auto;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+/* Adaptive one-step shrink, applied only when a segment is too tight.
+   Digits stay tabular-nums, single-line and uncut. */
+.fl-agg-seg-val.is-fit-sm { font-size: 11.5px; }
+.fl-agg-seg-val.is-fit-xs { font-size: 10.5px; }
+.fl-agg-seg-lab.is-fit-sm { font-size: 9.5px; }
+.fl-agg-seg-txt { white-space: nowrap; }
+.fl-agg-seg-txt.mono, .fl-agg-seg-core { font-variant-numeric: tabular-nums; }
+.fl-agg-seg-core { font-size: 10.5px; font-weight: 500; color: var(--faint); }
+.fl-agg-seg-txt.fl-agg-ok,
+.fl-agg-seg-txt.load-good,
+.fl-agg-seg-txt.nat-full { color: var(--flux-success); }
+.fl-agg-seg-txt.fl-agg-warn,
+.fl-agg-seg-txt.load-warn { color: var(--flux-warning); }
+.fl-agg-seg-txt.fl-agg-alert,
+.fl-agg-seg-txt.load-alert,
+.fl-agg-seg-txt.nat-sym { color: var(--flux-danger); }
+.fl-agg-seg-badge { font-size: 9.5px; padding: 1px 6px; }
+
+/* ---- Breakpoints: no horizontal overflow at 1440 / 1920 ---------- */
+@media (min-width: 1600px) {
+  .kpi-strip[data-card-style="aggregate"] { padding: 10px 20px; }
+}
+@media (min-width: 1200px) and (max-width: 1499px) {
+  .kpi-strip[data-card-style="aggregate"] { padding-left: 16px; padding-right: 16px; }
+  .fl-agg-main-row {
+    grid-template-columns: minmax(0, 2.4fr) repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .fl-agg-core { padding: 8px 10px; }
+  .fl-agg-traffic-head-right .fl-agg-live-pill { display: none; }
+}
+@media (max-width: 1199px) {
+  .fl-agg-main-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fl-agg-traffic { grid-column: 1 / -1; }
+  .fl-agg-status-band { flex-wrap: wrap; }
+  .fl-agg-seg { flex: 1 1 30%; }
+  .fl-agg-seg:nth-child(3n) { border-right: none; }
+}
+
+
 /* ---- 03-charts.css ---- */
 /* ============================================================
    luci-theme-flux — Charts: area telemetry + sparklines
@@ -2719,13 +3299,16 @@ html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); co
   stroke-width: 1; vector-effect: non-scaling-stroke;
 }
 /* Compact tooltip lives in HTML outside the squashed SVG, so glyphs stay
-   true-to-size and all colours follow the active light/dark token set. */
+   true-to-size and all colours follow the active light/dark token set.
+   Solid opaque face (#ffffff day / #101420 night) + top stacking level keep
+   bars, hover bands and peak labels ("5.2 GB") from bleeding through. */
 .fl-chart-tip {
-  position: absolute; z-index: 6; pointer-events: none;
+  position: absolute; z-index: 30; pointer-events: none; user-select: none;
   min-width: 128px; padding: 7px 9px; border-radius: 10px;
-  background: var(--bg-card); color: var(--text-primary);
-  border: 1px solid var(--chart-grid-line); box-shadow: var(--shadow-pop);
-  font-size: 11px; line-height: 1.5;
+  background: var(--chart-tip-bg, #ffffff); color: var(--text-primary);
+  border: 1px solid var(--chart-tip-border, #cbd5e1);
+  box-shadow: var(--shadow-pop);
+  opacity: 1; font-size: 11px; line-height: 1.5;
 }
 .fl-chart-tip-title {
   color: var(--text-muted); font-family: var(--font-mono);
@@ -2791,6 +3374,35 @@ html[data-mode="dark"] .fl-area-svg .fl-line.tx {
 .fl-peaks .mono { color: var(--ink); font-weight: 650; }
 .fl-peak-label { color: var(--text-muted); }
 .fl-peak-sep { color: var(--grid-line-strong); }
+
+/* Upload-only subordinate strip: full chart width and the exact same
+   [92, 990] plot window as the 15m area chart above it, so timestamps line
+   up vertically instead of a 120px patch stuck in the corner. */
+.fl-tx-scale { margin-top: 2px; }
+.fl-tx-scale[hidden] { display: none; }
+.fl-tx-scale-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 1% 0 9.2%;
+  font-size: 10px; line-height: 14px; color: var(--text-muted);
+}
+.fl-tx-scale-label { white-space: nowrap; }
+.fl-tx-scale-val { color: var(--rate-tx); font-weight: 650; white-space: nowrap; }
+.fl-tx-scale-svg { width: 100%; height: 26px; display: block; overflow: hidden; }
+
+/* Live-chart legend + peaks share one compact row. */
+.fl-chart-foot {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 6px; font-size: 10.5px; color: var(--text-muted);
+}
+.fl-chart-legend {
+  display: flex; align-items: center; gap: 12px;
+  color: var(--text-muted);
+}
+.fl-chart-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.fl-chart-legend-line {
+  width: 14px; height: 3px; border-radius: 2px; flex: 0 0 auto;
+}
+.fl-chart-foot .fl-peaks { margin-top: 0; }
 
 
 /* ---- 04-overlays.css ---- */
@@ -3035,17 +3647,31 @@ html[data-mode="dark"] .fl-name-row .fl-id-name { color: #F1F5F9; }
 /* Subtitle: system hostname · MAC, 12px / #64748B. */
 .fl-id-sub { font-size: 12px; line-height: 1.35; color: #64748B; word-break: break-all; }
 html[data-mode="dark"] .fl-id-sub { color: #94A3B8; }
-.fl-id-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+/* Status pills below the MAC line — generous padding, pill radius, system sans. */
+.fl-id-tags {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px;
+}
+.fl-id-tags .fl-id-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 999px; box-sizing: border-box;
+  font-family: var(--font-system);
+  font-size: 11px; line-height: 1.2; font-weight: 500;
+  letter-spacing: 0; white-space: nowrap;
+}
+.fl-id-tags .fl-id-badge-dot {
+  width: 6px; height: 6px; flex: none; border-radius: 50%;
+  background: currentColor;
+}
+.fl-id-tags .fl-badge-online.is-offline .fl-id-badge-dot {
+  background: transparent; border: 1.5px solid currentColor;
+  box-sizing: border-box;
+}
 /* Status badges — exact effect colours: green online, neutral access. */
 .fl-id-tags .fl-badge-online {
-  font-size: 11px; font-weight: 600; letter-spacing: .2px;
   color: #059669; background: #ECFDF5; border: 1px solid #D1FAE5;
-  font-family: var(--font-mono);
 }
 .fl-id-tags .fl-badge-access {
-  font-size: 11px; font-weight: 600; letter-spacing: .2px;
   color: #475569; background: #F1F5F9; border: 1px solid #E2E8F0;
-  font-family: var(--font-mono);
 }
 html[data-mode="dark"] .fl-id-tags .fl-badge-online {
   color: #34D399; background: rgba(5, 150, 105, .16); border-color: rgba(52, 211, 153, .28);
@@ -3070,9 +3696,7 @@ html[data-mode="dark"] .fl-id-tags .fl-badge-online.is-offline {
 }
 /* Lease badge: static lease is highlighted in the theme colour, dynamic is neutral. */
 .fl-id-tags .fl-badge-lease {
-  font-size: 11px; font-weight: 600; letter-spacing: .2px;
   color: #475569; background: #F1F5F9; border: 1px solid #E2E8F0;
-  font-family: var(--font-mono);
 }
 .fl-id-tags .fl-badge-lease.is-static {
   color: var(--theme-primary); background: var(--primary-soft);
@@ -3493,19 +4117,33 @@ html[data-mode="dark"] .fl-profile-icon:not(.is-active):hover > span { color: #F
   border-bottom: 1px solid var(--grid-line);   /* 1px 细线分割 */
 }
 .fl-set-sec:last-child { border-bottom: 0; }
-.fl-set-sec-head { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; }
+.fl-set-sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .fl-set-sec-no {
-  font-family: var(--font-mono); font-size: 10px !important; font-weight: 700;
-  color: var(--theme-primary);
+  font-family: var(--font-mono); font-size: 11.5px !important; font-weight: 700;
+  color: var(--theme-primary); line-height: 1.25;
   border: 1px solid color-mix(in srgb, var(--theme-primary) 35%, transparent);
   background: var(--primary-soft);
-  border-radius: 5px; padding: 2px 5px; letter-spacing: .04em; flex: none;
+  border-radius: 6px; padding: 3px 6px; letter-spacing: .04em; flex: none;
 }
-.fl-set-sec-head strong { font-size: 13px !important; font-weight: 650; letter-spacing: -.01em; }
+/* Section titles must clearly outrank their 13px field subtitles.
+   Chinese (15.5px / 700) keeps the decorative uppercase English caption,
+   while English hides that duplicate caption so its longer translated
+   title stays on ONE line in the 420px drawer with any display face. */
+.fl-set-sec-head strong {
+  font-size: 15px !important; font-weight: 700; letter-spacing: -.015em;
+  white-space: nowrap; min-width: 0;
+}
+html[lang^="zh"] .fl-set-sec-head strong,
+:lang(zh) .fl-set-sec-head strong {
+  font-size: 15.5px !important;
+}
 .fl-set-sec-head small {
-  margin-left: auto; font-family: var(--font-mono);
-  font-size: 10px !important; color: var(--faint); letter-spacing: .08em;
+  margin-left: auto; flex: none; font-family: var(--font-mono);
+  font-size: 8.5px !important; color: var(--faint); letter-spacing: .02em;
+  white-space: nowrap;
 }
+html:not([lang^="zh"]) .fl-set-sec-head small,
+:lang(en) .fl-set-sec-head small { display: none; }
 
 /* a labelled setting row, closed by a single hairline */
 .fl-set-row {
@@ -3515,7 +4153,7 @@ html[data-mode="dark"] .fl-profile-icon:not(.is-active):hover > span { color: #F
 }
 .fl-set-row:last-child { border-bottom: 0; }
 .fl-set-row-label { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.fl-set-row-label strong { font-size: 12.5px !important; font-weight: 600; }
+.fl-set-row-label strong { font-size: 13px !important; font-weight: 600; }
 .fl-set-row-label small { font-size: 10.5px !important; color: var(--faint); line-height: 1.4; }
 .fl-set-row-ctl { flex: none; display: flex; align-items: center; gap: 8px; }
 
@@ -3523,7 +4161,7 @@ html[data-mode="dark"] .fl-profile-icon:not(.is-active):hover > span { color: #F
 .fl-set-field { padding: 4px 0 14px; border-bottom: 1px solid var(--border-hairline); }
 .fl-set-field:last-child { border-bottom: 0; padding-bottom: 2px; }
 .fl-set-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 6px 0 9px; }
-.fl-set-field-head strong { font-size: 12.5px !important; font-weight: 600; }
+.fl-set-field-head strong { font-size: 13px !important; font-weight: 600; }
 .fl-set-field-head small { font-size: 10px !important; color: var(--faint); font-family: var(--font-mono); }
 /* v3.9.176 — "Overview card style" (and other long English field names) must
    stay on ONE line instead of wrapping above the segmented control.  The
@@ -3772,6 +4410,23 @@ html[data-mode="dark"] .fl-set-hex-dot { box-shadow: 0 0 0 1px var(--border-stro
   border-radius: 5px; padding: 2px 6px;
 }
 .fl-set-preview-tag { margin-left: auto; font-family: var(--font-mono); font-size: 10px !important; color: var(--faint); }
+/* Selected-face row at the top of the live preview. */
+.fl-set-preview-font {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); min-width: 0;
+}
+.fl-set-preview-face {
+  font-size: 15px; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.fl-set-preview-fontname {
+  flex: none; font-size: 10px !important; color: var(--faint);
+}
+/* The LuCI native-font lock (!important on .fl-set-wrap *) would otherwise
+   flatten the preview's face back to the system font. */
+body.flux-luci .fl-set-wrap .fl-set-preview-num {
+  font-family: var(--font-display, var(--font-sans)), var(--font-cjk), sans-serif !important;
+}
 
 /* ---- card visibility / order list ------------------------------------- */
 .fl-set-cards { display: flex; flex-direction: column; gap: 0; }
@@ -3796,6 +4451,9 @@ html[data-mode="dark"] .fl-set-hex-dot { box-shadow: 0 0 0 1px var(--border-stro
 }
 .fl-set-card-cap.is-max {
   color: var(--theme-primary) !important; font-weight: 600;
+}
+.fl-set-card-cap[hidden], .fl-set-field-head small[hidden] {
+  display: none !important;
 }
 .fl-set-card-row {
   display: flex; align-items: center; gap: 9px;
@@ -3995,7 +4653,7 @@ body { font-size: calc(13px * var(--font-scale)) !important; }
 }
 .fl-brand-ver, .fl-panel-sub, .fl-port-role, .fl-panel-hint,
 .fl-field-label, .fl-hue-val, .fl-info-box-k, .fl-src-select,
-.fl-set-head-txt small, .fl-set-sec-no, .fl-set-sec-head small,
+.fl-set-head-txt small,
 .fl-set-field-head small, .fl-set-row-label small {
   font-size: 10.5px !important;
 }
@@ -4010,14 +4668,14 @@ body { font-size: calc(13px * var(--font-scale)) !important; }
   font-size: 11.5px !important;
 }
 
-/* ---- hostname font picker: 2-col grid, each cell previews its face ------ */
+/* ---- hostname font picker: 2-col grid of font names -------------------- */
 .fl-set-font-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px; width: 100%;
 }
 .fl-set-font-btn {
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  gap: 4px; min-width: 0; height: 56px; padding: 7px 10px !important;
+  min-width: 0; height: 40px; padding: 7px 10px !important;
   box-sizing: border-box; text-align: left; cursor: pointer; border-radius: 8px !important;
   border: 1px solid #e2e8f0 !important; box-shadow: none !important;
   background: #f8fafc !important; color: var(--ink) !important;
@@ -4043,15 +4701,9 @@ html[data-mode="dark"] .fl-set-font-btn.is-active {
   color: var(--accent-fg) !important;
   text-shadow: var(--accent-shadow);
 }
-/* Title + subtitle share one font-size and line-height so the six cards are
-   metrically identical; only weight / opacity differ, never the box. */
+/* Name only: identical size and line-height across all six cards. */
 .fl-set-font-name {
   font-size: 11.5px !important; font-weight: 650; line-height: 16px; height: 16px;
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.fl-set-font-sample {
-  font-size: 11.5px !important; font-weight: 400; line-height: 16px; height: 16px;
-  opacity: .62;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* Toolbar chips + segmented items are pinned at 12px per the restrained
@@ -4062,7 +4714,7 @@ html[data-mode="dark"] .fl-set-font-btn.is-active {
 .fl-set-hex-label { font-size: 11.5px !important; }
 .fl-dns-pill, .fl-copy-pill > span { font-size: 11.5px !important; }
 .fl-crumb-sep { font-size: 14px !important; }
-.fl-brand-name { font-size: 15px !important; font-family: var(--hostname-font, var(--font-sans)) !important; }
+.fl-brand-name { font-size: 15px !important; font-family: var(--font-display), var(--font-cjk) !important; font-weight: 600 !important; letter-spacing: .03em !important; }
 
 /* The drawer chrome is a tool: pin every one of its labels explicitly so
    it stays stable at 1.2x too (the !important list above also covers it). */
@@ -4099,119 +4751,155 @@ html[data-flux-density="compact"] #maincontent .cbi-section { margin-bottom: 12p
 .kpi-c-secondary    { font-size: calc(11px * var(--font-scale)) !important; }
 .kpi-d-cat          { font-size: calc(11.5px * var(--font-scale)) !important; }
 .kpi-d-badge        { font-size: calc(10px * var(--font-scale)) !important; }
-.kpi-d-main         { font-size: calc(17px * var(--font-scale)) !important; }
-.kpi-d-main.sm      { font-size: calc(16px * var(--font-scale)) !important; }
+/* Display-tier values never dip below the 16px red line even at 0.9x. */
+.kpi-d-main         { font-size: max(16px, calc(17px * var(--font-scale))) !important; letter-spacing: 0 !important; font-weight: 600 !important; }
+.kpi-d-main.sm      { font-size: max(16px, calc(16px * var(--font-scale))) !important; letter-spacing: 0 !important; font-weight: 600 !important; }
 .kpi-d-main.conns-value { font-size: calc(14px * var(--font-scale)) !important; }
 .kpi-d-main.mem-value   { font-size: calc(14px * var(--font-scale)) !important; }
 .kpi-d-main.nat-full, .kpi-d-main.nat-plain, .kpi-d-main.nat-sym { font-size: calc(15px * var(--font-scale)) !important; }
 .kpi-d-bottom       { font-size: calc(11px * var(--font-scale)) !important; }
 
+/* ---- Three-way overview card style: captions + fixed-order notice ----- */
+.fl-set-kpi-field .fl-set-seg > button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; height: 52px; min-height: 52px; padding: 5px 8px; line-height: 1.2;
+}
+.fl-set-kpi-field .fl-set-seg-main {
+  font-size: 12px; font-weight: 600; max-width: 100%; white-space: nowrap;
+}
+.fl-set-kpi-field .fl-set-seg-sub {
+  font-size: 9.5px; opacity: .72; font-weight: 400;
+  width: 100%; white-space: normal; text-align: center;
+  line-height: 1.15; word-break: normal; overflow-wrap: normal;
+}
+.fl-set-card-agg-note {
+  display: flex; align-items: flex-start; gap: 6px;
+  font-size: 10.5px; line-height: 1.4; white-space: normal;
+  color: var(--pill-warn-fg);
+  background: var(--pill-warn-bg); border: 1px solid var(--pill-warn-line);
+  border-radius: 6px; padding: 6px 8px; margin: 0 0 8px;
+}
+.fl-set-card-agg-note .fl-set-card-agg-ico { width: 12px; height: 12px; flex: none; margin-top: 2px; }
+.fl-set-card-row.is-fixed-order { cursor: not-allowed; }
+/* Aggregate lock: every card control is natively disabled and visibly muted,
+   yet the card names stay readable in both light and dark themes.  Pointer
+   events stay enabled on the disabled controls so their hover title shows. */
+.fl-set-card-grid.is-aggregate .fl-set-card-row,
+.fl-set-card-grid.is-aggregate .fl-set-card-row.is-off { opacity: .78; }
+.fl-set-card-grid.is-aggregate .fl-set-card-name { color: var(--faint); }
+.fl-set-card-grid.is-aggregate .fl-set-card-cb:disabled {
+  opacity: .42; cursor: not-allowed;
+}
+.fl-set-card-grid.is-aggregate .fl-set-card-move:disabled {
+  opacity: .32; pointer-events: auto; cursor: not-allowed;
+}
+html[data-mode="dark"] .fl-set-card-grid.is-aggregate .fl-set-card-move:disabled svg path { fill: #94a3b8; }
+
+/* Aggregate core typography — wins over the detailed-mode ladder above. */
+.kpi-strip[data-card-style="aggregate"] .fl-agg-core-mid .kpi-d-main {
+  font-size: clamp(max(16px, calc(17px * var(--font-scale))), 1.4vw, calc(24px * var(--font-scale))) !important;
+  overflow: visible;
+  text-overflow: clip;
+}
+.kpi-strip[data-card-style="aggregate"] .fl-agg-core-mid .kpi-d-main.sm {
+  font-size: clamp(max(16px, calc(16px * var(--font-scale))), 1.05vw, calc(18px * var(--font-scale))) !important;
+}
+.kpi-strip[data-card-style="aggregate"] .fl-agg-core .kpi-d-bottom {
+  font-size: calc(11px * var(--font-scale)) !important;
+}
+.kpi-strip[data-card-style="aggregate"] .fl-agg-core .kpi-d-cat {
+  font-size: calc(11px * var(--font-scale)) !important;
+}
+
 
 /* ---- 06-font-typography.css ---- */
 /* ============================================================
-   luci-theme-flux — Global Display & Telemetry Typography tuning
+   luci-theme-flux — dashboard-scoped font binding + three-role hierarchy
    ------------------------------------------------------------
-   The global font stack (--flux-font-global in 00-tokens.css) makes every
-   English glyph and digit across the theme follow the picked face, while Han
-   glyphs fall through to the system CJK black-body face.  Two of the picked
-   faces are materially WIDER than the default sans:
+   The settings font picker drives --font-display / --font-sans /
+   --font-mono AND --flux-font-global ONLY on #flux-dashboard, so the
+   custom face applies to the dashboard (brand wordmark, KPI cards,
+   titles, buttons, status capsules, system load, physical ports,
+   charts) while all other OpenWrt / LuCI pages stay on --font-system.
 
-     • Orbitron   — aerospace wide-body, wide digits + caps
-     • Silkscreen — 5x7 dot-matrix, near-monospaced but very wide advance
+   Three dense reading zones opt out onto --font-system via the fixed
+   --font-readable-* pair in 06c-readable-locks.css (上网信息 /
+   网络接口状态 / 客户端):
+     --font-readable-sans  --font-system  labels, device names, access
+     --font-readable-mono  --font-system  IP / MAC / rates / totals
+                                          (tabular-nums)
 
-   Without correction their large KPI readouts and table headings can push
-   past a card edge or wrap unexpectedly, especially at <=640px.  This file
-   applies a restrained ~0.92 optical scale (multiplied into the SAME
-   calc(... * var(--font-scale)) ladder used everywhere else, so the font
-   size tier still works) plus tighter tracking ONLY in those two states
-   (html[data-font="..."]), on desktop and phone alike.  All other picks keep
-   the original metrics byte-for-byte.
+   Role hierarchy below still applies to the sitewide face:
+     --font-display  main KPI numeric cores >=16px + brand wordmark
+     --font-mono     addresses, parameters, chart ticks, long digits
+     --font-sans     subtitles, uptime, peaks, units, buttons, menus
    ============================================================ */
 
-/* ---- Orbitron: wide aerospace geometry ------------------------------ */
-html[data-font="orbitron"] .kpi-c-strong {
-  font-size: calc(14px * var(--font-scale) * 0.92) !important;
+/* ---- role defaults: clean sans for reading surfaces ----------------- */
+body, button, input, select, textarea,
+.fl-nav-group, .fl-nav-item, .fl-crumbs, .fl-btn, .fl-chip, .fl-seg,
+.fl-thead, .fl-tr-head, .fl-th, .fl-pill, .fl-set-seg > button,
+.fl-set-fx-grid > button,
+.kpi-c-cat, .kpi-c-secondary, .kpi-d-cat, .kpi-d-bottom,
+.fl-uptime, .fl-agg-metric-foot, .fl-agg-card-title, .fl-agg-legend,
+.fl-agg-live-pill, .fl-agg-core-sub, .fl-agg-today, .fl-agg-online-sub,
+.fl-agg-seg-lab, .fl-agg-seg-val, .fl-agg-seg-title,
+.kpi-d-badge, .fl-agg-seg-badge {
+  font-family: var(--font-sans), var(--font-cjk);
 }
-html[data-font="orbitron"] .kpi-d-main {
-  font-size: calc(17px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="orbitron"] .kpi-d-main.sm {
-  font-size: calc(16px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="orbitron"] .kpi-d-main.conns-value,
-html[data-font="orbitron"] .kpi-d-main.mem-value {
-  font-size: calc(14px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="orbitron"] .fl-uptime,
-html[data-font="orbitron"] .fl-brand-name {
-  letter-spacing: -0.02em !important;
-}
-/* Column headings / pill labels / segmented buttons: tighter tracking so
-   "DOWNLOAD", "PROTOCOL" and range capsules never wrap inside the header. */
-html[data-font="orbitron"] .fl-thead,
-html[data-font="orbitron"] .fl-tr-head,
-html[data-font="orbitron"] .fl-th,
-html[data-font="orbitron"] .fl-chip,
-html[data-font="orbitron"] .fl-seg,
-html[data-font="orbitron"] .fl-pill,
-html[data-font="orbitron"] .fl-set-seg > button,
-html[data-font="orbitron"] .fl-set-fx-grid > button {
-  letter-spacing: -0.01em !important;
+/* Uptime, peaks and captions keep tabular digits for stable ticking. */
+.fl-uptime, .kpi-c-secondary, .kpi-d-bottom,
+.fl-agg-metric-foot, .fl-agg-core-sub, .fl-agg-today {
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---- Silkscreen: dot-matrix, very wide advance ----------------------- */
-html[data-font="silkscreen"] .kpi-c-strong {
-  font-size: calc(14px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="silkscreen"] .kpi-d-main {
-  font-size: calc(17px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="silkscreen"] .kpi-d-main.sm {
-  font-size: calc(16px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="silkscreen"] .kpi-d-main.conns-value,
-html[data-font="silkscreen"] .kpi-d-main.mem-value {
-  font-size: calc(14px * var(--font-scale) * 0.92) !important;
-}
-html[data-font="silkscreen"] .fl-uptime,
-html[data-font="silkscreen"] .fl-brand-name {
-  letter-spacing: -0.02em !important;
-}
-html[data-font="silkscreen"] .fl-thead,
-html[data-font="silkscreen"] .fl-tr-head,
-html[data-font="silkscreen"] .fl-th,
-html[data-font="silkscreen"] .fl-chip,
-html[data-font="silkscreen"] .fl-seg,
-html[data-font="silkscreen"] .fl-pill,
-html[data-font="silkscreen"] .fl-set-seg > button,
-html[data-font="silkscreen"] .fl-set-fx-grid > button {
-  letter-spacing: -0.015em !important;
+/* ---- mono: addresses, parameters, chart ticks, long digits ----------- */
+.mono, .fl-info-val, .fl-dns-pill, .fl-mac-copy, .fl-mac-txt,
+.fl-public-ip, .fl-iface-drawer-kv-val, .fl-conn-row > span,
+.fl-chart-xaxis text, .fl-grid-label,
+.fl-agg-seg-txt.mono, .fl-agg-seg-core, .fl-agg-lat-txt,
+.fl-brand-ver, .kpi-d-ring .kpi-ring-txt,
+.kpi-c-primary.mono, .kpi-d-main.mono,
+.kpi-d-main.conns-value, .kpi-d-main.mem-value,
+.kpi-c-primary.conns-value, .kpi-c-strong.mem-value {
+  font-family: var(--font-mono), var(--font-cjk);
+  font-variant-numeric: tabular-nums;
 }
 
-/* ---- Phone (<=640px): extra shrink so a long value never breaks a 2-up
-       KPI card.  Medium faces are untouched; only the two wide ones scale. */
+/* ---- display: main KPI numeric cores + brand wordmark only ----------- */
+.fl-brand-name,
+.fl-num:not(.fl-num-mono) {
+  font-family: var(--font-display), var(--font-cjk);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+/* Belt-and-braces <14px guard: even if a helper ever emits .fl-num inside
+   a small caption, the display face is swapped out for mono. */
+.kpi-strip[data-card-style="compact"] .fl-num,
+.kpi-c-secondary .fl-num, .kpi-d-bottom .fl-num,
+.kpi-d-badge .fl-num, .fl-agg-seg-val .fl-num,
+.fl-agg-core-sub .fl-num, .fl-agg-today .fl-num,
+.fl-agg-online-sub .fl-num, .fl-agg-lat-txt .fl-num,
+.fl-agg-metric-foot .fl-num, .fl-uptime .fl-num {
+  font-family: var(--font-mono), var(--font-cjk);
+  letter-spacing: 0;
+}
+
+/* ---- Picker optical tuning: wide display faces only ------------------ */
+/* Reading text stays on the native system stack; only display tracking is
+   relaxed for Silkscreen's dot-matrix advance. */
+#flux-dashboard[data-font="silkscreen"] .fl-num:not(.fl-num-mono),
+#flux-dashboard[data-font="silkscreen"] .fl-brand-name {
+  letter-spacing: 0 !important;
+}
+#flux-dashboard[data-font="orbitron"] .fl-brand-name {
+  letter-spacing: .02em !important;
+}
+
+/* ---- Phone (<=640px): wide display digits stay inside 2-up cards ----- */
 @media (max-width: 640px) {
-  html[data-font="orbitron"] .kpi-c-strong,
-  html[data-font="silkscreen"] .kpi-c-strong {
-    font-size: calc(14px * var(--font-scale) * 0.88) !important;
-  }
-  html[data-font="orbitron"] .kpi-d-main,
-  html[data-font="silkscreen"] .kpi-d-main {
-    font-size: calc(17px * var(--font-scale) * 0.88) !important;
-  }
-  html[data-font="orbitron"] .kpi-c-strong,
-  html[data-font="orbitron"] .kpi-d-main,
-  html[data-font="silkscreen"] .kpi-c-strong,
-  html[data-font="silkscreen"] .kpi-d-main {
-    letter-spacing: -0.03em !important;
-  }
-  /* Wide headers on the phone: keep the traffic capsule row on one line. */
-  html[data-font="orbitron"] .fl-traffic .fl-chip,
-  html[data-font="orbitron"] .fl-traffic .fl-seg,
-  html[data-font="silkscreen"] .fl-traffic .fl-chip,
-  html[data-font="silkscreen"] .fl-traffic .fl-seg {
-    letter-spacing: -0.02em !important;
-  }
+  #flux-dashboard[data-font="silkscreen"] .fl-num:not(.fl-num-mono) { letter-spacing: -.02em !important; }
+  #flux-dashboard[data-font="silkscreen"] .fl-brand-name { font-size: 14px !important; }
 }
 
 
@@ -4398,6 +5086,101 @@ html[data-mode="dark"] .flux-sysload-panel {
   .flux-sl-bar-val { font-size: 11.5px; }
   .flux-sl-segs, .load-bar-track { gap: 2px; }
   .flux-sl-seg, .load-seg { min-width: 1.5px; }
+}
+
+
+/* ---- 06c-readable-locks.css ---- */
+/* ============================================================
+   luci-theme-flux — three locked system-native reading zones
+   ------------------------------------------------------------
+   The dashboard-scoped font picker drives --font-display / --font-sans /
+   --font-mono ONLY on #flux-dashboard, so everything outside the dashboard
+   stays on --font-system.  These three dense parameter / list surfaces
+   also opt out of the custom face and are pinned to --font-system in BOTH
+   light and dark mode:
+
+     --font-readable-sans  var(--font-system)
+     --font-readable-mono  var(--font-system)
+
+   Every dynamic numeric cell still forces tabular-nums so 1s telemetry
+   refreshes never make columns jitter horizontally.  `!important` keeps
+   the locks ahead of flux-luci.css / LuCI cascade overrides.
+   ============================================================ */
+
+/* ---- 1. 上网信息 · 参数明细区 -------------------------------------- */
+.fl-info .fl-info-rows .fl-info-label,
+.fl-info .fl-info-rows .fl-public-none {
+  font-family: var(--font-readable-sans) !important;
+}
+.fl-info .fl-info-rows .fl-info-val,
+.fl-info .fl-info-rows .fl-info-val *:not(.fl-cgnat-badge),
+.fl-info .fl-info-rows > .fl-info-row > .fl-pill,
+.fl-info .fl-info-rows .fl-dns-pill,
+.fl-info .fl-info-rows .fl-copy-pill {
+  font-family: var(--font-readable-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+/* Copy pills (IPv6 / WAN / interface-drawer addresses) are <button>s:
+   #flux-dashboard button { font-family: inherit !important } outranks
+   class-only locks and would let them inherit the dashboard's custom face.
+   Re-assert with ID specificity and cover the inner address <span> too. */
+#flux-dashboard .fl-copy-pill,
+#flux-dashboard .fl-copy-pill * {
+  font-family: var(--font-readable-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+/* CGNAT capsule is a status tag, not a numeric parameter: follows the
+   dashboard font picker via --font-sans in 02-components.css. */
+
+/* ---- 2. 网络接口状态 · 列表区 -------------------------------------- */
+.fl-ifaces .fl-iface-rows .fl-iface-left strong,
+.fl-ifaces .fl-iface-rows .fl-radio-iface-name,
+.fl-ifaces .fl-iface-rows .fl-radio-iface-name > span {
+  font-family: var(--font-readable-sans) !important;
+  font-weight: 700 !important;
+}
+.fl-ifaces .fl-iface-rows .fl-iface-sub,
+.fl-ifaces .fl-iface-rows .fl-iface-sub *,
+.fl-ifaces .fl-iface-rows .fl-radio-iface-sub {
+  font-family: var(--font-readable-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ---- 3. 客户端 · 列表表格区 ---------------------------------------- */
+/* Baseline for every label/name/access cell in the table. */
+.fl-clients .fl-table {
+  font-family: var(--font-readable-sans) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.fl-clients .fl-table .fl-th,
+.fl-clients .fl-table .fl-dev-name-line strong,
+.fl-clients .fl-table .fl-dev-docker-tag,
+.fl-clients .fl-table .fl-dev-offline-badge,
+.fl-clients .fl-table .fl-access-cell,
+.fl-clients .fl-table .fl-access-tag,
+.fl-clients .fl-table .fl-access-wifi,
+.fl-clients .fl-table .fl-access-wifi .fl-access-band,
+.fl-clients .fl-table .fl-client-divider-label,
+.fl-clients .fl-table .fl-client-divider-more,
+.fl-clients .fl-table .fl-client-tip {
+  font-family: var(--font-readable-sans) !important;
+}
+/* IP / MAC / live rates / today+7d totals / uptime / RSSI — all numeric
+   columns use the fixed mono face with tabular digit advance. */
+.fl-clients .fl-table .fl-dev-sub,
+.fl-clients .fl-table .fl-dev-sub *,
+.fl-clients .fl-table .fl-mac-cell,
+.fl-clients .fl-table .fl-mac-copy,
+.fl-clients .fl-table .fl-mac-txt,
+.fl-clients .fl-table .fl-mac-none,
+.fl-clients .fl-table .fl-rate-cell .rx,
+.fl-clients .fl-table .fl-rate-cell .tx,
+.fl-clients .fl-table .fl-rate-cell .mono,
+.fl-clients .fl-table .fl-today,
+.fl-clients .fl-table .fl-uptime-cell,
+.fl-clients .fl-table .fl-access-wifi .fl-access-rssi {
+  font-family: var(--font-readable-mono) !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 
@@ -4672,9 +5455,12 @@ html[data-mode="dark"] .flux-sysload-panel {
 @media (max-width: 768px) {
   /* ---- 1. Status overview: 2 columns, tighter cards ------------------- */
   .kpi-strip { gap: 8px !important; padding-left: 12px !important; padding-right: 12px !important; }
-  .kpi-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row {
+    display: flex !important; flex-wrap: wrap !important;
     gap: 8px !important;
+  }
+  .kpi-strip:not([data-card-style="aggregate"]) .kpi-row > * {
+    flex: 1 1 calc((100% - 9px) / 2) !important;
   }
   .fl-status-card { padding: 10px 12px !important; border-radius: 10px !important; }
   /* Main metric numbers settle to 14–15px on a phone (compact .kpi-c-strong
@@ -4795,11 +5581,43 @@ html[data-mode="dark"] .flux-sysload-panel {
     align-items: center !important;
     justify-content: space-between !important;
     gap: 8px !important;
+    flex: 0 0 auto !important;
   }
   .fl-info-row .fl-info-val,
   .fl-iface-row .fl-info-val,
-  .fl-iface-row .fl-pill,
   .fl-info-val.fl-public-wrap { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  /* Desktop equal-division fitter relies on a shared grid row height across
+     the telemetry trio.  On a single-column phone there is no shared height,
+     so flex:1 1 0 + min-height:0 collapses each two-line interface row into
+     ~17px and the name, subtitle and status pill overlap.  Let the list and
+     its rows define their own height on phones. */
+  .fl-ifaces { height: auto !important; }
+  .fl-iface-rows,
+  .fl-iface-rows:not([data-scroll="1"]),
+  .fl-iface-rows[data-scroll="1"] {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding-bottom: 0 !important;
+  }
+  .fl-iface-rows[data-scroll="1"] { max-height: 286px !important; overflow-y: auto !important; }
+  .fl-iface-row,
+  .fl-iface-rows:not([data-scroll="1"]) .fl-iface-row,
+  .fl-iface-rows[data-scroll="1"] .fl-iface-row {
+    flex: 0 0 auto !important;
+    min-height: 52px !important;
+    padding: 9px 0 !important;
+    gap: 10px !important;
+  }
+  .fl-iface-left { min-width: 0 !important; overflow: hidden !important; }
+  .fl-iface-left strong { line-height: 1.4 !important; }
+  .fl-iface-sub,
+  .fl-radio-iface-sub { line-height: 1.45 !important; margin-top: 3px !important; }
+  .fl-iface-row > .fl-pill {
+    flex: 0 0 auto !important; white-space: nowrap !important;
+    overflow: visible !important; text-overflow: clip !important;
+  }
 
   /* ---- 5. Client list: headerless compact two-line row cards ---------
      DOM order is [dev, mac, access, rx, tx, total, uptime]; the mac +
@@ -5115,3 +5933,70 @@ html[data-mode="dark"] .fl-upd-btn-primary:hover { color: #08101c; }
   .fl-upd-actions { margin-left: auto; }
   .fl-footer-update.is-visible { font-size: 10px; }
 }
+
+
+/* ---- 09-sidebar.css ---- */
+/* ============================================================
+   luci-theme-flux — Sidebar UX: accordion
+   Menu typography (size / weight / letter-spacing / colour) is
+   intentionally left to the base layout + font-scale rules; this
+   file only owns the collapse animation and unique active
+   highlight.  All colours come from CSS variables.
+   ============================================================ */
+
+:root {
+  --nav-anim: 180ms;
+  --nav-active-bg: color-mix(in srgb, var(--theme-primary) 13%, transparent);
+  --nav-active-bar: var(--theme-primary);
+  --nav-active-fg: var(--ink);
+  --nav-active-hover: color-mix(in srgb, var(--theme-primary) 18%, transparent);
+}
+html[data-mode="dark"] {
+  --nav-active-bg: color-mix(in srgb, var(--theme-primary) 18%, transparent);
+  --nav-active-hover: color-mix(in srgb, var(--theme-primary) 24%, transparent);
+}
+
+/* ---- accordion groups: typography inherited from base layout ---------- */
+.fl-nav-group-label {
+  flex: 1; min-width: 0; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: inline-flex; align-items: center;
+}
+.fl-nav-caret { transition: transform var(--nav-anim) ease; }
+.fl-nav-group.is-collapsed .fl-nav-caret { transform: rotate(-90deg); }
+
+/* 180ms grid-rows collapse — exact height transition, no display:none jump. */
+.fl-nav-group-wrap {
+  display: grid; grid-template-rows: 1fr; opacity: 1;
+  transition: grid-template-rows var(--nav-anim) ease, opacity 150ms ease;
+}
+.fl-nav-group-wrap.is-collapsed { grid-template-rows: 0fr; opacity: 0; }
+.fl-nav-group-wrap > .fl-nav-group-items {
+  min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; gap: 0;
+}
+.fl-nav-group-wrap.is-collapsed > .fl-nav-group-items { visibility: hidden; }
+
+/* ---- single primary-colour active highlight --------------------------- */
+.fl-nav-item { position: relative; }
+.fl-nav-item > span {
+  flex: 1; min-width: 0;
+  display: inline-flex; align-items: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* Primary shallow fill + left vertical bar; never an underline, never solid. */
+.fl-nav-item.is-active, .fl-nav-item.active {
+  background: var(--nav-active-bg) !important;
+  color: var(--nav-active-fg) !important;
+  text-decoration: none !important;
+  border-bottom: 0 !important; box-shadow: none !important;
+  text-shadow: none !important;
+  margin: 0 !important; padding: 6px 12px 6px 30px !important; border-radius: 0 !important;
+}
+.fl-nav-item.is-active::before, .fl-nav-item.active::before {
+  content: ''; position: absolute; left: 0; top: 3px; bottom: 3px;
+  width: 2.5px; border-radius: 0 2px 2px 0;
+  background: var(--nav-active-bar);
+}
+.fl-nav-item.is-active > svg, .fl-nav-item.active > svg { color: var(--theme-primary) !important; }
+.fl-nav-item.is-active > span, .fl-nav-item.active > span { color: var(--nav-active-fg) !important; }

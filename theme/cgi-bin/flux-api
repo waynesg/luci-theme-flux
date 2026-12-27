@@ -159,6 +159,8 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
         publicIpCgnat: (($nat.cgnat // 0) == 1),
         gateway: ($wan.gateway // ""),
         latency: ($wan.gateway_latency_ms // 0),
+        latencyHistory: [ ($wan.latency_history // [])[] | num ],
+        reconnects: ($wan.reconnects // 0 | num),
         dns: (($wan.dns // []) | map(tostring)),
         ipv6: ($wan.ipv6 // ""),
         proto: (($wan.proto // "") | ascii_upcase),
@@ -231,10 +233,14 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
         cpu: ($s.cpu_percent // 0),
         memUsed: (((($mem.total // 0) - ($mem.available // 0)) / 1048576) | floor),
         memTotal: ((($mem.total // 0) / 1048576) | floor),
+        # null when ubus system info omits cached/buffered:
+        # the UI then renders ONLY the used segment, never a fabricated cache.
+        memCached: (if ($mem.cached // null) == null then null else (($mem.cached | num) / 1048576) end),
         diskUsed: ((((($st.btotal // 0) - ($st.bavail // 0)) * ($st.frsize // 1024) / 1073741824) * 10) | round / 10),
         diskTotal: ((((($st.btotal // 0) * ($st.frsize // 1024) / 1073741824) * 10) | round / 10)),
         temp: (if ($s.temperature // null) == null then -1 else ($s.temperature | tonumber? // -1) end),
-        tempWarn: ($tempwarn | num)
+        tempWarn: ($tempwarn | num),
+        tempHistory: [ ($s.temperature_history // [])[] | num ]
       },
       traffic: { rx: [], tx: [], peakRx: 0, peakTx: 0 },
       clients: (

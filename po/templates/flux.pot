@@ -170,13 +170,7 @@ msgstr ""
 msgid "① 核心数值 / 正文 / CBI 表单：1:1 联动　② 侧栏菜单与二级 Tab：阻尼微调，防折行　③ 徽章 / MAC / 坐标轴：固定 10~11px"
 msgstr ""
 
-msgid "○ 离线"
-msgstr ""
-
 msgid "● 在线"
-msgstr ""
-
-msgid "● 活跃在线"
 msgstr ""
 
 msgid "✓ 已保存 · /etc/config/dhcp 静态租约已生效"
@@ -191,7 +185,7 @@ msgstr ""
 msgid "一体机"
 msgstr ""
 
-msgid "三层联动"
+msgid "所选字体 + 三层联动"
 msgstr ""
 
 msgid "上传"
@@ -674,9 +668,6 @@ msgstr ""
 msgid "有线"
 msgstr ""
 
-msgid "有线接入"
-msgstr ""
-
 msgid "有线接入 · %s"
 msgstr ""
 
@@ -1127,9 +1118,6 @@ msgstr ""
 msgid "静态租约"
 msgstr ""
 
-msgid "静态租约生效"
-msgstr ""
-
 msgid "静态租约管理"
 msgstr ""
 
@@ -1273,4 +1261,28 @@ msgid "核"
 msgstr ""
 
 msgid "架构"
+msgstr ""
+
+msgid "聚合"
+msgstr ""
+
+msgid "Conn."
+msgstr ""
+
+msgid "GW Lat."
+msgstr ""
+
+msgid "Load"
+msgstr ""
+
+msgid "近 15 分钟"
+msgstr ""
+
+msgid "近 15 分钟最低 %s°C · 最高 %s°C"
+msgstr ""
+
+msgid "%s–%s°C"
+msgstr ""
+
+msgid "聚合模式结构固定，卡片显隐与排序不可调整"
 msgstr ""

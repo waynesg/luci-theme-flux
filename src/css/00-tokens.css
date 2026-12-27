@@ -50,24 +50,34 @@
 }
 
 :root {
-  /* typography — Global Display & Telemetry Typography -------------------
-     --flux-selected-font holds ONLY the user-picked Latin stack (written by
-     10-settings.js on <html>).  --flux-font-global appends a clean system
-     CJK fallback: Latin/digits render in the picked instrument face while
-     Han glyphs fall through to the crisp native black-body face.  Fonts in
-     the picked stack are ASCII subsets, so any CJK codepoint automatically
-     skips them and lands on PingFang / Hiragino / YaHei. */
-  --flux-selected-font: "Oxanium", "Chakra Petch";
-  --flux-font-global: var(--flux-selected-font), -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  /* Single source of truth for the WHOLE theme: alias the legacy sans/mono
-     tokens onto the global stack so every surface — nav, KPI, chart ticks,
-     IP/MAC tables, LuCI forms, drawer — renders its English + digits in the
-     picked face with no per-selector edits.  Han glyphs still fall through
-     to the crisp CJK black-body face.  tabular-nums (set globally below)
-     keeps live numbers from jittering; "JetBrains Mono · 等宽代码" remains a
-     first-class pick because selecting it makes the global stack monospaced. */
-  --font-sans: var(--flux-font-global);
-  --font-mono: var(--flux-font-global);
+  /* typography — DASHBOARD-SCOPED picker + system-native elsewhere --------
+     --font-system is the fixed native stack for html/body and EVERY
+     non-dashboard surface (sidebar, top/bottom bars, CBI pages, forms,
+     buttons, tables, modals, settings drawer body, login page) in both modes.
+     The selected custom face (Orbitron / Silkscreen / ...) is written by
+     10-settings.js onto #flux-dashboard, plus --font-display on :root for
+     the header brand / model pill and the settings drawer headings only.
+     flux-luci.css whitelists those elements; everything else in OpenWrt /
+     LuCI stays native.  Inside the dashboard, three dense reading zones
+     (上网信息 / 网络接口状态 / 客户端) opt OUT via --font-readable-* below.
+     --font-cjk is appended wherever Latin tokens are ASCII subsets so Han
+     glyphs fall through to the crisp native black-body face. */
+  --font-system: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-display: var(--font-system);
+  --font-mono: var(--font-system);
+  --font-sans: var(--font-system);
+  --font-cjk: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  /* Fixed native face for the three dense parameter / list zones.  Never
+     written by JS: switching the dashboard font leaves these zones on the
+     system native stack, with tabular-nums keeping columns stable. */
+  --font-readable-sans: var(--font-system);
+  --font-readable-mono: var(--font-system);
+  /* Picker variable + legacy aliases: defaults are system-native; 10-settings.js
+     overrides these ONLY on #flux-dashboard, never on :root. */
+  --flux-selected-font: var(--font-system);
+  --flux-font-global: var(--font-system);
+  --flux-mono-font: var(--font-system);
+  --hostname-font: var(--font-system);
 
   /* geometry */
   --sidebar-w: 212px;
@@ -188,12 +198,22 @@
   --set-input-bg: #f8fafc;
   /* Chart grid guides — #E2E8F0, identical to structural edges. */
   --chart-grid-line: #e2e8f0;
+  /* Chart hover tooltip: opaque solid surface so bars / peak labels never
+     bleed through, with a crisp edge distinct from the dashed grid guides. */
+  --chart-tip-bg: #ffffff;
+  --chart-tip-border: #cbd5e1;
   --control-line: #cbd5e1;
   --grid-line-strong: #cbd5e1;
   --hover: rgba(15, 23, 42, 0.05);
-  --ok: #059669;
-  --warn: #d97706;
-  --danger: #dc2626;
+  /* Fixed status-semantic palette — green / amber / red, independent of the
+     user's primary/secondary accent and all seven presets.  Legacy aliases
+     --ok/--warn/--danger point here so every consumer stays in sync. */
+  --flux-success: #059669;
+  --flux-warning: #d97706;
+  --flux-danger: #dc2626;
+  --ok: var(--flux-success);
+  --warn: var(--flux-warning);
+  --danger: var(--flux-danger);
 
   /* ---- Status-semantic capsule palette (mode-paired, accent-independent) --
      A badge reports STATE, never SELECTION.  The accent (--theme-primary) is
@@ -379,6 +399,8 @@ html[data-mode="dark"] {
   --set-line: var(--border-subtle);
   --set-input-bg: rgba(148, 163, 184, 0.06);
   --chart-grid-line: rgba(148, 163, 184, 0.15);
+  --chart-tip-bg: #101420;
+  --chart-tip-border: rgba(148, 163, 184, 0.34);
   --control-line: var(--border-strong);
   --grid-line-strong: var(--border-strong);
   --hover: rgba(148, 163, 184, 0.09);
@@ -411,10 +433,13 @@ html[data-mode="dark"] {
   --fwver-fg: var(--theme-secondary);
   --fwver-bg: color-mix(in srgb, var(--theme-secondary) 14%, transparent);
   --fwver-line: color-mix(in srgb, var(--theme-secondary) 34%, transparent);
-  --ok: #34d399;
+  --flux-success: #34d399;
+  --flux-warning: #fbbf24;
+  --flux-danger: #f87171;
+  --ok: var(--flux-success);
   --chart-tick: #94a3b8;
-  --warn: #fbbf24;
-  --danger: #f87171;
+  --warn: var(--flux-warning);
+  --danger: var(--flux-danger);
   --theme-primary: var(--preset-cyan-dark);
   --theme-secondary: var(--preset-cyan-dark2);
   /* Download main curve follows the live accent in BOTH modes. Previously
@@ -470,10 +495,9 @@ html, body { margin: 0; padding: 0; height: 100%; }
 body {
   background: var(--canvas);
   color: var(--ink);
-  /* Global Display & Telemetry Typography: every English glyph and digit on
-     every surface inherits this stack.  CJK falls through to the native
-     black-body face because the picked faces are ASCII subsets. */
-  font-family: var(--flux-font-global);
+  /* Native system face by default across OpenWrt / LuCI.  The custom picker
+     only overrides the role tokens inside #flux-dashboard. */
+  font-family: var(--font-system);
   /* Global tabular numerals: every live rate, percentage, IP and table value
      locks to a fixed digit advance so per-second refreshes never jitter. */
   font-variant-numeric: tabular-nums;
@@ -482,6 +506,9 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
+/* Dashboard scope: the ONLY subtree where the theme font picker is allowed
+   to take effect.  Outside it every LuCI page keeps --font-system. */
+#flux-dashboard { font-family: var(--font-sans), var(--font-cjk); }
 button { font-family: inherit; cursor: pointer; color: inherit; }
 input, select { font-family: inherit; color: inherit; }
 /* --- Global autofill neutralisation -------------------------------------
@@ -509,7 +536,39 @@ html[data-mode="dark"] input:-webkit-autofill:active {
   -webkit-box-shadow: 0 0 0 1000px var(--bg-elevated) inset !important;
   box-shadow: 0 0 0 1000px var(--bg-inset) inset !important;
 }
-.mono { font-family: var(--flux-font-global); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+/* Long digit runs, addresses and telemetry parameters share the mono tier. */
+.mono { font-family: var(--font-mono), var(--font-cjk); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+/* IP / MAC / endpoint identifiers use a dedicated monospace face so hex
+   pairs and dotted quads align cleanly in fixed columns without jitter. */
+.fl-mac-copy, .fl-mac-txt, .fl-dev-sub-txt, .fl-info-val,
+.fl-public-ip, .fl-dns-pill, .fl-iface-drawer-kv-val,
+.fl-conn-row > span { font-family: var(--flux-mono-font); font-variant-numeric: tabular-nums; }
+/* KPI value split: numeric core (display for >=16px, mono for smaller /
+   long strings) + de-emphasised sans unit, prefix and slash. */
+.fl-num, .fl-num-mono {
+  font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.fl-num { font-family: var(--font-display), var(--font-cjk); letter-spacing: .03em; }
+.fl-num-mono { font-family: var(--font-mono), var(--font-cjk); letter-spacing: 0; }
+.fl-val-prefix {
+  font-family: var(--font-sans), var(--font-cjk);
+  font-size: .86em; font-weight: 600; opacity: .82; white-space: nowrap;
+}
+.fl-unit, .fl-slash {
+  font-family: var(--font-sans), var(--font-cjk);
+  font-size: .72em; font-weight: 500; opacity: .68;
+  letter-spacing: 0; margin-left: 2px; white-space: nowrap;
+}
+.fl-slash { margin: 0 3px; opacity: .5; }
+/* Danger action styling — fixed red for destructive operations (reboot). */
+.fl-btn-danger, .fl-danger-btn {
+  color: #ffffff !important;
+  background: var(--flux-danger) !important;
+  border-color: var(--flux-danger) !important;
+}
+html[data-mode="dark"] .fl-btn-danger, html[data-mode="dark"] .fl-danger-btn {
+  color: #0f172a !important;
+}
 .fl-ico-sm { width: 13px; height: 13px; flex: none; }
 ::selection { background: var(--primary-soft-2); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }

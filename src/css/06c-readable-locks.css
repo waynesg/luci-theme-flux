@@ -1,0 +1,92 @@
+/* ============================================================
+   luci-theme-flux — three locked system-native reading zones
+   ------------------------------------------------------------
+   The dashboard-scoped font picker drives --font-display / --font-sans /
+   --font-mono ONLY on #flux-dashboard, so everything outside the dashboard
+   stays on --font-system.  These three dense parameter / list surfaces
+   also opt out of the custom face and are pinned to --font-system in BOTH
+   light and dark mode:
+
+     --font-readable-sans  var(--font-system)
+     --font-readable-mono  var(--font-system)
+
+   Every dynamic numeric cell still forces tabular-nums so 1s telemetry
+   refreshes never make columns jitter horizontally.  `!important` keeps
+   the locks ahead of flux-luci.css / LuCI cascade overrides.
+   ============================================================ */
+
+/* ---- 1. 上网信息 · 参数明细区 -------------------------------------- */
+.fl-info .fl-info-rows .fl-info-label,
+.fl-info .fl-info-rows .fl-public-none {
+  font-family: var(--font-readable-sans) !important;
+}
+.fl-info .fl-info-rows .fl-info-val,
+.fl-info .fl-info-rows .fl-info-val *:not(.fl-cgnat-badge),
+.fl-info .fl-info-rows > .fl-info-row > .fl-pill,
+.fl-info .fl-info-rows .fl-dns-pill,
+.fl-info .fl-info-rows .fl-copy-pill {
+  font-family: var(--font-readable-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+/* Copy pills (IPv6 / WAN / interface-drawer addresses) are <button>s:
+   #flux-dashboard button { font-family: inherit !important } outranks
+   class-only locks and would let them inherit the dashboard's custom face.
+   Re-assert with ID specificity and cover the inner address <span> too. */
+#flux-dashboard .fl-copy-pill,
+#flux-dashboard .fl-copy-pill * {
+  font-family: var(--font-readable-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+/* CGNAT capsule is a status tag, not a numeric parameter: follows the
+   dashboard font picker via --font-sans in 02-components.css. */
+
+/* ---- 2. 网络接口状态 · 列表区 -------------------------------------- */
+.fl-ifaces .fl-iface-rows .fl-iface-left strong,
+.fl-ifaces .fl-iface-rows .fl-radio-iface-name,
+.fl-ifaces .fl-iface-rows .fl-radio-iface-name > span {
+  font-family: var(--font-readable-sans) !important;
+  font-weight: 700 !important;
+}
+.fl-ifaces .fl-iface-rows .fl-iface-sub,
+.fl-ifaces .fl-iface-rows .fl-iface-sub *,
+.fl-ifaces .fl-iface-rows .fl-radio-iface-sub {
+  font-family: var(--font-readable-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* ---- 3. 客户端 · 列表表格区 ---------------------------------------- */
+/* Baseline for every label/name/access cell in the table. */
+.fl-clients .fl-table {
+  font-family: var(--font-readable-sans) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+.fl-clients .fl-table .fl-th,
+.fl-clients .fl-table .fl-dev-name-line strong,
+.fl-clients .fl-table .fl-dev-docker-tag,
+.fl-clients .fl-table .fl-dev-offline-badge,
+.fl-clients .fl-table .fl-access-cell,
+.fl-clients .fl-table .fl-access-tag,
+.fl-clients .fl-table .fl-access-wifi,
+.fl-clients .fl-table .fl-access-wifi .fl-access-band,
+.fl-clients .fl-table .fl-client-divider-label,
+.fl-clients .fl-table .fl-client-divider-more,
+.fl-clients .fl-table .fl-client-tip {
+  font-family: var(--font-readable-sans) !important;
+}
+/* IP / MAC / live rates / today+7d totals / uptime / RSSI — all numeric
+   columns use the fixed mono face with tabular digit advance. */
+.fl-clients .fl-table .fl-dev-sub,
+.fl-clients .fl-table .fl-dev-sub *,
+.fl-clients .fl-table .fl-mac-cell,
+.fl-clients .fl-table .fl-mac-copy,
+.fl-clients .fl-table .fl-mac-txt,
+.fl-clients .fl-table .fl-mac-none,
+.fl-clients .fl-table .fl-rate-cell .rx,
+.fl-clients .fl-table .fl-rate-cell .tx,
+.fl-clients .fl-table .fl-rate-cell .mono,
+.fl-clients .fl-table .fl-today,
+.fl-clients .fl-table .fl-uptime-cell,
+.fl-clients .fl-table .fl-access-wifi .fl-access-rssi {
+  font-family: var(--font-readable-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}

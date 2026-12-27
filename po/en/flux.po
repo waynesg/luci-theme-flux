@@ -173,14 +173,8 @@ msgstr "↓ Current download"
 msgid "① 核心数值 / 正文 / CBI 表单：1:1 联动　② 侧栏菜单与二级 Tab：阻尼微调，防折行　③ 徽章 / MAC / 坐标轴：固定 10~11px"
 msgstr "① Core values / body / CBI forms: 1:1 scaling  ② Sidebar & sub-tabs: damped scaling, no wrapping  ③ Badges / MAC / axes: fixed 10–11px"
 
-msgid "○ 离线"
-msgstr "○ Offline"
-
 msgid "● 在线"
 msgstr "● Online"
-
-msgid "● 活跃在线"
-msgstr "● Active"
 
 msgid "✓ 已保存 · /etc/config/dhcp 静态租约已生效"
 msgstr "✓ Saved · static lease active in /etc/config/dhcp"
@@ -194,8 +188,8 @@ msgstr "✓ Static lease removed and dnsmasq reloaded"
 msgid "一体机"
 msgstr "All-in-One"
 
-msgid "三层联动"
-msgstr "Three-tier scaling"
+msgid "所选字体 + 三层联动"
+msgstr "Selected font + 3-tier scaling"
 
 msgid "上传"
 msgstr "Upload"
@@ -224,8 +218,8 @@ msgstr "Download: %s"
 msgid "个人终端"
 msgstr "Personal Devices"
 
-msgid "全局英文字体"
-msgstr "Global English Font"
+msgid "全站字体"
+msgstr "Sitewide Font"
 
 msgid "主色"
 msgstr "Primary color"
@@ -321,7 +315,7 @@ msgid "分钟前活跃"
 msgstr " min ago"
 
 msgid "动态分配"
-msgstr "Dynamic"
+msgstr "DHCP"
 
 msgid "勾选显隐 · ↑↓ 调整顺序 · 整行拖拽排序"
 msgstr "Check to show/hide · ↑↓ to reorder · drag rows to sort"
@@ -678,9 +672,6 @@ msgid "更换图标"
 msgstr "Change Icon"
 
 msgid "有线"
-msgstr "Wired"
-
-msgid "有线接入"
 msgstr "Wired"
 
 msgid "有线接入 · %s"
@@ -1133,14 +1124,11 @@ msgstr "Static IP"
 msgid "静态租约"
 msgstr "Static Lease"
 
-msgid "静态租约生效"
-msgstr "Static lease active"
-
 msgid "静态租约管理"
 msgstr "Static Lease Management"
 
-msgid "全站英文、数字与指标统一应用"
-msgstr "Global English, digits & metrics"
+msgid "全站跟随所选字体 · 上网信息/接口/客户端列表锁定易读字体"
+msgstr "Whole UI follows this font · WAN info / interfaces / clients locked to readable faces"
 
 msgid "顶部状态卡片"
 msgstr "Top Status Cards"
@@ -1520,3 +1508,123 @@ msgstr "Cannot reach the update source. Try again later or upgrade manually."
 
 msgid "登录状态异常，请手动刷新或重新登录"
 msgstr "Session error — please refresh or sign in again"
+
+msgid "流量主卡 + 状态带"
+msgstr "Traffic hero + status band"
+
+msgid "经典双行十卡"
+msgstr "Classic 2×5 cards"
+
+msgid "三段信息卡片"
+msgstr "Three-tier detail cards"
+
+msgid "聚合模式结构固定，卡片显隐与排序不可调整"
+msgstr "Aggregate layout is fixed; card visibility and order cannot be changed"
+
+msgid "隐私模式：已显示明文 · 点击恢复默认模糊"
+msgstr "Privacy: values revealed · click to blur again"
+
+msgid "隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文"
+msgstr "Privacy: public IPs & MACs blurred · click to reveal"
+
+msgid "上传独立刻度"
+msgstr "Upload (own scale)"
+
+msgid "实时刷新 · 1 秒"
+msgstr "Live · 1s"
+
+msgid "峰值下载 %s"
+msgstr "Peak down %s"
+
+msgid "峰值上传 %s"
+msgstr "Peak up %s"
+
+msgid "CPU 核心数"
+msgstr "CPU cores"
+
+msgid "统一 · %s 负载"
+msgstr "Unified · %s load"
+
+msgid "IPv6 已分配"
+msgstr "IPv6 assigned"
+
+msgid "未配置"
+msgstr "Not configured"
+
+msgid "已就绪"
+msgstr "Ready"
+
+msgid "WAN 连接"
+msgstr "WAN link"
+
+msgid "%d 台"
+msgstr "%d devices"
+
+msgid "NAT"
+msgstr "NAT"
+
+msgid "WAN"
+msgstr "WAN"
+
+msgid "%d 核"
+msgstr "%d cores"
+
+msgid "隐私模式下已禁用复制 · 请先显示明文"
+msgstr "Copy disabled in privacy mode · reveal the value first"
+
+msgid "隐私模式下已禁用复制 · 点击显示明文"
+msgstr "Copy disabled in privacy mode · click to reveal"
+
+msgid "隐私模式下已禁用复制 · 请先显示明文"
+msgstr "Copy disabled in privacy mode · reveal the value first"
+
+msgid "隐私模式下已禁用复制 · 点击显示明文"
+msgstr "Copy disabled in privacy mode · click to reveal"
+
+msgid "近 15 分钟 · WAN 重连 %d 次"
+msgstr "Last 15 min · WAN reconnects: %d"
+
+msgid "近 15 分钟网关延迟"
+msgstr "Gateway latency, last 15 min"
+
+msgid "今日合计"
+msgstr "Today total"
+
+msgid "最活跃"
+msgstr "Top device"
+
+msgid "最活跃：%s · %s"
+msgstr "Top device: %s · %s"
+
+msgid "无线"
+msgstr "Wireless"
+
+msgid "%d° 注意"
+msgstr "%d° Warn"
+
+msgid "%d° 告警"
+msgstr "%d° Alert"
+
+msgid "无温度传感器"
+msgstr "No temp sensor"
+
+msgid "已用 %s"
+msgstr "Used %s"
+
+msgid "缓存 %s"
+msgstr "Cache %s"
+
+msgid "已用 + 缓存，其余可用"
+msgstr "Stacked: used + cache, rest available"
+
+msgid "聚合"
+msgstr "Aggregate"
+
+msgid "近 15 分钟"
+msgstr "15m"
+
+msgid "近 15 分钟最低 %s°C · 最高 %s°C"
+msgstr "15m low %s°C · high %s°C"
+
+msgid "%s–%s°C"
+msgstr "%s–%s°C"

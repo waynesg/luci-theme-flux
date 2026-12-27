@@ -101,24 +101,26 @@
   const cardNodes = Object.create(null);
   let cardLayoutKey = '';
 
-  /* ---------- KPI card density: compact / detailed ---------------------- */
+  /* ---------- KPI card density: compact / detailed / aggregate ---------- */
   const KPI_KEY = 'flux_kpi_card_style';
   /* Default mirrors /etc/config/flux option card_style 'compact'.  UCI is
      authoritative; this only paints the first frame on a fresh browser. */
   const KPI_DEFAULT = 'compact';
+  const KPI_MODES = ['compact', 'detailed', 'aggregate'];
 
   function readStyle() {
     let v = null;
     try { v = localStorage.getItem(KPI_KEY); } catch (e) {}
-    return v === 'compact' || v === 'detailed' ? v : KPI_DEFAULT;
+    return KPI_MODES.indexOf(v) >= 0 ? v : KPI_DEFAULT;
   }
 
   F.KPI = {
     KEY: KPI_KEY,
     DEFAULT: KPI_DEFAULT,
+    MODES: KPI_MODES,
     style: readStyle,
     set: function (mode) {
-      mode = mode === 'compact' ? 'compact' : 'detailed';
+      mode = KPI_MODES.indexOf(mode) >= 0 ? mode : KPI_DEFAULT;
       try { localStorage.setItem(KPI_KEY, mode); } catch (e) {}
       if (stripEl) { stripEl.dataset.cardStyle = mode; stripEl.dataset.kpiMode = mode; }
       if (F.renderTop) F.renderTop();
@@ -284,7 +286,7 @@
   function loadParts(s) {
     const l = (s && s.load) || {};
     const n = v => { const x = Number(v); return isFinite(x) && x >= 0 ? x : 0; };
-    const cores = Number(s && s.hw && s.hw.cores) || Number(s && s.board && s.board.cores) || 2;
+    const cores = F.cpuCores(s);
     return { l1: n(l.load1), l5: n(l.load5), l15: n(l.load15), cores: cores };
   }
   function loadGrade(s) {
@@ -421,7 +423,7 @@
      size, stroke and translucent area wash of the download/upload sparklines. */
   function miniHeartbeat(down) {
     const NS = 'http://www.w3.org/2000/svg';
-    const W = 96, H = 32, color = down ? 'var(--pill-warn-fg)' : 'var(--ok)';
+    const W = 96, H = 32, color = down ? 'var(--flux-warning)' : 'var(--flux-success)';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('preserveAspectRatio', 'none');
@@ -468,7 +470,7 @@
   /* Unified status palette for every dashboard mini ring: restrained emerald
      at normal load, amber escalation, red warning — independent of the theme's
      rose accent so all rings speak the same visual language in both modes. */
-  const RING_OK = '#10b981', RING_WARN = '#f59e0b', RING_ALERT = '#ef4444';
+  const RING_OK = 'var(--flux-success)', RING_WARN = 'var(--flux-warning)', RING_ALERT = 'var(--flux-danger)';
   function ringColor(value, warnAt, alertAt) {
     return value > alertAt ? RING_ALERT
          : value >= warnAt ? RING_WARN
@@ -506,9 +508,9 @@
   function okHealthNode() {
     const word = F.el('span', 'kpi-ok-word');
     const parts = String(F._('100% 健康') || '100%').trim().split(/\s+/);
-    word.appendChild(F.el('span', 'kpi-ok-pct', parts[0] || '100%'));
+    word.appendChild(F.el('span', 'kpi-ok-pct fl-num', parts[0] || '100%'));
     if (parts.length > 1)
-      word.appendChild(F.el('span', 'kpi-ok-tail', ' ' + parts.slice(1).join(' ')));
+      word.appendChild(F.el('span', 'kpi-ok-tail fl-unit', ' ' + parts.slice(1).join(' ')));
     return word;
   }
 
@@ -518,7 +520,11 @@
     let first, second;
     const mk = (text, mods) => {
       const r = F.el('div', 'kpi-c-row kpi-c-primary' + (mods ? ' ' + mods : ''));
-      r.appendChild(F.el('span', 'kpi-c-strong', text));
+      const strong = F.el('span', 'kpi-c-strong');
+      /* Compact cards are 14px, so numeric cores use mono, never display. */
+      if (text && /\d/.test(text)) F.valueMarkup(strong, text, 'mono');
+      else if (text) strong.textContent = text;
+      r.appendChild(strong);
       return r;
     };
     const foot = text => F.el('div', 'kpi-c-secondary', text);
@@ -530,7 +536,7 @@
         const down = F.Health && !F.Health.online;
         first = mk(down ? F._('连接中断 · 正在重连...') : '', 'is-ok' + (down ? ' is-reconnecting' : ''));
         if (!down) {
-          first.lastChild.appendChild(F.el('span', 'kpi-ok-prefix', F._('在线 ·') + ' '));
+          first.lastChild.appendChild(F.el('span', 'kpi-ok-prefix fl-val-prefix', F._('在线 ·') + ' '));
           first.lastChild.appendChild(okHealthNode());
         }
         first.insertBefore(F.el('i', 'fl-dot' + (down ? ' fl-dot-warn' : '')), first.firstChild);
@@ -572,10 +578,10 @@
            card never shows a dead placeholder. */
         if (hasTemp(s)) {
           first = mk(`CPU: ${tempVal(s)}`, 'mono');
-          second = foot(F.fmt(F._('负载: %s · %d 核'), (hw.cpu != null ? hw.cpu + '%' : '—'), (hw.cores || 4)));
+          second = foot(F.fmt(F._('负载: %s · %d 核'), (hw.cpu != null ? hw.cpu + '%' : '—'), F.cpuCores(s)));
         } else {
           first = mk(F.fmt(F._('CPU 负载: %s'), (hw.cpu != null ? hw.cpu + '%' : '—')), 'mono');
-          second = foot(F.fmt(F._('无温度传感器 · %d 核'), (hw.cores || 4)));
+          second = foot(F.fmt(F._('无温度传感器 · %d 核'), F.cpuCores(s)));
         }
         break;
       case 'mem': {
@@ -591,7 +597,7 @@
         /* Privacy mode: redact the WAN IP and gateway inline, keep "WAN:"/proto
            legible. Full values stay in title for hover/copy. */
         first = mk('WAN: ', 'mono');
-        first.lastChild.appendChild(F.el('span', 'fl-private', wan.ip || '—'));
+        first.lastChild.appendChild(F.el('span', 'fl-private fl-num-mono', wan.ip || '—'));
         first.title = wan.ip || '';
         second = foot('');
         second.appendChild(fmtPrivate(F._('%s · 网关 %s'), [wan.proto, wan.gateway], [1]));
@@ -607,8 +613,8 @@
         first = mk('', 'mono load-' + g.cls);
         /* Caption "系统负载:" stays neutral ink; only the numeric average
            carries the severity tier (emerald / amber / red). */
-        first.lastChild.appendChild(F.el('span', 'kpi-load-label', F._('系统负载') + ': '));
-        first.lastChild.appendChild(document.createTextNode(g.v.toFixed(2)));
+        first.lastChild.appendChild(F.el('span', 'kpi-load-label fl-val-prefix', F._('系统负载') + ': '));
+        first.lastChild.appendChild(F.el('span', 'fl-num fl-num-mono', g.v.toFixed(2)));
         second = foot(loadSubLine(s));
         break;
       }
@@ -648,7 +654,7 @@
         if (down) {
           main.appendChild(document.createTextNode(F._('连接中断 · 正在重连...')));
         } else {
-          main.appendChild(F.el('span', 'kpi-ok-prefix', F._('在线 ·') + ' '));
+          main.appendChild(F.el('span', 'kpi-ok-prefix fl-val-prefix', F._('在线 ·') + ' '));
           main.appendChild(okHealthNode());
         }
         extra = miniHeartbeat(!!down);
@@ -664,7 +670,7 @@
       case 'clients':
         /* Online device count is a healthy live state -> secondary capsule. */
         cat = F._('设备在线'); badge = F._('● 在线'); badgeTone = 'live';
-        main = F.el('span', 'kpi-d-main', F.fmt(F._('%d 台设备在线'), cl.total));
+        main = F.valueMarkup(F.el('span', 'kpi-d-main'), F.fmt(F._('%d 台设备在线'), cl.total), 'display');
         bot.textContent = F.fmt(F._('%d 台有线 · %d 台无线'), cl.lan, cl.wifi);
         extra = deviceCounts(cl);
         /* Detailed card keeps its own top row; band badges appended there. */
@@ -672,20 +678,20 @@
         break;
       case 'rx':
         cat = F._('实时下载');
-        main = F.el('span', 'kpi-d-main mono rx', F.rate(s.rx));
+        main = F.valueMarkup(F.el('span', 'kpi-d-main rx'), F.rate(s.rx), 'display');
         extra = F.sparkline((s.traffic && s.traffic.rx || []).slice(-28), 'var(--theme-primary)', { width: 96, height: 32, area: true });
         bot.textContent = F.fmt(F._('峰值: %s'), F.rate(s.traffic && s.traffic.peakRx));
         break;
       case 'tx':
         cat = F._('实时上传');
-        main = F.el('span', 'kpi-d-main mono tx', F.rate(s.tx));
+        main = F.valueMarkup(F.el('span', 'kpi-d-main tx'), F.rate(s.tx), 'display');
         extra = F.sparkline((s.traffic && s.traffic.tx || []).slice(-28), 'var(--theme-secondary)', { width: 96, height: 32, area: true });
         bot.textContent = F.fmt(F._('峰值: %s'), F.rate(s.traffic && s.traffic.peakTx));
         break;
       case 'conns': {
         const pct = s.conns / (s.connsMax || 1) * 100;
         cat = F._('连接数');
-        main = F.el('span', 'kpi-d-main mono conns-value', `${F.num(s.conns)} / ${F.num(s.connsMax)}`);
+        main = F.valueMarkup(F.el('span', 'kpi-d-main mono conns-value'), `${F.num(s.conns)} / ${F.num(s.connsMax)}`, 'mono');
         bot.textContent = F.fmt(F._('负载: %s%'), pct.toFixed(1));
         /* Mini Ring is the single progress indicator — no duplicate bar below. */
         extra = miniRing(pct, ringColor(pct, 60, 80));
@@ -697,12 +703,12 @@
         if (hasTemp(s)) {
           /* Live thermal reading -> secondary-tinted capsule, same as online. */
           cat = F._('CPU 温度'); badge = F._('实时'); badgeTone = 'live';
-          main = F.el('span', 'kpi-d-main mono', tempVal(s));
+          main = F.valueMarkup(F.el('span', 'kpi-d-main'), tempVal(s), 'display');
         } else {
           cat = F._('CPU 负载'); badge = F._('无传感器');
-          main = F.el('span', 'kpi-d-main mono', cpuText);
+          main = F.valueMarkup(F.el('span', 'kpi-d-main'), cpuText, 'display');
         }
-        bot.textContent = F.fmt(F._('CPU 负载: %s · %d 核'), cpuText, (hw.cores || 4));
+        bot.textContent = F.fmt(F._('CPU 负载: %s · %d 核'), cpuText, F.cpuCores(s));
         if (hasTemp(s)) {
           /* Fixed 0–100 °C linear scale: 52 °C is 52% of the ring, matching the
              system-load temperature bar (tempPct = min(100, temp)).  Centre
@@ -723,7 +729,7 @@
         const m = memParts(s);
         /* Live memory usage -> secondary-tinted capsule, same as online. */
         cat = F._('内存占用'); badge = `${m.pct.toFixed(1)}%`; badgeTone = 'live';
-        main = F.el('span', 'kpi-d-main mono mem-value', `${m.used} / ${m.total}`);
+        main = F.valueMarkup(F.el('span', 'kpi-d-main mono mem-value'), `${m.used} / ${m.total}`, 'mono');
         bot.textContent = F.fmt(F._('可用: %s'), m.free);
         extra = miniRing(m.pct, ringColor(m.pct, 60, 80));
         break;
@@ -754,10 +760,11 @@
         cat = F._('系统负载');
         badge = loadStateLabel(s);
         badgeTone = g.cls === 'good' ? 'live' : g.cls;
-        main = F.el('span', 'kpi-d-main mono load-' + g.cls, g.v.toFixed(2));
+        main = F.valueMarkup(F.el('span', 'kpi-d-main load-' + g.cls), g.v.toFixed(2), 'display');
         bot.textContent = loadSubLine(s);
-        const ratio = g.v / (loadParts(s).cores || 2);
-        extra = miniRing(ratio * 100, ringColor(ratio * 100, 60, 80));
+        /* No mini ring: load1 / cores is a 0..1+ saturation ratio, not a
+           percentage of a fixed capacity, so an arc would read as a false
+           "13% used" beside 0.26.  The subtitle carries the core count. */
         break;
       }
       default:
@@ -791,14 +798,15 @@
     return card;
   }
 
-  /* Split visible cards into two balanced rows.  A single row holds at most
-     six; once there are seven or more we split ceil(N/2) / floor(N/2):
-       7 -> 4+3, 8 -> 4+4, 9 -> 5+4, 10 -> 5+5.
-     Each row gets its own --cols so it spans the full width on its own line. */
+  /* Split visible cards in saved order into independent rows of at most five.
+     Ten -> 5+5; cancelling cards from the back yields 5+4, 5+3, 5+2, 5+1,
+     so the bottom row always has a real count that its own Flex row expands
+     to fill edge-to-edge.  Five or fewer cards stay on a single full-width
+     row.  --cols is published per row as a layout hint for diagnostics. */
   function splitRows(n) {
-    if (n <= 0) return { top: [], bottom: [], single: true };
-    if (n <= 6) return { top: n, bottom: 0, single: true };
-    const top = Math.ceil(n / 2);
+    if (n <= 0) return { top: 0, bottom: 0, single: true };
+    if (n <= 5) return { top: n, bottom: 0, single: true };
+    const top = Math.min(5, n);
     return { top: top, bottom: n - top, single: false };
   }
 
@@ -828,6 +836,22 @@
     const canvas = stripEl.closest('.fl-content.main-content');
     if (canvas) canvas.dataset.kpiMode = style;
 
+    if (style === 'aggregate' && F.Aggregate) {
+      rowTop.textContent = '';
+      rowBottom.textContent = '';
+      rowTop.style.display = 'none';
+      rowBottom.style.display = 'none';
+      /* Force the classic row lists to be re-attached when switching back. */
+      cardLayoutKey = '';
+      F.Aggregate.render(stripEl, s, c);
+      return;
+    }
+    if (F.Aggregate) F.Aggregate.hide();
+    /* Clear any inline display left by the aggregate branch so CSS owns row
+       visibility: [data-rows="2"] shows the second Flex row, otherwise hides. */
+    rowTop.style.display = '';
+    rowBottom.style.display = '';
+
     visible.forEach(id => {
       if (!cardNodes[id]) cardNodes[id] = F.el('div');
       updateCard(cardNodes[id], id, s, style);
@@ -843,7 +867,6 @@
 
       rowBottom.textContent = '';
       rowBottom.style.setProperty('--cols', String(Math.max(1, bottomIds.length)));
-      rowBottom.style.display = plan.single ? 'none' : 'grid';
       bottomIds.forEach(id => rowBottom.appendChild(cardNodes[id]));
       cardLayoutKey = layoutKey;
     }
@@ -867,5 +890,16 @@
        waiting for the next data tick, so the amber state appears on the very
        second consecutive failure and clears the instant a probe succeeds. */
     document.addEventListener('flux:health', render);
+  };
+
+  /* Shared render primitives for the aggregate template (05b-aggregate.js).
+     Both templates read the exact same F.snapshot() / F.Cards.get() data —
+     no second data request or separate telemetry pipeline. */
+  F.KpiUtil = {
+    clientCounts, bandBadges, hasTemp, tempVal, memParts, fmtMB,
+    loadParts, loadGrade, loadStateLabel, loadSubLine, natCard,
+    natType, natGrade, kpiIco, KPI_CAT, miniRing, ringLabel,
+    ringColor, miniHeartbeat, deviceCounts, fmtPrivate, okHealthNode,
+    uptimeLine, progress
   };
 })(window.Flux);

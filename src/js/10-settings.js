@@ -246,7 +246,7 @@
     o.loginPulse = o.loginPulse !== false && o.loginPulse !== '0' && o.loginPulse !== 'false';
     o.fontScale = number(o.fontScale, 1, 0.9, 1.2);
     o.hostFont = oneOf(o.hostFont, Object.keys(HOST_FONT_STACKS), 'default');
-    o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed'], 'compact');
+    o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed', 'aggregate'], 'compact');
     if (LEGACY_LOGIN_EFFECTS[o.loginEffect]) o.loginEffect = LEGACY_LOGIN_EFFECTS[o.loginEffect];
     o.loginEffect = oneOf(o.loginEffect,
       LOGIN_EFFECTS.map(function (e) { return e[0]; }), DEFAULTS.loginEffect);
@@ -303,14 +303,30 @@
     root.setAttribute('data-flux-density', cfg.density);
     root.setAttribute('data-flux-scale', String(cfg.fontScale));
     root.style.setProperty('--font-scale', String(cfg.fontScale));
-    /* Global English font: write the selected face into a dedicated variable
-       that --flux-font-global consumes, and keep --hostname-font as a legacy
-       alias so the login page / any third-party rule still resolves.  The
-       data-font hook drives the Orbitron / Silkscreen overflow tuning in CSS. */
+    /* Display-face scope: --font-display on :root drives ONLY the header
+       brand / device-model pill and the settings drawer headings (whitelisted
+       in flux-luci.css).  All other OpenWrt / LuCI pages stay pinned to
+       --font-system by the native lock.  The full font role set is written
+       onto #flux-dashboard alone, where the three dense zones opt out to
+       --font-readable-* via 06c-readable-locks.css; --font-cjk keeps Han
+       glyphs native. */
     var hfStack = HOST_FONT_STACKS[cfg.hostFont] || HOST_FONT_STACKS.default;
-    root.style.setProperty('--flux-selected-font', hfStack);
-    root.style.setProperty('--hostname-font', 'var(--flux-font-global)');
-    root.setAttribute('data-font', cfg.hostFont);
+    root.style.setProperty('--font-display', hfStack + ', sans-serif');
+    root.style.setProperty('--hostname-font', 'var(--font-display)');
+    var dash = document.getElementById('flux-dashboard');
+    if (dash) {
+      var siteStack = hfStack + ', var(--font-cjk)';
+      dash.style.setProperty('--flux-selected-font', hfStack);
+      dash.style.setProperty('--flux-font-global', siteStack);
+      dash.style.setProperty('--flux-mono-font', siteStack);
+      dash.style.setProperty('--font-display', hfStack + ', sans-serif');
+      /* No generic in --font-sans / --font-mono: most Flux rules append
+         var(--font-cjk) after them so Han glyphs land on PingFang / YaHei. */
+      dash.style.setProperty('--font-sans', hfStack + ', system-ui');
+      dash.style.setProperty('--font-mono', hfStack + ', ui-monospace');
+      dash.style.setProperty('--hostname-font', 'var(--font-display)');
+      dash.setAttribute('data-font', cfg.hostFont);
+    }
     /* Card density lives in UCI too; keep the KPI engine in lockstep. */
     if (F.KPI && F.KPI.style() !== cfg.cardStyle) F.KPI.set(cfg.cardStyle);
     root.style.setProperty('--theme-primary', cur[0]);
@@ -526,7 +542,7 @@
     var rm = s.refresh_ms || s.refreshms || s.refreshMs;
     if (rm) p.refreshMs = parseInt(rm, 10);
     var cs = s.card_style || s.cardstyle || s.cardStyle;
-    if (cs === 'compact' || cs === 'detailed') p.cardStyle = cs;
+    if (cs === 'compact' || cs === 'detailed' || cs === 'aggregate') p.cardStyle = cs;
     var le = s.login_effect || s.logineffect || s.loginEffect;
     if (le) p.loginEffect = le;
 
@@ -637,10 +653,19 @@
     var isFx = kind === 'loginfx';
     var seg = el('div', isFx ? 'fl-set-fx-grid' : 'fl-set-seg is-block');
     items.forEach(function (it) {
+      var label = F._(it[1]);
+      /* Optional third entry adds a one-line sub-caption (used by the
+         three-way overview card style picker); other segments keep their
+         exact single-line markup. */
       var b = el('button',
-        'fl-set-' + kind + '-btn' + (String(it[0]) === String(cur) ? ' is-active' : ''), F._(it[1]));
+        'fl-set-' + kind + '-btn' + (String(it[0]) === String(cur) ? ' is-active' : ''),
+        it[2] ? '' : label);
       b.type = 'button';
       b.setAttribute('data-v', String(it[0]));
+      if (it[2]) {
+        b.appendChild(el('span', 'fl-set-seg-main', label));
+        b.appendChild(el('span', 'fl-set-seg-sub', F._(it[2])));
+      }
       b.onclick = function () { onPick(it[0]); };
       seg.appendChild(b);
     });
@@ -691,11 +716,8 @@
     w.setAttribute('aria-hidden', open ? 'false' : 'true');
   }
 
-  /* Font picker: a 2-column grid.  Titles stay in the neutral UI face so all
-     six share identical metrics; the subtitle carries the actual typeface
-     preview with a fixed mixed-script string, so Latin + digits are shown in
-     the picked font and the CJK part falls back to the system black-body face
-     — exactly how the picked face renders globally across the whole theme. */
+  /* Font picker: a 2-column grid showing only the font names in the neutral
+     UI face so all six cards share identical metrics. */
   function fontPicker(cur, onPick) {
     var grid = el('div', 'fl-set-font-grid');
     HOST_FONTS.forEach(function (f) {
@@ -703,12 +725,7 @@
       var b = el('button', 'fl-set-font-btn' + (id === cur ? ' is-active' : ''));
       b.type = 'button';
       b.setAttribute('data-v', id);
-      /* No per-card fontFamily on the title: keep one size/width everywhere. */
       b.appendChild(el('span', 'fl-set-font-name', F._(label)));
-      var sample = el('span', 'fl-set-font-sample', F._('OpenWrt · 主机 01'));
-      var stack = HOST_FONT_STACKS[id];
-      if (stack) sample.style.fontFamily = stack + ', sans-serif';
-      b.appendChild(sample);
       b.onclick = function () { onPick(id); };
       grid.appendChild(b);
     });
@@ -902,15 +919,31 @@
   }
 
   function moveCard(id, dir) {
+    if (F.KPI && F.KPI.style() === 'aggregate') return;
     if (!F.Cards || !F.Cards.move(id, dir)) return;
     renderCards();                 // background dashboard already re-rendered
     markChanged();
   }
 
   var cardCapEl = null;
+  var cardsSubEl = null;
+
+  function isAggregateCards() {
+    return !!(F.KPI && F.KPI.style() === 'aggregate');
+  }
 
   function updateCardCap() {
     if (!cardCapEl || !F.Cards) return;
+    /* Aggregate mode has no 10-slot visibility grid: hide the count / "at
+       limit" line entirely instead of showing a notice that contradicts the
+       disabled checkboxes. */
+    if (isAggregateCards()) {
+      cardCapEl.hidden = true;
+      cardCapEl.textContent = '';
+      cardCapEl.classList.remove('is-max');
+      return;
+    }
+    cardCapEl.hidden = false;
     var cc = cardsCfg();
     var n = cc.order.filter(function (id) { return cc.on[id] !== false; }).length;
     var cap = F.CARD_LIMIT || 10;
@@ -925,77 +958,113 @@
     cardsHost.innerHTML = '';
     var c = cardsCfg();
     var defs = F.CARD_DEFS || [];
+    var agg = isAggregateCards();
+    var lockMsg = F._('聚合模式结构固定，卡片显隐与排序不可调整');
 
     /* A single quiet line that reports the enabled count and, when the strip
-       is full, the soft "at limit" notice. */
+       is full, the soft "at limit" notice — hidden while aggregate is active. */
     cardCapEl = el('div', 'fl-set-card-cap');
     cardsHost.appendChild(cardCapEl);
     updateCardCap();
 
+    /* Aggregate mode fixes both visibility and order: disable every control
+       (native disabled keeps them out of the tab order), show one lock note,
+       and preserve the compact/detailed on/order state untouched. */
+    cardsHost.classList.toggle('is-aggregate', agg);
+    if (cardsSubEl) cardsSubEl.hidden = agg;
+    if (agg) {
+      var note = el('div', 'fl-set-card-agg-note');
+      note.appendChild(F.icon('lock', 'fl-set-card-agg-ico'));
+      note.appendChild(document.createTextNode(lockMsg));
+      cardsHost.appendChild(note);
+    }
+
     /* Two-column grid: rows are appended in the canonical order and CSS
        places them left-to-right, top-to-bottom, so ↑↓ / drag ordering stays
        exactly the same as before. */
-    var list = el('div', 'fl-set-card-grid');
+    var list = el('div', 'fl-set-card-grid' + (agg ? ' is-aggregate' : ''));
     cardsHost.appendChild(list);
 
     c.order.forEach(function (id, i) {
       var d = defs.filter(function (x) { return x.id === id; })[0];
       if (!d) return;
       var off = c.on[id] === false;
-      var row = el('div', 'fl-set-card-row' + (off ? ' is-off' : ''));
+      var row = el('div', 'fl-set-card-row' + (off ? ' is-off' : '') + (agg ? ' is-fixed-order' : ''));
       row.setAttribute('data-id', id);
-      row.setAttribute('draggable', 'true');
+      row.setAttribute('draggable', agg ? 'false' : 'true');
+      if (agg) row.title = lockMsg;
 
       var cardName = F.cardName(id);
       var cb = el('input', 'fl-set-card-cb');
       cb.type = 'checkbox';
       cb.checked = !off;
-      cb.title = F.fmt(F._('显示 / 隐藏 %s'), cardName);
-      cb.setAttribute('aria-label', F.fmt(F._('显示 %s'), cardName));
-      cb.onchange = function () {
-        F.Cards.toggle(id, cb.checked);   // live preview on background strip
-        row.classList.toggle('is-off', !cb.checked);
-        updateCardCap();
-        markChanged();
-      };
+      if (agg) {
+        cb.disabled = true;
+        cb.tabIndex = -1;
+        cb.title = lockMsg;
+        cb.setAttribute('aria-label', cardName + ' · ' + lockMsg);
+      } else {
+        cb.title = F.fmt(F._('显示 / 隐藏 %s'), cardName);
+        cb.setAttribute('aria-label', F.fmt(F._('显示 %s'), cardName));
+        cb.onchange = function () {
+          F.Cards.toggle(id, cb.checked);   // live preview on background strip
+          row.classList.toggle('is-off', !cb.checked);
+          updateCardCap();
+          markChanged();
+        };
+      }
       row.appendChild(cb);
       row.appendChild(el('span', 'fl-set-card-name', cardName));
 
       var up = el('button', 'fl-set-card-move' + (i === 0 ? ' is-edge' : ''), '');
-      up.type = 'button'; up.title = F.fmt(F._('上移 %s'), cardName);
-      up.setAttribute('aria-label', F.fmt(F._('上移 %s'), cardName));
-      if (i === 0) { up.disabled = true; }
+      up.type = 'button';
+      if (agg || i === 0) up.disabled = true;
+      if (agg) {
+        up.title = lockMsg;
+        up.setAttribute('aria-label', cardName + ' · ' + lockMsg);
+      } else {
+        up.title = F.fmt(F._('上移 %s'), cardName);
+        up.setAttribute('aria-label', F.fmt(F._('上移 %s'), cardName));
+        up.onclick = function () { moveCard(id, -1); };
+      }
       up.appendChild(moveIcon('up'));
-      up.onclick = function () { moveCard(id, -1); };
 
       var dn = el('button', 'fl-set-card-move' + (i === c.order.length - 1 ? ' is-edge' : ''), '');
-      dn.type = 'button'; dn.title = F.fmt(F._('下移 %s'), cardName);
-      dn.setAttribute('aria-label', F.fmt(F._('下移 %s'), cardName));
-      if (i === c.order.length - 1) { dn.disabled = true; }
+      dn.type = 'button';
+      if (agg || i === c.order.length - 1) dn.disabled = true;
+      if (agg) {
+        dn.title = lockMsg;
+        dn.setAttribute('aria-label', cardName + ' · ' + lockMsg);
+      } else {
+        dn.title = F.fmt(F._('下移 %s'), cardName);
+        dn.setAttribute('aria-label', F.fmt(F._('下移 %s'), cardName));
+        dn.onclick = function () { moveCard(id, 1); };
+      }
       dn.appendChild(moveIcon('down'));
-      dn.onclick = function () { moveCard(id, 1); };
 
       row.appendChild(up);
       row.appendChild(dn);
 
-      /* Whole-row drag sorting.  Reordering also re-renders the dashboard. */
-      row.ondragstart = function (e) {
-        e.dataTransfer.setData('text/plain', id);
-        e.dataTransfer.effectAllowed = 'move';
-        row.classList.add('dragging');
-      };
-      row.ondragend = function () { row.classList.remove('dragging'); clearDropHints(); };
-      row.ondragover = function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; row.classList.add('dragover'); };
-      row.ondragleave = function () { row.classList.remove('dragover'); };
-      row.ondrop = function (e) {
-        e.preventDefault();
-        row.classList.remove('dragover');
-        var from = e.dataTransfer.getData('text/plain');
-        if (from && from !== id && F.Cards.reorder(from, id)) {
-          renderCards();
-          markChanged();
-        }
-      };
+      /* Whole-row drag sorting — disabled and greyed out in aggregate mode. */
+      if (!agg) {
+        row.ondragstart = function (e) {
+          e.dataTransfer.setData('text/plain', id);
+          e.dataTransfer.effectAllowed = 'move';
+          row.classList.add('dragging');
+        };
+        row.ondragend = function () { row.classList.remove('dragging'); clearDropHints(); };
+        row.ondragover = function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; row.classList.add('dragover'); };
+        row.ondragleave = function () { row.classList.remove('dragover'); };
+        row.ondrop = function (e) {
+          e.preventDefault();
+          row.classList.remove('dragover');
+          var from = e.dataTransfer.getData('text/plain');
+          if (from && from !== id && F.Cards.reorder(from, id)) {
+            renderCards();
+            markChanged();
+          }
+        };
+      }
 
       list.appendChild(row);
     });
@@ -1010,6 +1079,7 @@
     if (!scrollEl) return;
     scrollEl.innerHTML = '';
     cardsHost = null;
+    cardsSubEl = null;
 
     /* ---- 01 仪表盘与卡片布局 (highest frequency, always on top) ------ */
     var s1 = section('01', F._('仪表盘与卡片布局'), 'DASHBOARD & CARDS');
@@ -1022,21 +1092,26 @@
        one-word labels also stay on a single line inside the segmented button. */
     var kpiField = stacked(F._('概览卡片样式'), '',
       segment('kpi',
-        [['compact', '紧凑'], ['detailed', '详细']],
+        [['compact', '紧凑', '经典双行十卡'],
+         ['detailed', '详细', '三段信息卡片'],
+         ['aggregate', '聚合', '流量主卡 + 状态带']],
         kpiStyle,
         function (v) {
           if (F.KPI) F.KPI.set(v);       // live preview on background strip
           cfg.cardStyle = v;
           markChanged();
           refreshControls();
+          renderCards();                 // sync drag-disabled state + note
         }));
     kpiField.classList.add('fl-set-kpi-field');
     s1.appendChild(kpiField);
 
     cardsHost = el('div', 'fl-set-cards');
+    var cardsField = stacked(F._('顶部状态卡片'),
+      F._('勾选显隐 · ↑↓ 调整顺序 · 整行拖拽排序'), cardsHost);
+    cardsSubEl = cardsField.querySelector('.fl-set-field-head small');
     renderCards();
-    s1.appendChild(stacked(F._('顶部状态卡片'),
-      F._('勾选显隐 · ↑↓ 调整顺序 · 整行拖拽排序'), cardsHost));
+    s1.appendChild(cardsField);
     scrollEl.appendChild(s1);
 
     /* ---- 02 外观与双色主题 -------------------------------------------- */
@@ -1139,7 +1214,7 @@
 
     /* ---- 03 字体与全局密度 -------------------------------------------- */
     var s3 = section('03', F._('字体与全局密度'), 'TYPOGRAPHY & DENSITY');
-    s3.appendChild(stacked(F._('全局英文字体'), F._('全站英文、数字与指标统一应用'),
+    s3.appendChild(stacked(F._('全站字体'), F._('全站跟随所选字体 · 上网信息/接口/客户端列表锁定易读字体'),
       fontPicker(cfg.hostFont, function (v) {
         cfg = sanitize(merge(clone(cfg), { hostFont: v })); commit(true);
       })));
@@ -1152,6 +1227,11 @@
       })));
 
     var pv = el('div', 'fl-set-preview');
+    /* Selected-face row: shows the font picked in 全站字体, rendered in that
+       exact face, with the picked font name on the right. */
+    var l0 = el('div', 'fl-set-preview-font');
+    l0.appendChild(el('span', 'fl-set-preview-face', F._('OpenWrt · 主机 01')));
+    l0.appendChild(el('span', 'fl-set-preview-fontname', ''));
     var l1 = el('div', 'fl-set-preview-line1');
     l1.appendChild(el('span', 'fl-set-preview-num mono', '12.34'));
     l1.appendChild(el('span', 'fl-set-preview-tag fl-set-preview-val', cfg.fontScale.toFixed(1) + '×'));
@@ -1159,9 +1239,10 @@
     l2.appendChild(el('span', 'fl-set-preview-body', F._('正文 / 数值')));
     l2.appendChild(el('span', 'fl-set-preview-menu', F._('菜单 Tab')));
     l2.appendChild(el('span', 'fl-set-preview-badge', 'MAC · 10PX'));
+    pv.appendChild(l0);
     pv.appendChild(l1);
     pv.appendChild(l2);
-    s3.appendChild(stacked(F._('实时预览'), F._('三层联动'), pv));
+    s3.appendChild(stacked(F._('实时预览'), F._('所选字体 + 三层联动'), pv));
 
     var rule = el('div', 'fl-set-row-label');
     rule.appendChild(el('small', '',
@@ -1195,6 +1276,15 @@
     F.$$('.fl-set-font-btn', wrap).forEach(function (b) {
       b.classList.toggle('is-active', b.getAttribute('data-v') === cfg.hostFont);
     });
+    /* Keep the live-preview selected-face row in sync with the font picker. */
+    var face = F.$('.fl-set-preview-face', wrap);
+    var fname = F.$('.fl-set-preview-fontname', wrap);
+    if (face && fname) {
+      var stack = HOST_FONT_STACKS[cfg.hostFont] || HOST_FONT_STACKS.default;
+      var meta = HOST_FONTS.filter(function (f) { return f[0] === cfg.hostFont; })[0] || HOST_FONTS[0];
+      face.style.setProperty('font-family', stack + ', var(--font-cjk), sans-serif', 'important');
+      fname.textContent = F._(meta[1]);
+    }
     /* KPI density lives outside the settings bundle but shares the same
        segmented-control markup, so mark() works unchanged. */
     if (F.KPI) mark('kpi', F.KPI.style());

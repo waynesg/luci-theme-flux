@@ -68,6 +68,36 @@ window.Flux.accentContrast = function (hex) {
     return parent;
   };
 
+  /* Split a KPI value into numeric core(s) + de-emphasised sans units,
+     prefixes and slashes.  mode='display' puts >=16px core numbers in
+     --font-display (Orbitron), mode='mono' keeps long digit runs and
+     14-15px readouts in --font-mono (JetBrains Mono).  Cached via
+     data-vkey so 1s ticks only rewrite the DOM when text actually changes. */
+  F.valueMarkup = function (el, text, mode) {
+    if (!el) return el;
+    const s = text == null ? '' : String(text);
+    const key = (mode === 'mono' ? 'm' : 'd') + s;
+    if (el.dataset.vkey === key) return el;
+    el.dataset.vkey = key;
+    el.textContent = '';
+    const parts = s.match(/[0-9][0-9,.]*%?|\s*\/\s*|[^0-9/]+/g) || [s];
+    const core = mode === 'mono' ? 'fl-num fl-num-mono' : 'fl-num';
+    let seenNum = false;
+    parts.forEach(p => {
+      if (/^[0-9]/.test(p)) {
+        seenNum = true;
+        el.appendChild(F.el('span', core, p));
+      } else if (/^\s*\/\s*$/.test(p)) {
+        el.appendChild(F.el('span', 'fl-slash', '/'));
+      } else if (!seenNum) {
+        el.appendChild(F.el('span', 'fl-val-prefix', p));
+      } else {
+        el.appendChild(F.el('span', 'fl-unit', p));
+      }
+    });
+    return el;
+  };
+
   /* v3.9.141 — the single render gate for every wireless UI element.  All
      wireless features stay completely dormant (identical wired-only DOM)
      unless a snapshot positively reports hasWireless === true AND at least
@@ -298,6 +328,9 @@ window.Flux.accentContrast = function (hex) {
     'kpi-nat': '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 10h6l-2-2M15 14H9l2 2"/>',
     'kpi-mem': '<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 11v2M10.5 11v2M14 11v2M17.5 11v2M6 17v2M10 17v2M14 17v2M18 17v2"/>',
     'kpi-load': '<path d="M3 12h3l2-5 3 10 2.5-7 2 4h5.5"/>',
+    /* Stopwatch for gateway latency (round-trip time), distinct from the
+       load waveform used by the system-load segment. */
+    'kpi-gwlat': '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5M12 2.5v3.5M18.2 7.3l1.6-1.6"/>',
     /* Docker container / whale — minimal 24x24 outline matching the 1.6
        stroke device set: stacked shipping containers over a whale hull with
        a small tail fin and eye dot.  Auto-selected for 02:42:* MACs. */
@@ -738,38 +771,90 @@ window.Flux.accentContrast = function (hex) {
     del(k) { try { localStorage.removeItem('flux.' + k); } catch (e) {} }
   };
 
-  /* v3.9.155 — Privacy mode (one-tap redaction for screen sharing).
-     State lives in localStorage and is reflected as a single root class,
-     `fl-privacy`. Sensitive fields carry .fl-private and are blurred by CSS;
-     hovering a field clears the blur for an instant peek. This is a pure
-     presentation layer: no snapshot value is ever altered, so copy/hover and
-     the telemetry data layer stay untouched. Works on both the standalone
-     preview and the LuCI header because both call F.Privacy.apply(). */
+  /* Single source of truth for CPU core count.  flux-api emits board.cores
+     (derived from /proc/cpuinfo via flux-snapshot-native.sh); older snapshots
+     may also expose hw.cores or top-level cpu_cores.  All three core-count
+     readouts (CPU temperature card, system-load card, right-hand load panel)
+     must call this helper so they can never disagree again. */
+  F.cpuCores = function (s) {
+    const pick = v => {
+      const n = Number(v);
+      return isFinite(n) && n >= 1 && n <= 256 ? Math.floor(n) : 0;
+    };
+    return pick(s && s.hw && s.hw.cores)
+      || pick(s && s.board && s.board.cores)
+      || pick(s && s.cpu_cores)
+      || 2;
+  };
+
+  /* Privacy protection — public identifiers and client MACs are blurred
+     BY DEFAULT.  Public IPv4 / IPv6 carry .fl-private-default / .fl-private;
+     client MACs (list column, detail subtitle, MAC copy pill) carry
+     .fl-private-mac.  Clicking a blurred value reveals it in place
+     (.is-revealed) and the header eye button toggles reveal-all vs. default
+     redaction.  filter:blur is purely visual: it never changes an element's
+     layout box, so toggling or refreshing cannot shift the surrounding
+     layout.  No snapshot value is altered, but copy buttons carrying
+     redacted values are locked via F.copy(..., button) until revealed. */
   F.Privacy = {
-    KEY: 'privacy',
+    KEY: 'privacy_reveal',   // true = user revealed every sensitive value
+    MAC_KEY: 'privacy_mac',  // legacy storage key, kept for old bookmarks
     _mem: null,
-    get() {
+    get() {                  // true = reveal-all active
       if (this._mem != null) return this._mem;
       return F.store.get(this.KEY, false) === true;
     },
     set(on) {
-      this._mem = !!on;                 // authoritative even without storage
-      F.store.set(this.KEY, this._mem); // best-effort persistence
+      this._mem = !!on;
+      F.store.set(this.KEY, this._mem);
       this.apply();
     },
     toggle() { this.set(!this.get()); },
+    macDefault() { return true; },
+    setMacDefault() { this.apply(); },
+    /* True when el (or any descendant) still holds a blurred private value.
+       Callers use this to disable copy actions so a redacted address can
+       never be copied from a tooltip, button or drawer row. */
+    isLocked(el) {
+      if (!el || this.get()) return false;
+      const SEL = '.fl-private-default, .fl-private, .fl-private-mac';
+      const list = (el.matches && el.matches(SEL))
+        ? [el]
+        : (el.querySelectorAll ? Array.prototype.slice.call(el.querySelectorAll(SEL)) : []);
+      return list.some(n => !n.classList.contains('is-revealed'));
+    },
+    bindReveal() {
+      if (this._bound) return;
+      this._bound = true;
+      document.addEventListener('click', e => {
+        const t = e.target && e.target.closest
+          ? e.target.closest('.fl-private-default, .fl-private, .fl-private-mac') : null;
+        if (t) t.classList.toggle('is-revealed');
+      });
+    },
     apply() {
-      const on = this.get();
-      document.documentElement.classList.toggle('fl-privacy', on);
+      const revealed = this.get(), macOn = this.macDefault();
+      const root = document.documentElement;
+      root.classList.toggle('fl-privacy-revealed', revealed);
+      root.classList.toggle('fl-privacy-mac', macOn);
+      /* Legacy alias: 'fl-privacy' now means default redaction is active.
+         Only explicitly tagged classes blur (public IP / optional MAC), so
+         LAN IP and gateway remain legible. */
+      root.classList.toggle('fl-privacy', !revealed);
+      this.bindReveal();
       /* Sync every header button regardless of which shell rendered it. */
       F.$$('.fl-privacy-btn').forEach(b => {
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.title = on ? F._('隐私模式：已开启 · 点击关闭（悬停敏感信息可临时查看）') : F._('隐私模式：已关闭 · 点击隐藏 IP / MAC');
+        b.classList.toggle('is-active', revealed);
+        b.setAttribute('aria-pressed', revealed ? 'true' : 'false');
+        b.title = revealed
+          ? F._('隐私模式：已显示明文 · 点击恢复默认模糊')
+          : F._('隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文');
         const old = b.firstChild;
-        if (old) b.replaceChild(F.icon(on ? 'eye-off' : 'eye', null, '1.75', 18), old);
+        if (old) b.replaceChild(F.icon(revealed ? 'eye' : 'eye-off', null, '1.75', 18), old);
       });
-      document.dispatchEvent(new CustomEvent('flux:privacy', { detail: { enabled: on } }));
+      document.dispatchEvent(new CustomEvent('flux:privacy', {
+        detail: { enabled: !revealed, revealed, macDefault: macOn }
+      }));
     },
     init() { this.apply(); }
   };
@@ -1193,6 +1278,8 @@ window.Flux.accentContrast = function (hex) {
       publicIpCgnat: true,
       gateway: '198.51.100.1',
       latency: 2,
+      latencyHistory: wave(30, 2.2, 1.6, 0.7),
+      reconnects: 1,
       dns: ['203.0.113.170', '203.0.113.238'],
       ipv6: '2001:db8::991d',
       proto: 'PPPoE', dev: 'eth0', speed: '1000M',
@@ -1218,7 +1305,8 @@ window.Flux.accentContrast = function (hex) {
       { name: 'eth4', role: 'LAN4', speed: 'Disconnected', up: false },
       { name: 'eth5', role: 'LAN5', speed: 'Disconnected', up: false }
     ],
-    hw: { cpu: 4.2, memUsed: 766, memTotal: 4896, diskUsed: 1.2, diskTotal: 4.8, temp: 33.6 },
+    hw: { cpu: 4.2, memUsed: 766, memTotal: 4896, memCached: 690, diskUsed: 1.2, diskTotal: 4.8,
+          temp: 33.6, tempHistory: wave(30, 32.5, 3.2, 1.1) },
     traffic: { rx: [], tx: [], peakRx: 128.4 * 1048576, peakTx: 52.1 * 1048576 },
     clients: seedClients(),
     load: { load1: 0.32, load5: 0.28, load15: 0.25 },
@@ -1274,10 +1362,13 @@ window.Flux.accentContrast = function (hex) {
     data.hw.cpu = +drift(data.hw.cpu, 2.4, 0.4, 62).toFixed(1);
     data.hw.temp = +drift(data.hw.temp, .5, 28, 78).toFixed(1);
     data.hw.memUsed = +drift(data.hw.memUsed, 4, 600, 4400).toFixed(0);
+    data.hw.memCached = +drift(data.hw.memCached, 6, 120, 1400).toFixed(0);
 
     function push(series, val) { series.push(val); if (series.length > 72) series.shift(); }
     push(data.traffic.rx, data.rx / 1048576);
     push(data.traffic.tx, data.tx / 1048576);
+    push(data.wan.latencyHistory, data.wan.latency);
+    push(data.hw.tempHistory, data.hw.temp);
     data.traffic.peakRx = Math.max(data.traffic.peakRx, data.rx);
     data.traffic.peakTx = Math.max(data.traffic.peakTx, data.tx);
 
@@ -1977,13 +2068,16 @@ window.Flux.accentContrast = function (hex) {
     return { rx: Math.min(w / 2, r / sx), ry: Math.min(h / 2, r / sy) };
   }
   /* Compact HTML tooltip anchored inside .fl-chart-wrap (outside the squashed
-     SVG, so every glyph renders at natural size in both light and dark mode). */
+     SVG, so every glyph renders at natural size in both light and dark mode).
+     `opts` supports side-safe placement: for column charts the tip sits beside
+     the hovered bar instead of over its peak total ("5.2 GB"), flipping away
+     from the container edges on the first/last day. */
   function chartTip(wrap) {
     const tip = F.el('div', 'fl-chart-tip');
     tip.style.display = 'none';
     wrap.appendChild(tip);
     return {
-      show(title, rows, xPx) {
+      show(title, rows, xPx, opts) {
         tip.innerHTML = '';
         tip.appendChild(F.el('div', 'fl-chart-tip-title', title));
         rows.forEach(row => {
@@ -2000,10 +2094,30 @@ window.Flux.accentContrast = function (hex) {
           tip.appendChild(line);
         });
         tip.style.display = 'block';
+        const o = opts || {};
         const w = tip.offsetWidth || 150;
+        const h = tip.offsetHeight || 72;
         const cw = wrap.clientWidth || 320;
-        tip.style.left = Math.max(4, Math.min(cw - w - 4, xPx - w / 2)) + 'px';
-        tip.style.top = '6px';
+        const ch = wrap.clientHeight || 176;
+        const M = 4, GAP = 18;
+        const cx = o.cxPx != null ? o.cxPx : xPx;
+        const halfB = Math.max(0, (o.bwPx || 0) / 2);
+        const rightX = cx + halfB + GAP;
+        const leftX = cx - halfB - GAP - w;
+        const fitsRight = rightX + w <= cw - M;
+        const fitsLeft = leftX >= M;
+        let side = o.side || 'auto';
+        let left;
+        if (side === 'right' && fitsRight) left = rightX;
+        else if (side === 'left' && fitsLeft) left = leftX;
+        else if (side === 'right' && fitsLeft) { side = 'left'; left = leftX; }
+        else if (side === 'left' && fitsRight) { side = 'right'; left = rightX; }
+        else if (fitsRight) { side = 'right'; left = rightX; }
+        else if (fitsLeft) { side = 'left'; left = leftX; }
+        else { side = 'top'; left = cx - w / 2; }
+        tip.style.left = Math.round(F.clamp(left, M, Math.max(M, cw - w - M))) + 'px';
+        tip.style.top = Math.round(o.top != null ? o.top
+          : (side === 'top' ? M : F.clamp((ch - h) / 2, M, Math.max(M, ch - h - M)))) + 'px';
       },
       hide() { tip.style.display = 'none'; }
     };
@@ -2139,16 +2253,14 @@ window.Flux.accentContrast = function (hex) {
     F.add(svg, [areaGroup, lineGroup, peakGroup, xAxis, hoverGroup, hit]);
 
     const tip = chartTip(opts.wrap || svg.parentElement);
-    let last = null;
+    let last = null, hoveredIndex = -1;
 
-    function hoverAt(e) {
-      if (!last) return;
+    function renderHover() {
+      if (!last || hoveredIndex < 0) return;
       const r = svg.getBoundingClientRect();
       if (!r.width) return;
-      const xView = (e.clientX - r.left) / r.width * W;
-      const n = Math.max(1, last.rx.length || last.tx.length);
-      const i = Math.round(F.clamp((xView - pad.l) / plotW, 0, 1) * (n - 1));
-      const x = pad.l + i * plotW / Math.max(1, n - 1);
+      const i = hoveredIndex;
+      const x = pad.l + i * plotW / Math.max(1, Math.max(1, last.rx.length || last.tx.length) - 1);
       const scale = chartScale(svg, W, H);
       hoverGroup.innerHTML = '';
       hoverGroup.appendChild(node('line', {
@@ -2159,7 +2271,7 @@ window.Flux.accentContrast = function (hex) {
         const y = pad.t + (1 - F.clamp(v / last.max, 0, 1)) * plotH;
         hoverGroup.appendChild(node('ellipse', {
           cx: x, cy: y, rx: Math.min(4 / scale.sx, 9), ry: Math.min(4 / scale.sy, 9),
-          fill: 'var(--bg-card)', stroke: color, 'stroke-width': 2,
+          fill: 'var(--chart-tip-bg, #ffffff)', stroke: color, 'stroke-width': 2,
           'vector-effect': 'non-scaling-stroke'
         }));
       };
@@ -2173,9 +2285,18 @@ window.Flux.accentContrast = function (hex) {
       if (last.tx && last.tx.length) rows.push({ label: F._('平均上传'), value: rate(last.tx[i]), color: 'var(--rate-tx)' });
       if (last.rxPeak && last.rxPeak.length) rows.push({ label: F._('峰值下载'), value: rate(last.rxPeak[i]) });
       if (last.txPeak && last.txPeak.length) rows.push({ label: F._('峰值上传'), value: rate(last.txPeak[i]) });
-      tip.show((last.labels && last.labels[i]) || '', rows, (x / W) * r.width);
+      tip.show((last.labels && last.labels[i]) || '', rows, (x / W) * r.width, { top: 6 });
     }
-    function clearHover() { hoverGroup.innerHTML = ''; tip.hide(); }
+    function hoverAt(e) {
+      if (!last) return;
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      const xView = (e.clientX - r.left) / r.width * W;
+      const n = Math.max(1, last.rx.length || last.tx.length);
+      hoveredIndex = Math.round(F.clamp((xView - pad.l) / plotW, 0, 1) * (n - 1));
+      renderHover();
+    }
+    function clearHover() { hoveredIndex = -1; hoverGroup.innerHTML = ''; tip.hide(); }
     svg.addEventListener('mousemove', hoverAt);
     svg.addEventListener('mouseleave', clearHover);
 
@@ -2224,6 +2345,7 @@ window.Flux.accentContrast = function (hex) {
           t.textContent = (payload.labels && payload.labels[i]) || '';
           xAxis.appendChild(t);
         });
+        if (hoveredIndex >= 0) renderHover();
       }
     };
     return api;
@@ -2264,11 +2386,80 @@ window.Flux.accentContrast = function (hex) {
 
     const tip = chartTip(opts.wrap || svg.parentElement);
     let last = null;
+    /* Hover state lives outside update() so the 1s telemetry tick can never
+       clear it.  The hit rect is created once and never rebuilt; refresh only
+       patches bar geometry / total text in place and re-renders the hover
+       overlay from this index with the newest values. */
+    let hoveredIndex = -1, shapeSig = '', dataSig = '', cols = [];
 
+    function setRect(el, x, y, w, h, scale) {
+      const rad = h > 0 ? capsuleRadius(w, h, scale.sx, scale.sy) : { rx: 0, ry: 0 };
+      el.setAttribute('x', x.toFixed(1));
+      el.setAttribute('y', y.toFixed(1));
+      el.setAttribute('width', w.toFixed(1));
+      el.setAttribute('height', Math.max(0, h).toFixed(1));
+      el.setAttribute('rx', rad.rx.toFixed(2));
+      el.setAttribute('ry', rad.ry.toFixed(2));
+    }
+    function buildColumns(n, groupW, bw, labels) {
+      barGroup.innerHTML = ''; labelGroup.innerHTML = ''; xAxis.innerHTML = '';
+      cols = [];
+      for (let i = 0; i < n; i++) {
+        const cx = pad.l + groupW * (i + .5);
+        const col = node('g', { class: 'fl-week-col' });
+        const rxRect = node('rect', { fill: 'url(#flux-week-rx)' });
+        const txRect = node('rect', { fill: 'url(#flux-week-tx)' });
+        F.add(col, [rxRect, txRect]);
+        barGroup.appendChild(col);
+        const pill = node('rect', {
+          width: 66, height: 20, class: 'fl-week-peak-pill'
+        });
+        labelGroup.appendChild(pill);
+        const total = styleTick(node('text', { class: 'fl-week-total' }));
+        total.style.setProperty('font-size', '15px', 'important');
+        labelGroup.appendChild(total);
+        const xl = styleTick(node('text', { class: 'fl-grid-label' }));
+        placeCenteredTick(xl, cx, H - 8, svg, W, H);
+        xl.textContent = labels[i] || '';
+        xAxis.appendChild(xl);
+        cols.push({ col, rxRect, txRect, pill, total, xl });
+      }
+    }
     function clearHover() {
+      hoveredIndex = -1;
       hoverGroup.innerHTML = '';
-      F.$$('.fl-week-col', barGroup).forEach(el => el.classList.remove('is-dim'));
+      cols.forEach(c => c.col.classList.remove('is-dim'));
       tip.hide();
+    }
+    function renderHover() {
+      if (!last || hoveredIndex < 0 || !cols[hoveredIndex]) {
+        hoverGroup.innerHTML = '';
+        tip.hide();
+        return;
+      }
+      const i = hoveredIndex, n = cols.length;
+      const r = svg.getBoundingClientRect();
+      if (!r.width) return;
+      const groupW = plotW / n;
+      const cx = pad.l + groupW * (i + .5);
+      const bw = Math.max(8, Math.min(44, groupW * .36));
+      hoverGroup.innerHTML = '';
+      hoverGroup.appendChild(node('rect', {
+        x: pad.l + i * groupW + 2, y: pad.t, width: Math.max(4, groupW - 4), height: plotH,
+        rx: 6, class: 'fl-chart-hover-band'
+      }));
+      cols.forEach((c, k) => c.col.classList.toggle('is-dim', k !== i));
+      const rx = last.rx[i] || 0, tx = last.tx[i] || 0;
+      const cxPx = (cx / W) * r.width, bwPx = (bw / W) * r.width;
+      /* Left-edge days anchor the tip to the right, right-edge days to the
+         left; mid-week prefers the side with room.  The tip sits vertically
+         centred beside the column, clear of the bar and its peak "5.2 GB". */
+      const side = i <= 1 ? 'right' : (i >= n - 2 ? 'left' : 'auto');
+      tip.show((last.dates && last.dates[i]) ? last.dates[i] + ' ' + last.labels[i] : last.labels[i], [
+        { label: F._('下载流量'), value: F.bytes(rx), color: 'var(--rate-rx)', em: false },
+        { label: F._('上传流量'), value: F.bytes(tx), color: 'var(--rate-tx)', em: false },
+        { label: F._('总流量'), value: F.bytes(rx + tx), em: true }
+      ], cxPx, { cxPx, bwPx, side });
     }
     function hoverAt(e) {
       if (!last) return;
@@ -2276,23 +2467,12 @@ window.Flux.accentContrast = function (hex) {
       if (!r.width) return;
       const xView = (e.clientX - r.left) / r.width * W;
       const n = Math.max(1, last.labels.length);
-      const groupW = plotW / n;
-      const i = Math.round(F.clamp((xView - pad.l) / groupW - .5, 0, n - 1));
-      const cx = pad.l + groupW * (i + .5);
-      hoverGroup.innerHTML = '';
-      hoverGroup.appendChild(node('rect', {
-        x: pad.l + i * groupW + 2, y: pad.t, width: Math.max(4, groupW - 4), height: plotH,
-        rx: 6, class: 'fl-chart-hover-band'
-      }));
-      F.$$('.fl-week-col', barGroup).forEach((el, k) => el.classList.toggle('is-dim', k !== i));
-      const rx = last.rx[i] || 0, tx = last.tx[i] || 0;
-      tip.show((last.dates && last.dates[i]) ? last.dates[i] + ' ' + last.labels[i] : last.labels[i], [
-        { label: F._('下载流量'), value: F.bytes(rx), color: 'var(--rate-rx)', em: false },
-        { label: F._('上传流量'), value: F.bytes(tx), color: 'var(--rate-tx)', em: false },
-        { label: F._('总流量'), value: F.bytes(rx + tx), em: true }
-      ], (cx / W) * r.width);
+      hoveredIndex = Math.round(F.clamp((xView - pad.l) / (plotW / n) - .5, 0, n - 1));
+      renderHover();
     }
-    svg.addEventListener('mousemove', hoverAt);
+    hit.addEventListener('mouseenter', hoverAt);
+    hit.addEventListener('mousemove', hoverAt);
+    hit.addEventListener('mouseleave', clearHover);
     svg.addEventListener('mouseleave', clearHover);
 
     const api = {
@@ -2301,10 +2481,11 @@ window.Flux.accentContrast = function (hex) {
       update(payload) {
         const m = payload.max || initMax;
         const rx = payload.rx || [], tx = payload.tx || [], labels = payload.labels || [];
+        const sig = JSON.stringify([rx, tx, labels, payload.dates, payload.peakIndex, m]);
+        if (sig === dataSig) return;
+        dataSig = sig;
         last = { rx, tx, labels, dates: payload.dates, max: m };
         [...yLabels.children].forEach((t, i) => { t.textContent = axisVolume(m - i * m / 4); });
-        barGroup.innerHTML = ''; labelGroup.innerHTML = ''; xAxis.innerHTML = ''; hoverGroup.innerHTML = '';
-        tip.hide();
 
         const n = Math.max(1, labels.length);
         const groupW = plotW / n;
@@ -2313,62 +2494,44 @@ window.Flux.accentContrast = function (hex) {
         const scale = chartScale(svg, W, H);
         /* True 2px visual gap regardless of card width. */
         const gap = Math.min(plotH * .08, 2 / scale.sy);
-
+        const nextShape = n + '|' + labels.join('|');
+        if (nextShape !== shapeSig || cols.length !== n) {
+          shapeSig = nextShape;
+          buildColumns(n, groupW, bw, labels);
+          if (hoveredIndex >= n) hoveredIndex = n - 1;
+        }
         for (let i = 0; i < n; i++) {
+          const c = cols[i];
           const cx = pad.l + groupW * (i + .5);
           const x = cx - bw / 2;
           const total = (rx[i] || 0) + (tx[i] || 0);
           const usable = plotH - gap;
           const hRx = Math.max(total ? 2 / scale.sy : 0, (rx[i] || 0) / m * usable);
           const hTx = Math.max(total ? 2 / scale.sy : 0, (tx[i] || 0) / m * usable);
-          const col = node('g', { class: 'fl-week-col' });
-
-          if (hRx > 0) {
-            const rad = capsuleRadius(bw, hRx, scale.sx, scale.sy);
-            col.appendChild(node('rect', {
-              x: x.toFixed(1), y: (base - hRx).toFixed(1),
-              width: bw.toFixed(1), height: hRx.toFixed(1),
-              rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
-              fill: 'url(#flux-week-rx)'
-            }));
-          }
-          if (hTx > 0) {
-            const yTx = base - hRx - gap - hTx;
-            const rad = capsuleRadius(bw, hTx, scale.sx, scale.sy);
-            col.appendChild(node('rect', {
-              x: x.toFixed(1), y: yTx.toFixed(1),
-              width: bw.toFixed(1), height: hTx.toFixed(1),
-              rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
-              fill: 'url(#flux-week-tx)'
-            }));
-          }
-          barGroup.appendChild(col);
+          setRect(c.rxRect, x, base - hRx, bw, hRx, scale);
+          setRect(c.txRect, x, base - hRx - gap - hTx, bw, hTx, scale);
 
           const top = base - hRx - (hTx > 0 ? gap + hTx : 0);
           const yTotal = Math.max(pad.t - 6, top - 7 / scale.sy);
-          if (i === payload.peakIndex) {
+          const isPeak = i === payload.peakIndex;
+          if (isPeak) {
             /* Soft capsule behind the busiest day's total. */
             const pw = 66, ph = 20;
             const rad = capsuleRadius(pw, ph, scale.sx, scale.sy);
-            labelGroup.appendChild(node('rect', {
-              x: (cx - pw / 2).toFixed(1), y: (yTotal - ph * .78).toFixed(1),
-              width: pw, height: ph, rx: rad.rx.toFixed(2), ry: rad.ry.toFixed(2),
-              class: 'fl-week-peak-pill'
-            }));
+            c.pill.style.display = '';
+            c.pill.setAttribute('x', (cx - pw / 2).toFixed(1));
+            c.pill.setAttribute('y', (yTotal - ph * .78).toFixed(1));
+            c.pill.setAttribute('rx', rad.rx.toFixed(2));
+            c.pill.setAttribute('ry', rad.ry.toFixed(2));
+            c.total.classList.add('is-peak');
+          } else {
+            c.pill.style.display = 'none';
+            c.total.classList.remove('is-peak');
           }
-          const t = styleTick(node('text', {
-            class: 'fl-week-total' + (i === payload.peakIndex ? ' is-peak' : '')
-          }));
-          t.style.setProperty('font-size', '15px', 'important');
-          placeCenteredTick(t, cx, yTotal, svg, W, H);
-          t.textContent = F.bytes(total);
-          labelGroup.appendChild(t);
-
-          const xl = styleTick(node('text', { class: 'fl-grid-label' }));
-          placeCenteredTick(xl, cx, H - 8, svg, W, H);
-          xl.textContent = labels[i] || '';
-          xAxis.appendChild(xl);
+          placeCenteredTick(c.total, cx, yTotal, svg, W, H);
+          c.total.textContent = F.bytes(total);
         }
+        if (hoveredIndex >= 0) renderHover();
       }
     };
     return api;
@@ -2409,6 +2572,12 @@ window.Flux.accentContrast = function (hex) {
         d, stroke: color, 'stroke-width': 1.4, fill: 'none',
         'stroke-linecap': 'round', 'stroke-opacity': .55
       }));
+      svg._fluxPatch = function (series2) {
+        if (series2.length && series2.some(v => v > 0)) return false;
+        const p = svg.querySelector('path');
+        if (p) p.setAttribute('d', `M${PAD_L} ${H - 2.5}L${W - PAD_R} ${H - 2.5}`);
+        return true;
+      };
       return svg;
     }
     const fill = d + `L${pts[pts.length - 1][0]} ${H}L${PAD_L} ${H}Z`;
@@ -2420,8 +2589,32 @@ window.Flux.accentContrast = function (hex) {
     defs.appendChild(g); svg.appendChild(defs);
     svg.appendChild(node('path', { d: fill, fill: `url(#${gid})` }));
     svg.appendChild(node('path', { d: d, stroke: color, 'stroke-width': 1.6, fill: 'none', 'stroke-linecap': 'round' }));
+    /* In-place patch hook for the 1s client-list refresh: updating the
+       existing <path> d attributes avoids rebuilding every row's SVG.
+       Returns false when the flat/idle state changed (caller replaces). */
+    svg._fluxPatch = function (series2, max2) {
+      const allZero2 = !series2.length || series2.every(v => !(v > 0));
+      if ((o.flat === true || allZero2) !== flat) return false;
+      const values2 = flat ? series2.map(() => 0) : series2;
+      const maxV = (o.max > 0) ? o.max : (flat ? 1 : Math.max(1, ...series2) * 1.15);
+      const pts2 = buildSeries(values2, maxV, W, H, { l: PAD_L, r: PAD_R, t: 2, b: 2 });
+      const d2 = flat ? `M${PAD_L} ${H - 2.5}L${W - PAD_R} ${H - 2.5}` : smoothPath(pts2);
+      const paths = svg.querySelectorAll('path');
+      if (flat) {
+        if (paths[0]) paths[0].setAttribute('d', d2);
+      } else {
+        if (paths[0]) paths[0].setAttribute('d', d2 + `L${pts2[pts2.length - 1][0]} ${H}L${PAD_L} ${H}Z`);
+        if (paths[1]) paths[1].setAttribute('d', d2);
+      }
+      return true;
+    };
     return svg;
   };
+
+  /* Shared geometry for subordinate strips: the upload-only scale chart uses
+     the same 1000-unit viewBox and [92, 990] plot window as the 15m area
+     chart, so its timestamps line up vertically with the main axis. */
+  F.ChartGeom = { node, smoothPath, renderSmooth, buildSeries };
 })(window.Flux);
 
 
@@ -2529,24 +2722,26 @@ window.Flux.accentContrast = function (hex) {
   const cardNodes = Object.create(null);
   let cardLayoutKey = '';
 
-  /* ---------- KPI card density: compact / detailed ---------------------- */
+  /* ---------- KPI card density: compact / detailed / aggregate ---------- */
   const KPI_KEY = 'flux_kpi_card_style';
   /* Default mirrors /etc/config/flux option card_style 'compact'.  UCI is
      authoritative; this only paints the first frame on a fresh browser. */
   const KPI_DEFAULT = 'compact';
+  const KPI_MODES = ['compact', 'detailed', 'aggregate'];
 
   function readStyle() {
     let v = null;
     try { v = localStorage.getItem(KPI_KEY); } catch (e) {}
-    return v === 'compact' || v === 'detailed' ? v : KPI_DEFAULT;
+    return KPI_MODES.indexOf(v) >= 0 ? v : KPI_DEFAULT;
   }
 
   F.KPI = {
     KEY: KPI_KEY,
     DEFAULT: KPI_DEFAULT,
+    MODES: KPI_MODES,
     style: readStyle,
     set: function (mode) {
-      mode = mode === 'compact' ? 'compact' : 'detailed';
+      mode = KPI_MODES.indexOf(mode) >= 0 ? mode : KPI_DEFAULT;
       try { localStorage.setItem(KPI_KEY, mode); } catch (e) {}
       if (stripEl) { stripEl.dataset.cardStyle = mode; stripEl.dataset.kpiMode = mode; }
       if (F.renderTop) F.renderTop();
@@ -2712,7 +2907,7 @@ window.Flux.accentContrast = function (hex) {
   function loadParts(s) {
     const l = (s && s.load) || {};
     const n = v => { const x = Number(v); return isFinite(x) && x >= 0 ? x : 0; };
-    const cores = Number(s && s.hw && s.hw.cores) || Number(s && s.board && s.board.cores) || 2;
+    const cores = F.cpuCores(s);
     return { l1: n(l.load1), l5: n(l.load5), l15: n(l.load15), cores: cores };
   }
   function loadGrade(s) {
@@ -2849,7 +3044,7 @@ window.Flux.accentContrast = function (hex) {
      size, stroke and translucent area wash of the download/upload sparklines. */
   function miniHeartbeat(down) {
     const NS = 'http://www.w3.org/2000/svg';
-    const W = 96, H = 32, color = down ? 'var(--pill-warn-fg)' : 'var(--ok)';
+    const W = 96, H = 32, color = down ? 'var(--flux-warning)' : 'var(--flux-success)';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('preserveAspectRatio', 'none');
@@ -2896,7 +3091,7 @@ window.Flux.accentContrast = function (hex) {
   /* Unified status palette for every dashboard mini ring: restrained emerald
      at normal load, amber escalation, red warning — independent of the theme's
      rose accent so all rings speak the same visual language in both modes. */
-  const RING_OK = '#10b981', RING_WARN = '#f59e0b', RING_ALERT = '#ef4444';
+  const RING_OK = 'var(--flux-success)', RING_WARN = 'var(--flux-warning)', RING_ALERT = 'var(--flux-danger)';
   function ringColor(value, warnAt, alertAt) {
     return value > alertAt ? RING_ALERT
          : value >= warnAt ? RING_WARN
@@ -2934,9 +3129,9 @@ window.Flux.accentContrast = function (hex) {
   function okHealthNode() {
     const word = F.el('span', 'kpi-ok-word');
     const parts = String(F._('100% 健康') || '100%').trim().split(/\s+/);
-    word.appendChild(F.el('span', 'kpi-ok-pct', parts[0] || '100%'));
+    word.appendChild(F.el('span', 'kpi-ok-pct fl-num', parts[0] || '100%'));
     if (parts.length > 1)
-      word.appendChild(F.el('span', 'kpi-ok-tail', ' ' + parts.slice(1).join(' ')));
+      word.appendChild(F.el('span', 'kpi-ok-tail fl-unit', ' ' + parts.slice(1).join(' ')));
     return word;
   }
 
@@ -2946,7 +3141,11 @@ window.Flux.accentContrast = function (hex) {
     let first, second;
     const mk = (text, mods) => {
       const r = F.el('div', 'kpi-c-row kpi-c-primary' + (mods ? ' ' + mods : ''));
-      r.appendChild(F.el('span', 'kpi-c-strong', text));
+      const strong = F.el('span', 'kpi-c-strong');
+      /* Compact cards are 14px, so numeric cores use mono, never display. */
+      if (text && /\d/.test(text)) F.valueMarkup(strong, text, 'mono');
+      else if (text) strong.textContent = text;
+      r.appendChild(strong);
       return r;
     };
     const foot = text => F.el('div', 'kpi-c-secondary', text);
@@ -2958,7 +3157,7 @@ window.Flux.accentContrast = function (hex) {
         const down = F.Health && !F.Health.online;
         first = mk(down ? F._('连接中断 · 正在重连...') : '', 'is-ok' + (down ? ' is-reconnecting' : ''));
         if (!down) {
-          first.lastChild.appendChild(F.el('span', 'kpi-ok-prefix', F._('在线 ·') + ' '));
+          first.lastChild.appendChild(F.el('span', 'kpi-ok-prefix fl-val-prefix', F._('在线 ·') + ' '));
           first.lastChild.appendChild(okHealthNode());
         }
         first.insertBefore(F.el('i', 'fl-dot' + (down ? ' fl-dot-warn' : '')), first.firstChild);
@@ -3000,10 +3199,10 @@ window.Flux.accentContrast = function (hex) {
            card never shows a dead placeholder. */
         if (hasTemp(s)) {
           first = mk(`CPU: ${tempVal(s)}`, 'mono');
-          second = foot(F.fmt(F._('负载: %s · %d 核'), (hw.cpu != null ? hw.cpu + '%' : '—'), (hw.cores || 4)));
+          second = foot(F.fmt(F._('负载: %s · %d 核'), (hw.cpu != null ? hw.cpu + '%' : '—'), F.cpuCores(s)));
         } else {
           first = mk(F.fmt(F._('CPU 负载: %s'), (hw.cpu != null ? hw.cpu + '%' : '—')), 'mono');
-          second = foot(F.fmt(F._('无温度传感器 · %d 核'), (hw.cores || 4)));
+          second = foot(F.fmt(F._('无温度传感器 · %d 核'), F.cpuCores(s)));
         }
         break;
       case 'mem': {
@@ -3019,7 +3218,7 @@ window.Flux.accentContrast = function (hex) {
         /* Privacy mode: redact the WAN IP and gateway inline, keep "WAN:"/proto
            legible. Full values stay in title for hover/copy. */
         first = mk('WAN: ', 'mono');
-        first.lastChild.appendChild(F.el('span', 'fl-private', wan.ip || '—'));
+        first.lastChild.appendChild(F.el('span', 'fl-private fl-num-mono', wan.ip || '—'));
         first.title = wan.ip || '';
         second = foot('');
         second.appendChild(fmtPrivate(F._('%s · 网关 %s'), [wan.proto, wan.gateway], [1]));
@@ -3035,8 +3234,8 @@ window.Flux.accentContrast = function (hex) {
         first = mk('', 'mono load-' + g.cls);
         /* Caption "系统负载:" stays neutral ink; only the numeric average
            carries the severity tier (emerald / amber / red). */
-        first.lastChild.appendChild(F.el('span', 'kpi-load-label', F._('系统负载') + ': '));
-        first.lastChild.appendChild(document.createTextNode(g.v.toFixed(2)));
+        first.lastChild.appendChild(F.el('span', 'kpi-load-label fl-val-prefix', F._('系统负载') + ': '));
+        first.lastChild.appendChild(F.el('span', 'fl-num fl-num-mono', g.v.toFixed(2)));
         second = foot(loadSubLine(s));
         break;
       }
@@ -3076,7 +3275,7 @@ window.Flux.accentContrast = function (hex) {
         if (down) {
           main.appendChild(document.createTextNode(F._('连接中断 · 正在重连...')));
         } else {
-          main.appendChild(F.el('span', 'kpi-ok-prefix', F._('在线 ·') + ' '));
+          main.appendChild(F.el('span', 'kpi-ok-prefix fl-val-prefix', F._('在线 ·') + ' '));
           main.appendChild(okHealthNode());
         }
         extra = miniHeartbeat(!!down);
@@ -3092,7 +3291,7 @@ window.Flux.accentContrast = function (hex) {
       case 'clients':
         /* Online device count is a healthy live state -> secondary capsule. */
         cat = F._('设备在线'); badge = F._('● 在线'); badgeTone = 'live';
-        main = F.el('span', 'kpi-d-main', F.fmt(F._('%d 台设备在线'), cl.total));
+        main = F.valueMarkup(F.el('span', 'kpi-d-main'), F.fmt(F._('%d 台设备在线'), cl.total), 'display');
         bot.textContent = F.fmt(F._('%d 台有线 · %d 台无线'), cl.lan, cl.wifi);
         extra = deviceCounts(cl);
         /* Detailed card keeps its own top row; band badges appended there. */
@@ -3100,20 +3299,20 @@ window.Flux.accentContrast = function (hex) {
         break;
       case 'rx':
         cat = F._('实时下载');
-        main = F.el('span', 'kpi-d-main mono rx', F.rate(s.rx));
+        main = F.valueMarkup(F.el('span', 'kpi-d-main rx'), F.rate(s.rx), 'display');
         extra = F.sparkline((s.traffic && s.traffic.rx || []).slice(-28), 'var(--theme-primary)', { width: 96, height: 32, area: true });
         bot.textContent = F.fmt(F._('峰值: %s'), F.rate(s.traffic && s.traffic.peakRx));
         break;
       case 'tx':
         cat = F._('实时上传');
-        main = F.el('span', 'kpi-d-main mono tx', F.rate(s.tx));
+        main = F.valueMarkup(F.el('span', 'kpi-d-main tx'), F.rate(s.tx), 'display');
         extra = F.sparkline((s.traffic && s.traffic.tx || []).slice(-28), 'var(--theme-secondary)', { width: 96, height: 32, area: true });
         bot.textContent = F.fmt(F._('峰值: %s'), F.rate(s.traffic && s.traffic.peakTx));
         break;
       case 'conns': {
         const pct = s.conns / (s.connsMax || 1) * 100;
         cat = F._('连接数');
-        main = F.el('span', 'kpi-d-main mono conns-value', `${F.num(s.conns)} / ${F.num(s.connsMax)}`);
+        main = F.valueMarkup(F.el('span', 'kpi-d-main mono conns-value'), `${F.num(s.conns)} / ${F.num(s.connsMax)}`, 'mono');
         bot.textContent = F.fmt(F._('负载: %s%'), pct.toFixed(1));
         /* Mini Ring is the single progress indicator — no duplicate bar below. */
         extra = miniRing(pct, ringColor(pct, 60, 80));
@@ -3125,12 +3324,12 @@ window.Flux.accentContrast = function (hex) {
         if (hasTemp(s)) {
           /* Live thermal reading -> secondary-tinted capsule, same as online. */
           cat = F._('CPU 温度'); badge = F._('实时'); badgeTone = 'live';
-          main = F.el('span', 'kpi-d-main mono', tempVal(s));
+          main = F.valueMarkup(F.el('span', 'kpi-d-main'), tempVal(s), 'display');
         } else {
           cat = F._('CPU 负载'); badge = F._('无传感器');
-          main = F.el('span', 'kpi-d-main mono', cpuText);
+          main = F.valueMarkup(F.el('span', 'kpi-d-main'), cpuText, 'display');
         }
-        bot.textContent = F.fmt(F._('CPU 负载: %s · %d 核'), cpuText, (hw.cores || 4));
+        bot.textContent = F.fmt(F._('CPU 负载: %s · %d 核'), cpuText, F.cpuCores(s));
         if (hasTemp(s)) {
           /* Fixed 0–100 °C linear scale: 52 °C is 52% of the ring, matching the
              system-load temperature bar (tempPct = min(100, temp)).  Centre
@@ -3151,7 +3350,7 @@ window.Flux.accentContrast = function (hex) {
         const m = memParts(s);
         /* Live memory usage -> secondary-tinted capsule, same as online. */
         cat = F._('内存占用'); badge = `${m.pct.toFixed(1)}%`; badgeTone = 'live';
-        main = F.el('span', 'kpi-d-main mono mem-value', `${m.used} / ${m.total}`);
+        main = F.valueMarkup(F.el('span', 'kpi-d-main mono mem-value'), `${m.used} / ${m.total}`, 'mono');
         bot.textContent = F.fmt(F._('可用: %s'), m.free);
         extra = miniRing(m.pct, ringColor(m.pct, 60, 80));
         break;
@@ -3182,10 +3381,11 @@ window.Flux.accentContrast = function (hex) {
         cat = F._('系统负载');
         badge = loadStateLabel(s);
         badgeTone = g.cls === 'good' ? 'live' : g.cls;
-        main = F.el('span', 'kpi-d-main mono load-' + g.cls, g.v.toFixed(2));
+        main = F.valueMarkup(F.el('span', 'kpi-d-main load-' + g.cls), g.v.toFixed(2), 'display');
         bot.textContent = loadSubLine(s);
-        const ratio = g.v / (loadParts(s).cores || 2);
-        extra = miniRing(ratio * 100, ringColor(ratio * 100, 60, 80));
+        /* No mini ring: load1 / cores is a 0..1+ saturation ratio, not a
+           percentage of a fixed capacity, so an arc would read as a false
+           "13% used" beside 0.26.  The subtitle carries the core count. */
         break;
       }
       default:
@@ -3219,14 +3419,15 @@ window.Flux.accentContrast = function (hex) {
     return card;
   }
 
-  /* Split visible cards into two balanced rows.  A single row holds at most
-     six; once there are seven or more we split ceil(N/2) / floor(N/2):
-       7 -> 4+3, 8 -> 4+4, 9 -> 5+4, 10 -> 5+5.
-     Each row gets its own --cols so it spans the full width on its own line. */
+  /* Split visible cards in saved order into independent rows of at most five.
+     Ten -> 5+5; cancelling cards from the back yields 5+4, 5+3, 5+2, 5+1,
+     so the bottom row always has a real count that its own Flex row expands
+     to fill edge-to-edge.  Five or fewer cards stay on a single full-width
+     row.  --cols is published per row as a layout hint for diagnostics. */
   function splitRows(n) {
-    if (n <= 0) return { top: [], bottom: [], single: true };
-    if (n <= 6) return { top: n, bottom: 0, single: true };
-    const top = Math.ceil(n / 2);
+    if (n <= 0) return { top: 0, bottom: 0, single: true };
+    if (n <= 5) return { top: n, bottom: 0, single: true };
+    const top = Math.min(5, n);
     return { top: top, bottom: n - top, single: false };
   }
 
@@ -3256,6 +3457,22 @@ window.Flux.accentContrast = function (hex) {
     const canvas = stripEl.closest('.fl-content.main-content');
     if (canvas) canvas.dataset.kpiMode = style;
 
+    if (style === 'aggregate' && F.Aggregate) {
+      rowTop.textContent = '';
+      rowBottom.textContent = '';
+      rowTop.style.display = 'none';
+      rowBottom.style.display = 'none';
+      /* Force the classic row lists to be re-attached when switching back. */
+      cardLayoutKey = '';
+      F.Aggregate.render(stripEl, s, c);
+      return;
+    }
+    if (F.Aggregate) F.Aggregate.hide();
+    /* Clear any inline display left by the aggregate branch so CSS owns row
+       visibility: [data-rows="2"] shows the second Flex row, otherwise hides. */
+    rowTop.style.display = '';
+    rowBottom.style.display = '';
+
     visible.forEach(id => {
       if (!cardNodes[id]) cardNodes[id] = F.el('div');
       updateCard(cardNodes[id], id, s, style);
@@ -3271,7 +3488,6 @@ window.Flux.accentContrast = function (hex) {
 
       rowBottom.textContent = '';
       rowBottom.style.setProperty('--cols', String(Math.max(1, bottomIds.length)));
-      rowBottom.style.display = plan.single ? 'none' : 'grid';
       bottomIds.forEach(id => rowBottom.appendChild(cardNodes[id]));
       cardLayoutKey = layoutKey;
     }
@@ -3296,6 +3512,706 @@ window.Flux.accentContrast = function (hex) {
        second consecutive failure and clears the instant a probe succeeds. */
     document.addEventListener('flux:health', render);
   };
+
+  /* Shared render primitives for the aggregate template (05b-aggregate.js).
+     Both templates read the exact same F.snapshot() / F.Cards.get() data —
+     no second data request or separate telemetry pipeline. */
+  F.KpiUtil = {
+    clientCounts, bandBadges, hasTemp, tempVal, memParts, fmtMB,
+    loadParts, loadGrade, loadStateLabel, loadSubLine, natCard,
+    natType, natGrade, kpiIco, KPI_CAT, miniRing, ringLabel,
+    ringColor, miniHeartbeat, deviceCounts, fmtPrivate, okHealthNode,
+    uptimeLine, progress
+  };
+})(window.Flux);
+
+
+/* ---- 05b-aggregate.js ---- */
+/* luci-theme-flux — aggregate KPI template (third card style).
+   ------------------------------------------------------------
+   Reads the exact same F.snapshot() and F.Cards.get() state as compact and
+   detailed; there is no separate data request.  Row 1 pairs one enlarged
+   live-traffic hero card (download + upload, each on its own sparkline scale)
+   with the four core cards; Row 2 is a single-line status band.  Visibility
+   checkboxes map onto the aggregate slots.  Only the skeleton is rebuilt when
+   visibility or layout changes; every 1s tick patches text nodes, ring arcs
+   and sparkline paths in place so the status band never flickers.
+
+   Each core card has an upper half (category / hero / caption) and a lower
+   secondary zone separated by a hairline.  All four separators align because
+   the upper rows are fixed-height CSS grid tracks.  Both mini trend charts
+   patch only their SVG `d` and `stroke` attributes on each tick — no DOM
+   rebuild and no card repaint. */
+(function (F) {
+  'use strict';
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const VIS_IDS = ['rx', 'tx', 'conns', 'online', 'clients', 'temp', 'mem', 'nat', 'wan', 'load'];
+  let layout = null, refs = null, layoutKey = '';
+  /* Fallback queues for firmwares whose CGI omits the 15-minute histories. */
+  const latHistory = [];
+  const tempHistory = [];
+  const TEMP_LO = 20, TEMP_HI = 90, TEMP_WARN = 70, TEMP_ALERT = 85;
+
+  function on(c, id) { return c && c.on[id] !== false; }
+  function keyOf(c) { return VIS_IDS.map(id => on(c, id) ? '1' : '0').join(''); }
+  function svg(tag, attrs) {
+    const n = document.createElementNS(NS, tag);
+    if (attrs) Object.keys(attrs).forEach(k => n.setAttribute(k, String(attrs[k])));
+    return n;
+  }
+  function setText(el, txt) {
+    const s = txt == null ? '' : String(txt);
+    if (el && el.textContent !== s) el.textContent = s;
+  }
+  function dot(color, label) {
+    const sp = F.el('span', 'fl-agg-legend-item');
+    sp.appendChild(F.el('i', 'fl-agg-legend-dot')).style.background = color;
+    sp.appendChild(document.createTextNode(label));
+    return sp;
+  }
+  /* Split F.rate() into a large numeric core and a small unit so the traffic
+     hero never truncates "47.7 Mbps" inside its column. */
+  function rateBox() {
+    const box = F.el('div', 'fl-agg-metric-val');
+    const num = F.el('span', 'fl-num');
+    const unit = F.el('span', 'fl-unit');
+    F.add(box, [num, unit]);
+    return { box, num, unit };
+  }
+  function patchRate(ref, bps) {
+    const t = F.rate(bps);
+    const m = /^(.*?)\s+(bps|Kbps|Mbps|Gbps)$/.exec(t);
+    setText(ref.num, m ? m[1] : t);
+    setText(ref.unit, m ? ' ' + m[2] : '');
+  }
+
+  /* ---- in-place patchable sparklines ---------------------------------- */
+  /* Traffic hero: filled area + line, self-scaled to its visible window. */
+  function makeSpark(color, w, h, cls) {
+    const root = svg('svg', {
+      viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none',
+      class: cls || 'fl-agg-spark', 'aria-hidden': 'true'
+    });
+    const area = svg('path', { fill: color, 'fill-opacity': '.12', stroke: 'none' });
+    const line = svg('path', {
+      fill: 'none', stroke: color, 'stroke-width': '1.8',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    });
+    root.appendChild(area); root.appendChild(line);
+    return { root, area, line, w, h, color };
+  }
+  function patchSpark(ref, values) {
+    const N = 24, w = ref.w, h = ref.h, pad = 2;
+    const arr = (values || []).slice(-N);
+    /* Same Mbps samples as the main chart, but self-scaled to the visible
+       window.  Dividing Mbps by a Kbps peak used to squash every point to
+       <0.1% of the height, turning both sparklines into flat placeholder lines. */
+    const lo = arr.length ? Math.min.apply(null, arr) : 0;
+    const hi = Math.max.apply(null, arr.concat([lo]));
+    const span = Math.max(0.05, (hi - lo) * 1.25);
+    const pts = arr.map((v, i) => [
+      arr.length === 1 ? w / 2 : (i / (N - 1)) * w,
+      h - pad - Math.max(0, Math.min(1, (Number(v) - lo) / span)) * (h - pad * 2)
+    ]);
+    let d = '';
+    if (pts.length === 1) {
+      d = `M0 ${pts[0][1].toFixed(1)}L${w} ${pts[0][1].toFixed(1)}`;
+    } else if (pts.length > 1) {
+      d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+      for (let i = 1; i < pts.length; i++) {
+        const p = pts[i - 1], q = pts[i], mx = (p[0] + q[0]) / 2;
+        d += ` C${mx.toFixed(1)} ${p[1].toFixed(1)},${mx.toFixed(1)} ${q[1].toFixed(1)},${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+      }
+    }
+    ref.line.setAttribute('d', d);
+    ref.area.setAttribute('d', d ? `${d}L${w} ${h}L0 ${h}Z` : '');
+  }
+  /* Secondary trend line: full-width spreading for short histories, optional
+     area fill, data-driven y domain (or explicit 0..90 scale), status-colour
+     stroke.  Ticks only patch d + stroke/fill — never rebuild the SVG. */
+  function makeTrend(color, w, h, opts) {
+    const o = opts || {};
+    const root = svg('svg', {
+      viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none',
+      class: 'fl-agg-spark fl-agg-extra-spark', 'aria-hidden': 'true'
+    });
+    const area = o.area ? svg('path', { fill: color, 'fill-opacity': '.16', stroke: 'none' }) : null;
+    const line = svg('path', {
+      fill: 'none', stroke: color, 'stroke-width': o.width || '2',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    });
+    if (area) root.appendChild(area);
+    root.appendChild(line);
+    return { root, area, line, w, h };
+  }
+  function patchTrend(ref, values, lo, hi, color) {
+    const arr = (values || []).slice(-30).map(Number).filter(v => isFinite(v));
+    const w = ref.w, h = ref.h, pad = 3, xMax = w - (ref.padX || 0);
+    /* When lo/hi are omitted the domain auto-fits the visible 15-min window:
+       a small ±18% margin keeps real ripple visible without flat-lining on
+       the card bottom, and a completely constant series sits mid-height. */
+    let minV = lo, maxV = hi;
+    if (minV == null || maxV == null) {
+      if (!arr.length) { ref.line.setAttribute('d', ''); if (ref.area) ref.area.setAttribute('d', ''); return; }
+      const dataLo = Math.min.apply(null, arr), dataHi = Math.max.apply(null, arr);
+      if (dataHi - dataLo < 0.001) {
+        const half = Math.max(0.2, Math.abs(dataLo) * 0.12);
+        minV = dataLo - half; maxV = dataHi + half;
+      } else {
+        const margin = (dataHi - dataLo) * 0.18;
+        minV = dataLo - margin; maxV = dataHi + margin;
+      }
+    }
+    const span = Math.max(0.0001, maxV - minV);
+    const yOf = v => h - pad - Math.max(0, Math.min(1, (v - minV) / span)) * (h - pad * 2);
+    let d = '';
+    if (arr.length === 1) {
+      const y = yOf(arr[0]).toFixed(1);
+      d = `M0 ${y}L${xMax} ${y}`;
+    } else if (arr.length > 1) {
+      d = `M0 ${yOf(arr[0]).toFixed(1)}`;
+      for (let i = 1; i < arr.length; i++) {
+        const px = (i - 1) / (arr.length - 1) * xMax, x = i / (arr.length - 1) * xMax;
+        const mx = (px + x) / 2, py = yOf(arr[i - 1]), y = yOf(arr[i]);
+        d += ` C${mx.toFixed(1)} ${py.toFixed(1)},${mx.toFixed(1)} ${y.toFixed(1)},${x.toFixed(1)} ${y.toFixed(1)}`;
+      }
+    }
+    ref.line.setAttribute('d', d);
+    if (color) ref.line.setAttribute('stroke', color);
+    if (ref.area) {
+      ref.area.setAttribute('d', d ? `${d}L${w} ${h}L0 ${h}Z` : '');
+      if (color) ref.area.setAttribute('fill', color);
+    }
+  }
+  /* Temperature trend uses a fixed 20–90 °C domain (so the 85 °C dashed guide
+     stays aligned and small thermal drift is visible), a thicker line + area
+     fill, a single alert guide, and an HTML current-point dot overlaid on the
+     curve end so it stays a true circle despite preserveAspectRatio="none".
+     The 70 °C threshold is expressed by the curve / dot colour instead. */
+  function makeTempTrend(w, h) {
+    const ref = makeTrend('var(--flux-success)', w, h, { area: true, width: '2.6' });
+    ref.root.classList.add('fl-agg-temp-spark');
+    ref.padX = 5; /* leave room for the live dot without clipping */
+    const yOf = v => h - 2 - Math.max(0, Math.min(1, (v - TEMP_LO) / (TEMP_HI - TEMP_LO))) * (h - 4);
+    const guide = (v, color, label) => {
+      const y = yOf(v).toFixed(1);
+      const ln = svg('line', {
+        x1: 0, x2: w, y1: y, y2: y,
+        stroke: color, 'stroke-width': '1.2',
+        'stroke-dasharray': '3 2.5', 'stroke-opacity': '.85'
+      });
+      const t = svg('title', {}); t.textContent = label; ln.appendChild(t);
+      ref.root.insertBefore(ln, ref.line);
+      return ln;
+    };
+    ref.alertLine = guide(TEMP_ALERT, 'var(--flux-danger)', F.fmt(F._('%d° 告警'), TEMP_ALERT));
+    ref.lo = TEMP_LO; ref.hi = TEMP_HI; ref.yOf = yOf;
+    const plot = F.el('div', 'fl-agg-temp-plot');
+    const dot = F.el('i', 'fl-agg-temp-dot');
+    dot.style.left = ((w - ref.padX) / w * 100).toFixed(2) + '%';
+    dot.hidden = true;
+    F.add(plot, [ref.root, dot]);
+    ref.plot = plot; ref.dot = dot;
+    return ref;
+  }
+  /* Same naming chain as the client list: alias > DHCP/reported hostname >
+     Docker label > MAC.  Used only for the busiest-device caption. */
+  function clientDisplayName(c) {
+    const P = F.Profiles;
+    if (P && P.primaryName) {
+      const n = P.primaryName(c);
+      if (n && !(P.isMacLike ? P.isMacLike(n) : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(String(n).trim()))) return n;
+    }
+    const alias = String(c.name || '').trim();
+    if (alias && alias !== '*' && !(P && P.isMacLike && P.isMacLike(alias))) return alias;
+    const host = P && P.reportedHostname ? P.reportedHostname(c) : String(c.hostname || '').trim();
+    if (host && host !== '*' && !(P && P.isMacLike && P.isMacLike(host))) return host;
+    return String(c.mac || alias || '');
+  }
+  /* patch an existing miniRing's arc + centre label without recreating SVG */
+  function patchRing(svgEl, pct, color, label) {
+    if (!svgEl) return;
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    const C = 2 * Math.PI * 14;
+    const arc = svgEl.querySelector('.kpi-ring-arc');
+    const txt = svgEl.querySelector('.kpi-ring-txt');
+    if (arc) {
+      arc.setAttribute('stroke-dasharray', (C * p / 100).toFixed(2) + ' ' + C.toFixed(2));
+      if (color) arc.setAttribute('stroke', color);
+    }
+    if (txt) setText(txt, label);
+  }
+
+  /* ---- skeleton (only on visibility / layout change) ----------------- */
+  function build(stripEl, c) {
+    const U = F.KpiUtil;
+    const layoutEl = F.el('div', 'fl-agg-layout');
+    const row1 = F.el('div', 'fl-agg-main-row');
+    const band = F.el('div', 'fl-agg-status-band');
+    const r = { slots: {}, band: {} };
+
+    /* Row 1 left: enlarged live-traffic hero — download + upload only.
+       Connection count lives in the status band so neither rate column is
+       squeezed and every number stays complete. */
+    if (on(c, 'rx') || on(c, 'tx')) {
+      const hero = F.el('div', 'fl-agg-card fl-agg-traffic');
+      const head = F.el('div', 'fl-agg-card-head');
+      const title = F.el('span', 'fl-agg-card-title');
+      title.appendChild(U.kpiIco('rx'));
+      title.appendChild(document.createTextNode(F._('实时流量')));
+      const headRight = F.el('span', 'fl-agg-traffic-head-right');
+      const legend = F.el('span', 'fl-agg-legend');
+      if (on(c, 'rx')) legend.appendChild(dot('var(--rate-rx)', F._('下载')));
+      if (on(c, 'tx')) legend.appendChild(dot('var(--rate-tx)', F._('上传')));
+      const live = F.el('span', 'fl-agg-live-pill');
+      live.appendChild(F.el('i', 'fl-dot'));
+      live.appendChild(document.createTextNode(F._('实时刷新 · 1 秒')));
+      F.add(headRight, [legend, live]);
+      F.add(head, [title, headRight]);
+      hero.appendChild(head);
+
+      const grid = F.el('div', 'fl-agg-traffic-grid');
+      grid.style.setProperty('--agg-cols', String((on(c, 'rx') ? 1 : 0) + (on(c, 'tx') ? 1 : 0)));
+      if (on(c, 'rx')) {
+        const b = F.el('div', 'fl-agg-metric');
+        const l = F.el('div', 'fl-agg-metric-lab');
+        l.appendChild(F.icon('down', 'fl-agg-metric-ico rx'));
+        l.appendChild(document.createTextNode(F._('下载')));
+        const v = rateBox();
+        v.box.classList.add('rx');
+        const sp = makeSpark('var(--rate-rx)', 160, 34);
+        const foot = F.el('div', 'fl-agg-metric-foot');
+        F.add(b, [l, v.box, sp.root, foot]);
+        grid.appendChild(b);
+        r.slots.rx = { val: v, foot, spark: sp };
+      }
+      if (on(c, 'tx')) {
+        const b = F.el('div', 'fl-agg-metric');
+        const l = F.el('div', 'fl-agg-metric-lab');
+        l.appendChild(F.icon('up', 'fl-agg-metric-ico tx'));
+        l.appendChild(document.createTextNode(F._('上传')));
+        const v = rateBox();
+        v.box.classList.add('tx');
+        const sp = makeSpark('var(--rate-tx)', 160, 34);
+        const foot = F.el('div', 'fl-agg-metric-foot');
+        F.add(b, [l, v.box, sp.root, foot]);
+        grid.appendChild(b);
+        r.slots.tx = { val: v, foot, spark: sp };
+      }
+      hero.appendChild(grid);
+      row1.appendChild(hero);
+    }
+
+    /* Row 1 right: 4 equal-height core cards.  Upper half = category / hero
+       / caption; lower half = aligned secondary info separated by a hairline. */
+    const coreIds = ['online', 'clients', 'temp', 'mem'];
+    coreIds.forEach(id => {
+      if (!on(c, id)) return;
+      const card = F.el('div', 'fl-agg-card fl-agg-core kpi-card-detailed');
+      card.dataset.id = id;
+      const top = F.el('div', 'kpi-d-top');
+      const catWrap = F.el('span', 'kpi-d-cat');
+      F.add(catWrap, [U.kpiIco(id), F.el('span', 'kpi-d-cat-text', F._(U.KPI_CAT[id]))]);
+      top.appendChild(catWrap);
+      const mid = F.el('div', 'fl-agg-core-mid');
+      const val = F.el('div', 'kpi-d-main');
+      mid.appendChild(val);
+      const bot = F.el('div', 'kpi-d-bottom fl-agg-core-upper');
+      const extra = F.el('div', 'fl-agg-core-extra');
+      const slot = { card, val, bot, extra };
+
+      if (id === 'online') {
+        /* Upper: run uptime.  Lower: 15-min real gateway-latency trend +
+           current latency / WAN reconnect count. */
+        slot.sub = F.el('div', 'fl-agg-core-sub fl-agg-online-sub');
+        bot.appendChild(slot.sub);
+        const head = F.el('div', 'fl-agg-extra-head');
+        slot.latLab = F.el('span', 'fl-agg-extra-lab', F._('网关延迟'));
+        slot.latTxt = F.el('span', 'fl-agg-extra-val mono');
+        F.add(head, [slot.latLab, slot.latTxt]);
+        slot.latSpark = makeTrend('var(--flux-success)', 100, 20);
+        slot.latCaption = F.el('div', 'fl-agg-extra-cap');
+        F.add(extra, [head, slot.latSpark.root, slot.latCaption]);
+      } else if (id === 'clients') {
+        /* Upper: wired/wireless counts.  Lower: proportion bar (primary =
+           wired, secondary = wireless) + today's total + busiest device. */
+        const counts = F.el('div', 'fl-agg-devtxt');
+        slot.wiredTxt = F.el('span', 'mono');
+        slot.wifiTxt = F.el('span', 'mono');
+        F.add(counts, [
+          F.el('span', '', F._('有线') + ' '), slot.wiredTxt,
+          F.el('span', 'fl-agg-devtxt-dot', ' · '),
+          F.el('span', '', F._('无线') + ' '), slot.wifiTxt
+        ]);
+        slot.counts = counts;
+        bot.appendChild(counts);
+        const bar = F.el('div', 'fl-agg-mix-bar');
+        slot.wiredBar = F.el('i', 'fl-agg-mix-wired');
+        slot.wifiBar = F.el('i', 'fl-agg-mix-wifi');
+        F.add(bar, [slot.wiredBar, slot.wifiBar]);
+        const todayLine = F.el('div', 'fl-agg-extra-head');
+        slot.todayLab = F.el('span', 'fl-agg-extra-lab', F._('今日合计'));
+        slot.today = F.el('span', 'fl-agg-extra-val mono');
+        F.add(todayLine, [slot.todayLab, slot.today]);
+        const topLine = F.el('div', 'fl-agg-top-dev');
+        slot.topDevLab = F.el('span', 'fl-agg-top-lab', F._('最活跃') + '：');
+        slot.topDevName = F.el('span', 'fl-agg-top-name');
+        slot.topDevVal = F.el('span', 'fl-agg-top-val mono');
+        F.add(topLine, [slot.topDevLab, slot.topDevName, slot.topDevVal]);
+        F.add(extra, [bar, todayLine, topLine]);
+      } else if (id === 'temp') {
+        slot.ring = U.miniRing(0, 'var(--flux-success)', '—');
+        mid.appendChild(slot.ring);
+        slot.sub = F.el('div', 'fl-agg-core-sub');
+        bot.appendChild(slot.sub);
+        /* Lower: 20–90 °C 15-min real thermal trend + live dot, single 85 °C
+           alert guide and real min–max caption (no fabricated samples). */
+        slot.tempSpark = makeTempTrend(100, 40);
+        const foot = F.el('div', 'fl-agg-temp-foot');
+        slot.tempRange = F.el('span', 'fl-agg-temp-range mono');
+        slot.tempWin = F.el('i', 'fl-agg-temp-win', F._('近 15 分钟'));
+        slot.tempMM = F.el('span', '', '');
+        F.add(slot.tempRange, [slot.tempWin, document.createTextNode(' '), slot.tempMM]);
+        slot.tempRange.hidden = true;
+        const a = F.el('span', 'fl-agg-thr fl-agg-thr-alert', F.fmt(F._('%d° 告警'), TEMP_ALERT));
+        F.add(foot, [slot.tempRange, a]);
+        slot.tempCap = foot;
+        slot.noSensor = F.el('div', 'fl-agg-extra-cap', F._('无温度传感器'));
+        slot.noSensor.hidden = true;
+        F.add(extra, [slot.tempSpark.plot, foot, slot.noSensor]);
+      } else if (id === 'mem') {
+        slot.ring = U.miniRing(0, 'var(--flux-success)', '0%');
+        mid.appendChild(slot.ring);
+        slot.sub = F.el('div', 'fl-agg-core-sub');
+        bot.appendChild(slot.sub);
+        /* Lower: stacked bar (used / cache / remaining available) + values.
+           Cache segment only appears when ubus system info exposes it. */
+        const stack = F.el('div', 'fl-agg-stack');
+        slot.usedBar = F.el('i', 'fl-agg-stack-used');
+        slot.cacheBar = F.el('i', 'fl-agg-stack-cache');
+        F.add(stack, [slot.usedBar, slot.cacheBar]);
+        const cap = F.el('div', 'fl-agg-stack-cap');
+        slot.usedTxt = F.el('span', 'fl-agg-stack-kv mono');
+        slot.cacheTxt = F.el('span', 'fl-agg-stack-kv mono');
+        F.add(cap, [slot.usedTxt, slot.cacheTxt]);
+        const note = F.el('div', 'fl-agg-extra-cap', F._('已用 + 缓存，其余可用'));
+        F.add(extra, [stack, cap, note]);
+      }
+      F.add(card, [top, mid, bot, extra]);
+      row1.appendChild(card);
+      r.slots[id] = slot;
+    });
+    layoutEl.appendChild(row1);
+
+    /* Row 2: single-line status band — label + value per segment, badge
+       reserved for NAT only.  Core count folds into the load segment. */
+    function seg(id, title, iconId) {
+      const el = F.el('div', 'fl-agg-seg');
+      el.dataset.id = id;
+      const row = F.el('div', 'fl-agg-seg-row');
+      const lab = F.el('span', 'fl-agg-seg-lab');
+      lab.appendChild(U.kpiIco(iconId || id));
+      lab.appendChild(F.el('span', 'fl-agg-seg-title', title));
+      const val = F.el('span', 'fl-agg-seg-val');
+      const txt = F.el('span', 'fl-agg-seg-txt');
+      val.appendChild(txt);
+      F.add(row, [lab, val]);
+      el.appendChild(row);
+      band.appendChild(el);
+      r.band[id] = { el, row, val, txt };
+      return r.band[id];
+    }
+    if (on(c, 'nat')) {
+      const x = seg('nat', F._('NAT'), 'nat');
+      x.badge = F.el('span', 'kpi-d-badge fl-agg-seg-badge');
+      x.val.appendChild(x.badge);
+    }
+    /* Compact status-band labels have their own short i18n keys: English
+       shows "Conn." / "GW Lat." / "Load" so the single-line band has room
+       for large values, while zh_Hans.po maps them back to full Chinese. */
+    if (on(c, 'conns')) seg('conns', F._('Conn.'), 'network');
+    if (on(c, 'wan')) {
+      seg('wan', F._('WAN'), 'wan');
+      seg('ipv6', 'IPv6', 'wan');
+      seg('gwlat', F._('GW Lat.'), 'gwlat');
+    }
+    if (on(c, 'load')) {
+      const x = seg('load', F._('Load'), 'load');
+      x.cores = F.el('span', 'fl-agg-seg-core mono');
+      x.val.appendChild(x.cores);
+    }
+    layoutEl.appendChild(band);
+
+    layout = layoutEl;
+    refs = r;
+    stripEl.appendChild(layoutEl);
+    layoutKey = keyOf(c);
+    return layoutEl;
+  }
+
+  /* ---- 1s incremental patch ----------------------------------------- */
+  function update(s, c) {
+    const U = F.KpiUtil;
+    const wan = s.wan || {}, cl = U.clientCounts(s), hw = s.hw || {}, cores = F.cpuCores(s);
+    const traffic = s.traffic || {};
+    const down = !!(F.Health && !F.Health.online);
+    const rxArr = traffic.rx || [], txArr = traffic.tx || [];
+    const peakRx = Math.max(Number(traffic.peakRx) || 0, Math.max.apply(null, rxArr.concat([0])) * 1024);
+    const peakTx = Math.max(Number(traffic.peakTx) || 0, Math.max.apply(null, txArr.concat([0])) * 1024);
+    /* traffic hero — each sparkline reuses the exact main-chart Mbps series
+       and self-scales to the visible 24-sample window. */
+    if (refs.slots.rx) {
+      const x = refs.slots.rx;
+      patchRate(x.val, s.rx);
+      setText(x.foot, F.fmt(F._('峰值下载 %s'), F.rate(peakRx)));
+      patchSpark(x.spark, rxArr);
+    }
+    if (refs.slots.tx) {
+      const x = refs.slots.tx;
+      patchRate(x.val, s.tx);
+      setText(x.foot, F.fmt(F._('峰值上传 %s'), F.rate(peakTx)));
+      patchSpark(x.spark, txArr);
+    }
+
+    /* core cards */
+    if (refs.slots.online) {
+      const x = refs.slots.online;
+      const cls = 'kpi-d-main sm ' + (down ? 'reconnecting' : 'ok');
+      if (x.val.className !== cls) x.val.className = cls;
+      const state = down ? 'down' : 'ok';
+      if (x.val.dataset.state !== state) {
+        x.val.dataset.state = state;
+        x.val.textContent = '';
+        x.val.appendChild(F.el('i', 'fl-dot' + (down ? ' fl-dot-warn' : '')));
+        if (down) x.val.appendChild(document.createTextNode(F._('连接中断 · 正在重连...')));
+        else {
+          x.val.appendChild(F.el('span', 'kpi-ok-prefix fl-val-prefix', F._('在线 ·') + ' '));
+          x.val.appendChild(U.okHealthNode());
+        }
+      }
+      setText(x.sub, down ? F._('等待路由器响应') : F._('运行') + ' ' + uptimeStr(s.uptime));
+      const ms = Number(wan.latency), hasLat = isFinite(ms) && ms > 0;
+      setText(x.latTxt, hasLat ? ms.toFixed(2) + ' ms' : F._('超时'));
+      const rec = Math.max(0, Math.round(Number(wan.reconnects) || 0));
+      setText(x.latCaption, F.fmt(F._('近 15 分钟 · WAN 重连 %d 次'), rec));
+      x.latSpark.root.title = F._('近 15 分钟网关延迟');
+      /* Reuse the router's real 15-minute ping samples; older CGI without the
+         history array falls back to the local tick queue. */
+      let hist = Array.isArray(wan.latencyHistory) ? wan.latencyHistory : null;
+      if (!hist) {
+        if (hasLat) { latHistory.push(ms); if (latHistory.length > 30) latHistory.shift(); }
+        hist = latHistory;
+      }
+      const latColor = !hasLat ? 'var(--flux-danger)'
+        : ms > 150 ? 'var(--flux-danger)' : ms >= 50 ? 'var(--flux-warning)' : 'var(--flux-success)';
+      /* Auto-fit y domain to the 15-min min/max (null lo/hi) so 1–2 ms
+         gateway jitter produces a visible wave instead of a bottom flatline. */
+      patchTrend(x.latSpark, hist, null, null, latColor);
+    }
+    if (refs.slots.clients) {
+      const x = refs.slots.clients;
+      F.valueMarkup(x.val, F.fmt(F._('%d 台'), cl.total), 'display');
+      setText(x.wiredTxt, String(cl.lan == null ? 0 : cl.lan));
+      setText(x.wifiTxt, String(cl.wifi == null ? 0 : cl.wifi));
+      x.counts.title = F.fmt(F._('%d 台有线 · %d 台无线'), cl.lan, cl.wifi);
+      const lan = Math.max(0, Number(cl.lan) || 0), wifi = Math.max(0, Number(cl.wifi) || 0);
+      const tot = lan + wifi;
+      x.wiredBar.style.width = (tot ? lan / tot * 100 : 0).toFixed(2) + '%';
+      x.wifiBar.style.width = (tot ? wifi / tot * 100 : 0).toFixed(2) + '%';
+      const list = Array.isArray(s.clients) ? s.clients : [];
+      const online = list.filter(z => z && z.online);
+      let today = 0, top = null;
+      online.forEach(z => {
+        const v = Number(z.today) || 0;
+        today += v;
+        if (!top || v > top.today) top = { name: clientDisplayName(z), today: v };
+      });
+      setText(x.today, today > 0 ? F.bytes(today) : '—');
+      if (top && top.today > 0) {
+        setText(x.topDevName, top.name);
+        setText(x.topDevVal, F.bytes(top.today));
+        x.topDevName.title = F.fmt(F._('最活跃：%s · %s'), top.name, F.bytes(top.today));
+        /* A bare MAC display name carries the same privacy blur as the
+           client list's MAC column; named devices stay legible. */
+        const P = F.Profiles;
+        const bareMac = P && P.isMacLike ? P.isMacLike(top.name)
+          : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(String(top.name || '').trim());
+        x.topDevName.classList.toggle('fl-private-mac', !!bareMac);
+      } else {
+        setText(x.topDevName, '—');
+        setText(x.topDevVal, '');
+        x.topDevName.title = '';
+        x.topDevName.classList.remove('fl-private-mac');
+      }
+    }
+    if (refs.slots.temp) {
+      const x = refs.slots.temp;
+      const has = U.hasTemp(s), tv = Number(hw.temp);
+      const level = has ? (tv < 45 ? 'opt' : tv <= 65 ? 'norm' : tv <= 75 ? 'warm' : 'hot') : 'off';
+      const hot = level === 'hot';
+      F.valueMarkup(x.val, has ? U.tempVal(s) : (hw.cpu != null ? hw.cpu + '%' : '—'), 'display');
+      x.val.className = 'kpi-d-main' + (hot ? ' is-hot' : '');
+      const bandTxt = has ? (level === 'opt' ? F._('散热良好') : level === 'norm' ? F._('温度正常')
+        : level === 'warm' ? F._('温度偏高') : F._('注意散热')) : '';
+      setText(x.sub, F.fmt(F._('CPU 负载: %s · %d 核'),
+        hw.cpu != null ? hw.cpu + '%' : '—', cores) + (bandTxt ? ' · ' + bandTxt : ''));
+      const color = hot ? 'var(--flux-danger)' : 'var(--flux-success)';
+      patchRing(x.ring, has ? Math.min(100, tv) : (Number(hw.cpu) || 0), color,
+        has ? Math.round(tv) + '°' : (hw.cpu != null ? Math.round(Number(hw.cpu)) + '%' : '—'));
+      /* <70 °C normal / 70–85 °C amber / >=85 °C red (and >90 °C red pinned at
+         the top of the 20–90 °C domain); status CSS variables follow the mode. */
+      const tColor = !has ? 'var(--offline-track)'
+        : tv >= TEMP_ALERT ? 'var(--flux-danger)'
+        : tv >= TEMP_WARN ? 'var(--flux-warning)' : 'var(--flux-success)';
+      let hist = Array.isArray(hw.tempHistory) ? hw.tempHistory : null;
+      if (!hist) {
+        if (has) { tempHistory.push(tv); if (tempHistory.length > 30) tempHistory.shift(); }
+        hist = tempHistory;
+      }
+      /* Append the live reading as the curve's end point so the dot always
+         matches the hero number even between the CGI's 25s history samples.
+         Only SVG attributes / dot style are patched on each 1s tick — no DOM
+         rebuild, fixed 30-sample window, smooth scrolling as samples append. */
+      const arr = (Array.isArray(hist) ? hist : []).slice(-30)
+        .map(Number).filter(v => isFinite(v) && v > 0);
+      if (has && (!arr.length || Math.abs(arr[arr.length - 1] - tv) > 0.01)) {
+        arr.push(tv);
+        if (arr.length > 30) arr.shift();
+      }
+      patchTrend(x.tempSpark, arr, x.tempSpark.lo, x.tempSpark.hi, tColor);
+      const dot = x.tempSpark.dot;
+      dot.hidden = !arr.length;
+      if (arr.length) {
+        const top = (x.tempSpark.yOf(arr[arr.length - 1]) / x.tempSpark.h * 100).toFixed(2) + '%';
+        if (dot.style.top !== top) dot.style.top = top;
+        if (dot.style.color !== tColor) dot.style.color = tColor;
+        const mn = Math.round(Math.min.apply(null, arr));
+        const mx = Math.round(Math.max.apply(null, arr));
+        setText(x.tempMM, F.fmt(F._('%s–%s°C'), mn, mx));
+        x.tempRange.title = F.fmt(F._('近 15 分钟最低 %s°C · 最高 %s°C'), mn, mx);
+        x.tempRange.hidden = false;
+      } else {
+        setText(x.tempMM, '');
+        x.tempRange.title = '';
+        x.tempRange.hidden = true;
+      }
+      x.noSensor.hidden = has;
+    }
+    if (refs.slots.mem) {
+      const x = refs.slots.mem, m = U.memParts(s);
+      F.valueMarkup(x.val, m.used, 'display');
+      setText(x.sub, F.fmt(F._('可用: %s'), m.free) + ' / ' + m.total);
+      patchRing(x.ring, m.pct, U.ringColor(m.pct, 60, 80), m.pct.toFixed(1) + '%');
+      const usedMB = Math.max(0, Number(hw.memUsed) || 0), totalMB = Math.max(0, Number(hw.memTotal) || 0);
+      /* Cache is read ONLY from ubus system info; null => no cache segment
+         and no cache number at all (never a fabricated value). */
+      const rawCache = (typeof hw.memCached === 'number' && isFinite(hw.memCached)) ? hw.memCached : null;
+      const cacheMB = rawCache == null ? null
+        : Math.min(Math.max(0, rawCache), Math.max(0, totalMB - usedMB));
+      x.usedBar.style.width = (totalMB > 0 ? Math.min(100, usedMB / totalMB * 100) : 0).toFixed(2) + '%';
+      x.cacheBar.style.width = (totalMB > 0 && cacheMB != null ? cacheMB / totalMB * 100 : 0).toFixed(2) + '%';
+      setText(x.usedTxt, F.fmt(F._('已用 %s'), m.used));
+      if (cacheMB != null) {
+        x.cacheTxt.hidden = false;
+        setText(x.cacheTxt, F.fmt(F._('缓存 %s'), U.fmtMB(cacheMB)));
+      } else {
+        x.cacheTxt.hidden = true;
+        setText(x.cacheTxt, '');
+      }
+    }
+
+    /* single-line status band */
+    if (rBand('nat')) {
+      const x = rBand('nat'), nv = U.natCard(wan, s);
+      const token = String(nv.hero || '').replace(/^NAT\s*·\s*/i, '');
+      const badgeWord = String(nv.badge || '').replace(/^●\s*/, '').trim();
+      /* Avoid "未验证 ● 未验证" / "对称型 ● 对称型" duplication in one line. */
+      setText(x.txt, badgeWord && (badgeWord === token || token.indexOf(badgeWord) >= 0) ? '' : token);
+      x.txt.className = 'fl-agg-seg-txt ' + nv.grade;
+      setText(x.badge, nv.badge);
+      x.badge.className = 'kpi-d-badge badge-' + nv.tone + ' fl-agg-seg-badge';
+      x.el.title = nv.foot || '';
+    }
+    if (rBand('conns')) {
+      const x = rBand('conns');
+      setText(x.txt, `${F.num(s.conns)} / ${F.num(s.connsMax)}`);
+      x.txt.className = 'fl-agg-seg-txt mono';
+    }
+    if (rBand('wan')) {
+      const x = rBand('wan');
+      /* flux-api's wan object has no `up` flag — deriving it from wan.up used
+         to be always false and paint a healthy PPPOE link danger red. */
+      const up = !!(wan.ip || wan.proto || wan.dev);
+      setText(x.txt, wan.proto || (up ? F._('已连接') : F._('未连接')));
+      x.txt.className = 'fl-agg-seg-txt mono' + (up ? ' fl-agg-ok' : ' fl-agg-alert');
+    }
+    if (rBand('ipv6')) {
+      const x = rBand('ipv6'), has6 = !!(wan.ipv6 && String(wan.ipv6).trim());
+      setText(x.txt, has6 ? F._('已就绪') : F._('未配置'));
+      x.txt.className = 'fl-agg-seg-txt' + (has6 ? ' fl-agg-ok' : '');
+    }
+    if (rBand('gwlat')) {
+      const x = rBand('gwlat'), ms = Number(wan.latency);
+      const tier = (!isFinite(ms) || ms <= 0 || ms > 150) ? 'alert' : ms >= 50 ? 'warn' : 'ok';
+      setText(x.txt, (!isFinite(ms) || ms <= 0) ? F._('超时') : (ms.toFixed(2) + ' ms'));
+      x.txt.className = 'fl-agg-seg-txt mono fl-agg-' + tier;
+    }
+    if (rBand('load')) {
+      const x = rBand('load'), g = U.loadGrade(s);
+      setText(x.txt, g.v.toFixed(2));
+      x.txt.className = 'fl-agg-seg-txt mono load-' + g.cls;
+      setText(x.cores, ' · ' + F.fmt(F._('%d 核'), cores));
+    }
+    fitStatusBand();
+  }
+  /* Keep every segment's label+value inside its own cell: if the natural
+     content is wider than the flexed cell, step the value (and label) down
+     one size rather than wrapping, truncating or crossing a divider. */
+  function fitStatusBand() {
+    if (!layout) return;
+    const band = layout.querySelector('.fl-agg-status-band');
+    if (!band) return;
+    band.querySelectorAll('.fl-agg-seg').forEach(function (seg) {
+      const row = seg.querySelector('.fl-agg-seg-row');
+      const lab = seg.querySelector('.fl-agg-seg-lab');
+      const val = seg.querySelector('.fl-agg-seg-val');
+      if (!row || !lab || !val) return;
+      lab.classList.remove('is-fit-sm');
+      val.classList.remove('is-fit-sm', 'is-fit-xs');
+      const cs = getComputedStyle(seg);
+      const avail = seg.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+      const gap = parseFloat(getComputedStyle(row).columnGap || 6) || 6;
+      const need = () => lab.scrollWidth + val.scrollWidth + gap;
+      if (need() > avail + 1) {
+        lab.classList.add('is-fit-sm');
+        val.classList.add('is-fit-sm');
+      }
+      if (need() > avail + 1) val.classList.add('is-fit-xs');
+    });
+  }
+  function rBand(id) { return refs && refs.band[id]; }
+  function uptimeStr(sec) {
+    if (sec == null) return '—';
+    sec = Math.max(0, Math.floor(sec));
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600),
+          m = Math.floor(sec % 3600 / 60);
+    return d > 0 ? d + 'd ' + h + 'h ' + m + 'm'
+         : h > 0 ? h + 'h ' + m + 'm' : m + 'm';
+  }
+
+  F.Aggregate = {
+    hide() { if (layout) layout.hidden = true; },
+    render(stripEl, s, c) {
+      if (!layout || layoutKey !== keyOf(c) || layout.parentNode !== stripEl) {
+        const old = F.$('.fl-agg-layout', stripEl);
+        if (old) old.remove();
+        build(stripEl, c);
+      }
+      layout.hidden = false;
+      update(s, c);
+    }
+  };
 })(window.Flux);
 
 
@@ -3305,13 +4221,14 @@ window.Flux.accentContrast = function (hex) {
   'use strict';
 
   let areaChart, todayChart, weekChart, elRxPeak, elTxPeak, elSummary, trafficSec;
+  let txMiniEl, txScaleArea, txScaleLine, elTxMiniVal;
   let range = '15m', filter = 'both', refresh = true;
   let infoEls = {}, ifaceBody, ifacePill, ifacePillCount, ifaceSec;
   let ifaceDrawer = null, ifaceMask = null, ifaceDrawerBadge = null, ifaceDrawerBody = null;
   /* Zero-placeholder header entry: only the first 4 interfaces live in document
      flow; clicking the header capsule opens a fixed right-hand side drawer
      showing every interface with extended telemetry. */
-  const IFACE_DEFAULT_N = 4;
+  const IFACE_DEFAULT_N = 5;
   let ifaceOpen = false, ifaceCloseTimer = null;
   let ifaceEntries = [];
 
@@ -3494,11 +4411,56 @@ window.Flux.accentContrast = function (hex) {
     F.add(wrap, [areaChart.el, todayChart.el, weekChart.el]);
     sec.appendChild(wrap);
 
+    /* Upload-only subordinate strip directly beneath the main chart: full
+       width and the exact same [92, 990] x-axis window so its timestamps
+       align with the live dual area wave above it. */
+    const G = F.ChartGeom;
+    txMiniEl = F.el('div', 'fl-tx-scale');
+    const txHead = F.el('div', 'fl-tx-scale-head');
+    txHead.appendChild(F.el('span', 'fl-tx-scale-label', F._('上传独立刻度')));
+    elTxMiniVal = F.el('span', 'mono fl-tx-scale-val');
+    txHead.appendChild(elTxMiniVal);
+    const txSvg = G.node('svg', {
+      viewBox: '0 0 1000 44', preserveAspectRatio: 'none',
+      class: 'fl-tx-scale-svg', 'aria-hidden': 'true'
+    });
+    const defs = G.node('defs', {});
+    const grad = G.node('linearGradient', {
+      id: 'fl-tx-scale-grad', x1: 0, y1: 0, x2: 0, y2: 1
+    });
+    grad.appendChild(G.node('stop', { offset: '0%', 'stop-color': 'var(--rate-tx)', 'stop-opacity': .28 }));
+    grad.appendChild(G.node('stop', { offset: '100%', 'stop-color': 'var(--rate-tx)', 'stop-opacity': .02 }));
+    defs.appendChild(grad); txSvg.appendChild(defs);
+    txScaleArea = G.node('path', { fill: 'url(#fl-tx-scale-grad)', stroke: 'none' });
+    txScaleLine = G.node('path', {
+      fill: 'none', stroke: 'var(--rate-tx)', 'stroke-width': '1.6',
+      'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+    });
+    txSvg.appendChild(txScaleArea); txSvg.appendChild(txScaleLine);
+    F.add(txMiniEl, [txHead, txSvg]);
+    sec.appendChild(txMiniEl);
+
+    /* Legend + peaks share one compact row below the charts. */
+    const foot = F.el('div', 'fl-chart-foot');
+    const legend = F.el('div', 'fl-chart-legend');
+    const legendItem = (color, label) => {
+      const it = F.el('span', 'fl-chart-legend-item');
+      const sw = F.el('i', 'fl-chart-legend-line');
+      sw.style.background = color;
+      it.appendChild(sw);
+      it.appendChild(document.createTextNode(label));
+      return it;
+    };
+    F.add(legend, [
+      legendItem('var(--rate-rx)', F._('下载')),
+      legendItem('var(--rate-tx)', F._('上传'))
+    ]);
     const peaks = F.el('div', 'fl-peaks');
     elRxPeak = F.el('span', 'mono', '');
     elTxPeak = F.el('span', 'mono', '');
     F.add(peaks, [F.el('span', 'fl-peak-label', F._('峰值下载：')), elRxPeak, F.el('span', 'fl-peak-sep', '·'), F.el('span', 'fl-peak-label', F._('峰值上传：')), elTxPeak]);
-    sec.appendChild(peaks);
+    F.add(foot, [legend, peaks]);
+    sec.appendChild(foot);
     elSummary = F.el('div', 'fl-week-summary', '');
     sec.appendChild(elSummary);
     return sec;
@@ -3511,6 +4473,7 @@ window.Flux.accentContrast = function (hex) {
     todayChart.el.classList.toggle('is-active', range === 'today');
     weekChart.el.classList.toggle('is-active', range === '7d');
     if (trafficSec) trafficSec.classList.toggle('is-week', range === '7d');
+    if (txMiniEl) txMiniEl.hidden = range !== '15m' || filter === 'rx';
 
     if (range === 'today') {
       const b = hourlySeries(s);
@@ -3555,6 +4518,18 @@ window.Flux.accentContrast = function (hex) {
     elRxPeak.textContent = F.rate(s.traffic.peakRx);
     elTxPeak.textContent = F.rate(s.traffic.peakTx);
     elSummary.textContent = '';
+    /* Upload-only scale strip, aligned to the main chart's [92, 990] window. */
+    if (txScaleLine) {
+      const G = F.ChartGeom;
+      const txSeries = G.renderSmooth((s.traffic.tx || []).slice());
+      const txMax = Math.max(0.01, Math.max.apply(null, txSeries.concat([0])) * 1.05);
+      const pts = G.buildSeries(txSeries, txMax, 1000, 44, { l: 92, r: 10, t: 5, b: 5 });
+      const d = pts.length ? G.smoothPath(pts) : '';
+      txScaleLine.setAttribute('d', d);
+      txScaleArea.setAttribute('d', d && pts.length > 1
+        ? `${d}L${pts[pts.length - 1][0]} 44L${pts[0][0]} 44Z` : '');
+      elTxMiniVal.textContent = F.rate(s.tx);
+    }
   }
 
   function infoPanel() {
@@ -3581,11 +4556,11 @@ window.Flux.accentContrast = function (hex) {
       const val = F.el('span', 'fl-info-val mono ' + (cls || '') + (priv ? ' fl-private' : ''));
       row.appendChild(val); infoEls[label] = val; rows.appendChild(row); return val;
     };
-    /* Privacy mode: redact only public/WAN identifiers. The LAN default
-       gateway is a local infrastructure address — keep it legible. */
+    /* Privacy mode: redact WAN-side identifiers including the default
+       gateway and DNS resolvers, so no network topology leaks on screen. */
     addRow('WAN IPv4', '', true);
-    addRow(F._('公网 IPv4'), '', true);
-    addRow(F._('默认网关'), '', false);
+    addRow(F._('公网 IPv4'), '', false);
+    addRow(F._('默认网关'), '', true);
     /* Latency is a live SEVERITY, not a selection: start on the theme's
        secondary link hue and let updateInfo() re-tier it by real thresholds. */
     const lat = F.el('span', 'fl-pill flux-pill-cyan mono', '');
@@ -3600,10 +4575,12 @@ window.Flux.accentContrast = function (hex) {
 
     const v6Row = F.el('div', 'fl-info-row');
     v6Row.appendChild(F.el('span', 'fl-info-label', 'IPv6'));
-    const v6 = F.el('button', 'fl-copy-pill mono', ''); v6.type = 'button'; v6.title = F._('点击复制');
-    v6.onclick = () => F.copy(infoEls['IPv6'].textContent, F._('IPv6 已复制'));
-    v6.appendChild(F.el('span', 'fl-private', ''));
-    v6.appendChild(F.icon('copy', 'fl-ico-sm'));
+    const v6 = F.el('button', 'fl-copy-pill fl-private-copy mono', '');
+    v6.type = 'button'; v6.title = F._('点击复制');
+    v6.onclick = () => F.copy(F.$('span', v6).textContent, F._('IPv6 已复制'), v6);
+    v6.appendChild(F.el('span', 'fl-private-default', ''));
+    v6.appendChild(F.icon('copy', 'fl-ico-sm fl-copy-ico'));
+    v6.appendChild(F.icon('lock', 'fl-ico-sm fl-lock-ico'));
     v6Row.appendChild(v6); infoEls['IPv6'] = v6; rows.appendChild(v6Row);
 
     sec.appendChild(rows);
@@ -3652,7 +4629,7 @@ window.Flux.accentContrast = function (hex) {
       badge.title = F._('运营商内网出口（非独立公网 IP）');
       host.appendChild(badge);
     }
-    const ip = F.el('span', 'fl-public-ip' + (cgnat ? ' is-cgnat' : ''), pub);
+    const ip = F.el('span', 'fl-public-ip fl-private-default' + (cgnat ? ' is-cgnat' : ''), pub);
     host.appendChild(ip);
   }
 
@@ -3709,25 +4686,41 @@ window.Flux.accentContrast = function (hex) {
     }
     latEl.textContent = (!isFinite(ms) || ms <= 0) ? F._('超时') : (s.wan.latency + ' ms');
     const dnsWrap = infoEls[F._('DNS 服务器')];
-    const sig = s.wan.dns.join('|');
+    const dns = s.wan.dns || [];
+    const sig = dns.join('|');
     if (dnsWrap.dataset.sig !== sig) {
-      dnsWrap.dataset.sig = sig; dnsWrap.innerHTML = '';
+      dnsWrap.dataset.sig = sig; dnsWrap.dataset.dnsAll = dns.join('\n'); dnsWrap.innerHTML = '';
       /* Design: exactly two compact IPv4 pills, with the label fully visible.
          Extra resolvers (including IPv6 DNS) remain available in the row
          tooltip — no +N badge, so the value area never pushes into the label. */
-      const dns = s.wan.dns || [];
       const v4 = dns.filter(d => /^\d+\.\d+\.\d+\.\d+$/.test(d));
       const shown = (v4.length ? v4 : dns).slice(0, 2);
-      dnsWrap.title = dns.join('\n');
       shown.forEach(d => {
-        const pill = F.el('span', 'fl-dns-pill mono', d);
-        pill.title = d;
+        const pill = F.el('span', 'fl-dns-pill mono fl-private-default', d);
         dnsWrap.appendChild(pill);
       });
     }
     const v6Text = s.wan.ipv6 || '—';
     F.$('span', infoEls['IPv6']).textContent = v6Text;
-    infoEls['IPv6'].title = F._('点击复制：') + v6Text;
+    syncPrivacyViews();
+  }
+
+  /* Privacy mode: tooltips must not leak blurred gateway/DNS/IPv6 values,
+     and the IPv6 copy pill announces that copying is locked until revealed. */
+  function syncPrivacyViews() {
+    const dnsWrap = infoEls && infoEls[F._('DNS 服务器')];
+    const v6 = infoEls && infoEls['IPv6'];
+    if (dnsWrap) {
+      const locked = F.Privacy && F.Privacy.isLocked(dnsWrap);
+      dnsWrap.title = locked ? '' : (dnsWrap.dataset.dnsAll || '');
+    }
+    if (v6) {
+      const locked = F.Privacy && F.Privacy.isLocked(v6);
+      v6.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      v6.title = locked
+        ? F._('隐私模式下已禁用复制 · 点击显示明文')
+        : F._('点击复制：') + (F.$('span', v6) ? F.$('span', v6).textContent : '');
+    }
   }
 
   function interfacesPanel() {
@@ -3813,7 +4806,7 @@ window.Flux.accentContrast = function (hex) {
        rebinding copy handlers or rebuilding rows. */
     ifaceDrawerBody.addEventListener('click', e => {
       const btn = e.target.closest ? e.target.closest('.fl-copy-pill') : null;
-      if (btn && btn.dataset.copy) F.copy(btn.dataset.copy, F._('已复制'));
+      if (btn && btn.dataset.copy) F.copy(btn.dataset.copy, F._('已复制'), btn);
     });
     document.addEventListener('keydown', e => {
       if (ifaceOpen && e.key === 'Escape') {
@@ -3999,12 +4992,13 @@ window.Flux.accentContrast = function (hex) {
   function drawerCopyRow(tag, addr, priv) {
     const line = F.el('div', 'fl-iface-drawer-addr');
     line.appendChild(F.el('span', 'fl-iface-drawer-addr-tag', tag));
-    const btn = F.el('button', 'fl-copy-pill mono');
+    const btn = F.el('button', 'fl-copy-pill mono' + (priv ? ' fl-private-copy' : ''));
     btn.type = 'button';
     btn.title = F._('点击复制');
     btn.dataset.copy = addr;
     btn.appendChild(F.el('span', priv ? 'fl-private' : '', addr));
-    btn.appendChild(F.icon('copy', 'fl-ico-sm'));
+    btn.appendChild(F.icon('copy', 'fl-ico-sm fl-copy-ico'));
+    if (priv) btn.appendChild(F.icon('lock', 'fl-ico-sm fl-lock-ico'));
     line.appendChild(btn);
     return line;
   }
@@ -4159,6 +5153,8 @@ window.Flux.accentContrast = function (hex) {
       if (!refresh) return;
       updateChart(); updateInfo(); updateIfaces();
     });
+    document.addEventListener('flux:privacy', syncPrivacyViews);
+    document.addEventListener('click', () => setTimeout(syncPrivacyViews, 0));
   };
 })(window.Flux);
 
@@ -4852,7 +5848,7 @@ window.Flux.accentContrast = function (hex) {
       const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
       if (m && /flux\.js/i.test(src)) return m[1];
     }
-    return '1.1.4';
+    return '1.2.0';
   }
   F.themeVersion = themeVersion;
 
@@ -5074,6 +6070,35 @@ window.Flux.accentContrast = function (hex) {
     }
   }
 
+  /* Patch the per-second changing fields of an existing row in place:
+     live rate text, idle state, sparkline paths, today/week total.  Uptime
+     is patched separately below.  No row or SVG node is rebuilt on a tick. */
+  function patchRowLive(row, c, sparkMax) {
+    if (!row) return;
+    const cells = row.querySelectorAll('.fl-rate-cell');
+    const rxIdle = !(c.rx > 0), txIdle = !(c.tx > 0);
+    const rxTxt = cells[0] && cells[0].querySelector('.rx');
+    const txTxt = cells[1] && cells[1].querySelector('.tx');
+    if (rxTxt && rxTxt.textContent !== F.rate(c.rx)) rxTxt.textContent = F.rate(c.rx);
+    if (txTxt && txTxt.textContent !== F.rate(c.tx)) txTxt.textContent = F.rate(c.tx);
+    if (cells[0]) cells[0].classList.toggle('is-idle', rxIdle);
+    if (cells[1]) cells[1].classList.toggle('is-idle', txIdle);
+    [['rx', c.rxSeries, rxIdle, 'var(--rate-rx)'],
+     ['tx', c.txSeries, txIdle, 'var(--rate-tx)']].forEach((p, i) => {
+      const holder = cells[i];
+      if (!holder) return;
+      const svg = holder.querySelector('.fl-spark');
+      const series = F.RateHistory.chrono(p[1]).slice(-F.RateHistory.N);
+      if (svg && svg._fluxPatch && svg._fluxPatch(series, sparkMax)) return;
+      const fresh = F.sparkline(series, p[2] ? 'var(--offline-ink)' : p[3],
+        { width: 70, height: 20, flat: p[2], max: sparkMax });
+      if (svg) svg.replaceWith(fresh); else holder.insertBefore(fresh, holder.firstChild);
+    });
+    const total = row.querySelector('.fl-today');
+    const totTxt = F.bytes(clientRange === '7d' ? (Number(c.week) || 0) : (Number(c.today) || 0));
+    if (total && total.textContent !== totTxt) total.textContent = totTxt;
+  }
+
   function renderTable() {
     if (!tbody) return;
     const s = F.snapshot();
@@ -5114,14 +6139,19 @@ window.Flux.accentContrast = function (hex) {
        few-device helpers use fixed keys.  Only the 在线 tab and a non-search
        view get the sparse helpers — 离线 tab and cross-state search keep the
        exact legacy list. */
+    /* Default order: today's traffic descending, so the heaviest talkers
+       stay at the top instead of DHCP-lease order.  Name/MAC breaks ties. */
+    const byToday = (a, b) => (Number(b.today) || 0) - (Number(a.today) || 0)
+      || String(a.name || a.mac || '').localeCompare(String(b.name || b.mac || ''));
+
     const plan = [];
     if (searching) {
       /* Cross-state global search: ignore the online/offline tab entirely and
          run the multi-field match over the FULL client set. */
-      allClients.filter(c => queryMatches(c, searchQuery))
+      allClients.filter(c => queryMatches(c, searchQuery)).sort(byToday)
         .forEach(c => plan.push({ key: 'row:' + c.id, kind: 'row', c }));
     } else if (activeTab === 'online') {
-      allClients.filter(c => c.online)
+      allClients.filter(c => c.online).sort(byToday)
         .forEach(c => plan.push({ key: 'row:' + c.id, kind: 'row', c }));
       /* v3.9.160 — few-device smart fill.  Online <= 4 AND offline devices
          exist: append a compact 近期离线 separator + up to 4 recent offline
@@ -5134,7 +6164,7 @@ window.Flux.accentContrast = function (hex) {
           .forEach(c => plan.push({ key: 'row:' + c.id, kind: 'row', c }));
       }
     } else {
-      allClients.filter(c => !c.online)
+      allClients.filter(c => !c.online).sort(byToday)
         .forEach(c => plan.push({ key: 'row:' + c.id, kind: 'row', c }));
     }
 
@@ -5183,14 +6213,15 @@ window.Flux.accentContrast = function (hex) {
     /* Signature of every value a slot renders.  Unchanged => reuse the node
        (including sparkline SVGs) as-is, no detach/reflow flash.  Helper slots
        fold their small dynamic state (offline count) into the signature. */
+    /* Live numbers (rate / today / sparkline / uptime) are excluded from the
+       signature and patched in place by patchRowLive(); including them made
+       every row rebuild its DOM and both SVGs on every 1s tick. */
     const sigOf = c => JSON.stringify([
       c.id, c.name, c.mac, c.ip, c.online, c.band, c.signal, c.rssi,
-      c.rx, c.tx, c.today, c.week, clientRange, searchQuery && searching,
+      clientRange, searchQuery && searching,
       selectedId === c.id, w ? [w.name, w.ssid] : null,
       F.Profiles && F.Profiles.primaryName ? F.Profiles.primaryName(c) : null,
-      F.Profiles && F.Profiles.subtitle ? F.Profiles.subtitle(c) : null,
-      (c.rxSeries || []).slice(-F.RateHistory.N),
-      (c.txSeries || []).slice(-F.RateHistory.N),
+      F.Profiles && F.Profiles.subtitle ? F.Profiles.subtitle(c) : null
     ]);
     const sigFor = slot => slot.kind === 'row' ? sigOf(slot.c)
       : (slot.kind === 'divider' ? 'div:' + slot.count : 'tip:v1');
@@ -5201,7 +6232,8 @@ window.Flux.accentContrast = function (hex) {
       const sig = sigFor(slot);
       let entry = rowCache.get(slot.key);
       if (entry && entry.sig === sig) {
-        // Fast path: reorder only if its position drifted; never rebuild.
+        // Fast path: patch live numbers in place, reorder only on drift.
+        if (slot.kind === 'row') patchRowLive(entry.el, slot.c, sparkMax);
         const cur = tbody.children[index];
         if (cur !== entry.el) tbody.insertBefore(entry.el, cur || null);
         return;
@@ -5340,7 +6372,7 @@ window.Flux.accentContrast = function (hex) {
          no hostname) is redacted in privacy mode; named devices stay legible. */
       const bareMac = F.Profiles && typeof F.Profiles.isMacLike === 'function'
         ? F.Profiles.isMacLike(primary) : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
-      nameLine.appendChild(F.el('strong', bareMac ? 'fl-private' : '', primary));
+      nameLine.appendChild(F.el('strong', bareMac ? 'fl-private-mac' : '', primary));
       /* Docker containers with a DHCP lease or user alias keep that name; a
          restrained neutral capsule makes their virtual origin unmistakable.
          Skip when the title already reads "Docker 容器" to avoid duplication. */
@@ -5368,13 +6400,14 @@ window.Flux.accentContrast = function (hex) {
       const macCell = F.el('div', 'fl-td fl-mac-cell');
       const macFull = String(c.mac || '').trim().toUpperCase();
       if (macFull) {
-        const macBtn = F.el('button', 'fl-mac-copy mono');
+        const macBtn = F.el('button', 'fl-mac-copy fl-private-copy-mac mono');
         macBtn.type = 'button';
         macBtn.title = F._('点击复制') + ' MAC';
         macBtn.setAttribute('aria-label', F._('点击复制') + ' MAC ' + macFull);
-        macBtn.appendChild(F.el('span', 'fl-mac-txt fl-private', macFull));
-        macBtn.appendChild(F.icon('copy', 'fl-mac-ico'));
-        macBtn.onclick = e => { e.stopPropagation(); F.copy(macFull, F._('已复制')); };
+        macBtn.appendChild(F.el('span', 'fl-mac-txt fl-private-mac', macFull));
+        macBtn.appendChild(F.icon('copy', 'fl-mac-ico fl-copy-ico'));
+        macBtn.appendChild(F.icon('lock', 'fl-mac-ico fl-lock-ico'));
+        macBtn.onclick = e => { e.stopPropagation(); F.copy(macFull, F._('已复制'), macBtn); };
         macCell.appendChild(macBtn);
       } else {
         macCell.appendChild(F.el('span', 'fl-mac-none', '—'));
@@ -5441,13 +6474,14 @@ window.Flux.accentContrast = function (hex) {
 
   /* ---------- drawer ---------- */
   function copyPill(text, label, priv) {
-    const b = F.el('button', 'fl-copy-pill mono', ''); b.type = 'button';
-    /* Privacy mode: tag ONLY the value text so the copy glyph stays crisp and
-       the underlying value is still copied verbatim. .fl-private blurs under
-       html.fl-privacy and clears on hover/focus-within for an instant peek. */
-    b.appendChild(F.el('span', priv ? 'fl-private' : '', (label ? label + ' ' : '') + text));
-    b.appendChild(F.icon('copy', 'fl-ico-sm'));
-    b.onclick = () => F.copy(text, F._('已复制'));
+    const b = F.el('button', 'fl-copy-pill mono' + (priv ? ' fl-private-copy' : ''), ''); b.type = 'button';
+    /* Privacy mode: tag ONLY the value text; the copy glyph swaps to a lock
+       while blurred and F.copy refuses to copy until the value is revealed. */
+    b.appendChild(F.el('span', priv === 'mac' ? 'fl-private-mac'
+      : (priv ? 'fl-private-default' : ''), (label ? label + ' ' : '') + text));
+    b.appendChild(F.icon('copy', 'fl-ico-sm fl-copy-ico'));
+    if (priv) b.appendChild(F.icon('lock', 'fl-ico-sm fl-lock-ico'));
+    b.onclick = () => F.copy(text, F._('已复制'), b);
     return b;
   }
 
@@ -5741,7 +6775,7 @@ window.Flux.accentContrast = function (hex) {
         ? F.Profiles.isMacLike(primary)
         : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
       nameEl.textContent = primary;
-      nameEl.classList.toggle('fl-private', bareMac);
+      nameEl.classList.toggle('fl-private-mac', bareMac);
 
       subEl.innerHTML = '';
       const host = F.Profiles.effectiveHostname(c);
@@ -5749,12 +6783,12 @@ window.Flux.accentContrast = function (hex) {
       if (host) subEl.appendChild(F.el('span', '', host));
       if (mac) {
         if (host) subEl.appendChild(document.createTextNode(' · '));
-        subEl.appendChild(F.el('span', 'fl-private', mac));
+        subEl.appendChild(F.el('span', 'fl-private-mac', mac));
       }
       subEl.style.display = (host || mac) ? '' : 'none';
       if (iconName && big.setIcon) big.setIcon(iconName);
       const st = c.lease === 'static';
-      staticBadge.textContent = st ? F._('静态租约生效') : F._('动态分配');
+      staticBadge.textContent = st ? F._('静态租约') : F._('动态分配');
       staticBadge.classList.toggle('is-static', st);
     }
 
@@ -5777,12 +6811,13 @@ window.Flux.accentContrast = function (hex) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleEditor(); }
     };
 
-    const onlineBadge = F.el('span', 'fl-id-badge fl-badge-online',
-      c.online ? F._('● 活跃在线') : F._('○ 离线'));
+    const onlineBadge = F.el('span', 'fl-id-badge fl-badge-online');
+    onlineBadge.appendChild(F.el('i', 'fl-id-badge-dot'));
+    onlineBadge.appendChild(F.el('span', 'fl-id-badge-text', c.online ? F._('在线') : F._('离线')));
     if (!c.online) onlineBadge.classList.add('is-offline');
     const wirelessNow = isWirelessClient(c);
     const accessBadge = F.el('span', 'fl-id-badge fl-badge-access',
-      wirelessNow ? (String(c.band || '').trim() ? String(c.band).trim() + ' Wi-Fi' : 'Wi-Fi') : F._('有线接入'));
+      wirelessNow ? (String(c.band || '').trim() ? String(c.band).trim() + ' Wi-Fi' : 'Wi-Fi') : F._('有线'));
     F.add(nameRow, [nameEl, edit]);
     F.add(idMeta, [nameRow, subEl,
       F.add(F.el('div', 'fl-id-tags'), [onlineBadge, accessBadge, staticBadge])]);
@@ -5791,7 +6826,7 @@ window.Flux.accentContrast = function (hex) {
     const copyRow = F.el('div', 'fl-copy-row');
     /* Privacy mode: the LAN IPv4 stays legible (a private RFC1918 address is
        not identifying); only the globally unique MAC is redacted. */
-    F.add(copyRow, [copyPill(c.ip, 'IPv4:', false), copyPill(c.mac, 'MAC:', true)]);
+    F.add(copyRow, [copyPill(c.ip, 'IPv4:', false), copyPill(c.mac, 'MAC:', 'mac')]);
     idSec.appendChild(copyRow);
     scroll.appendChild(idSec);
     scroll.appendChild(editor);
@@ -6059,7 +7094,9 @@ window.Flux.accentContrast = function (hex) {
       /* Privacy mode: src is the LAN client IP:port (not identifying, keep
          legible); dst is the remote/public endpoint — redact that column. */
       const cols = [r.proto, r.src, r.dst, r.state, F.bytes(r.bytes)];
-      cols.forEach((v, i) => row.appendChild(F.el('span', 'mono' + (i === 2 ? ' fl-private' : ''), v)));
+      /* Column 2 is the remote/public endpoint — default-blurred like other
+         public addresses; LAN source stays legible. */
+      cols.forEach((v, i) => row.appendChild(F.el('span', 'mono' + (i === 2 ? ' fl-private-default' : ''), v)));
       t.appendChild(row);
     });
     host.appendChild(t);
@@ -6598,7 +7635,7 @@ window.Flux.accentContrast = function (hex) {
       cpu: cpu, memPct: memPct, diskPct: diskPct,
       memUsed: h.memUsed || 0, memTotal: h.memTotal || 0,
       diskUsed: h.diskUsed || 0, diskTotal: h.diskTotal || 0,
-      cores: b.cores || 2, arch: b.arch || 'x86_64',
+      cores: F.cpuCores(s), arch: b.arch || 'x86_64',
       hasTemp: hasTemp, temp: temp
     };
   }
@@ -6772,7 +7809,7 @@ window.Flux.accentContrast = function (hex) {
 
   const MENU = [
     { group: 'STATUS', ico: 'activity', items: [
-      ['grid', 'Dashboard', true], ['activity', 'Status'], ['network', 'Interfaces'],
+      ['grid', 'Dashboard'], ['activity', 'Status'], ['network', 'Interfaces'],
       ['shield', 'Firewall'], ['file', 'Log'], ['chart', 'Realtime Graphs']
     ]},
     { group: 'SYSTEM', ico: 'sliders', items: [['cog', 'System']] },
@@ -6807,37 +7844,65 @@ window.Flux.accentContrast = function (hex) {
     updateBrand();
     document.addEventListener('flux:tick', updateBrand);
 
+    const S = F.Sidebar;
     const nav = F.el('nav', 'fl-nav');
+    const groups = [], links = [];
+    let openName = null;
+    let currentPath = 'preview/status/dashboard';
+
+    function registerLink(a, path) {
+      links.push({ el: a, path });
+      a.setAttribute('data-route', info.path);
+      a.onclick = e => {
+        e.preventDefault();
+        currentPath = info.path;
+        applyActive();
+      };
+    }
+    function applyActive() {
+      if (S && S.applyUniqueActive) S.applyUniqueActive(links, currentPath);
+    }
+    function setGroupOpen(name) {
+      openName = name || null;
+      groups.forEach(g => {
+        const c = g.name !== openName;
+        g.head.classList.toggle('is-collapsed', c);
+        g.head.setAttribute('aria-expanded', c ? 'false' : 'true');
+        g.wrap.classList.toggle('is-collapsed', c);
+      });
+      if (S && S.setOpen) S.setOpen(openName || '');
+    }
+
     MENU.forEach(g => {
       const head = F.el('button', 'fl-nav-group', '');
       head.type = 'button';
+      head.setAttribute('data-group', g.group.toLowerCase());
       const gico = F.icon(g.ico || 'grid', 'fl-nav-group-ico'); gico.setAttribute('stroke-width', '1.5');
       head.appendChild(gico);
       head.appendChild(F.el('span', 'fl-nav-group-label', g.group));
       const caret = F.icon('chevron-down', 'fl-nav-caret'); caret.setAttribute('stroke-width', '1.5');
       head.appendChild(caret);
-      head.setAttribute('aria-expanded', 'true');
 
+      const wrap = F.el('div', 'fl-nav-group-wrap');
       const items = F.el('div', 'fl-nav-group-items');
-      g.items.forEach(([ico, label, active]) => {
-        const a = F.el('a', 'fl-nav-item' + (active ? ' is-active' : ''), '');
+      g.items.forEach(([ico, label]) => {
+        const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const a = F.el('a', 'fl-nav-item', '');
         a.href = '#';
         const svg = F.icon(ico); svg.setAttribute('stroke-width', '1.5');
         a.appendChild(svg); a.appendChild(F.el('span', '', label));
-        a.onclick = e => { e.preventDefault(); F.$$('.fl-nav-item').forEach(x => x.classList.remove('is-active')); a.classList.add('is-active'); };
+        registerLink(a, 'preview/' + g.group.toLowerCase() + '/' + slug);
         items.appendChild(a);
       });
-
-      head.addEventListener('click', () => {
-        const c = !items.classList.contains('is-collapsed');
-        items.classList.toggle('is-collapsed', c);
-        head.classList.toggle('is-collapsed', c);
-        head.setAttribute('aria-expanded', c ? 'false' : 'true');
-      });
-
+      wrap.appendChild(items);
       nav.appendChild(head);
-      nav.appendChild(items);
+      nav.appendChild(wrap);
+      groups.push({ name: g.group.toLowerCase(), head, wrap });
+      head.addEventListener('click', () => setGroupOpen(openName === g.group.toLowerCase() ? null : g.group.toLowerCase()));
     });
+    const saved = S ? S.getOpen() : null;
+    setGroupOpen(saved != null ? saved : (groups[0] ? groups[0].name : null));
+    applyActive();
     s.appendChild(nav);
     return s;
   }
@@ -6872,7 +7937,7 @@ window.Flux.accentContrast = function (hex) {
     // v3.9.155 — privacy mode: one-tap redaction of IP / MAC on screen share.
     const priv = F.el('button', 'fl-icon-btn fl-privacy-btn', '');
     priv.type = 'button';
-    priv.appendChild(F.icon(F.Privacy.get() ? 'eye-off' : 'eye', null, '1.75', 18));
+    priv.appendChild(F.icon(F.Privacy.get() ? 'eye' : 'eye-off', null, '1.75', 18));
     priv.onclick = e => { e.stopPropagation(); F.Privacy.toggle(); };
     tools.appendChild(priv);
     /* <=640px: CSS hides the 3-way seg and shows this single cycle button.
@@ -7013,7 +8078,11 @@ window.Flux.accentContrast = function (hex) {
     clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('is-show'), 2200);
   };
 
-  F.copy = function (text, msg) {
+  F.copy = function (text, msg, sourceEl) {
+    if (F.Privacy && F.Privacy.isLocked(sourceEl)) {
+      F.toast(F._('隐私模式下已禁用复制 · 请先显示明文'));
+      return false;
+    }
     if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
     else {
       const ta = F.el('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
@@ -7043,6 +8112,9 @@ window.Flux.accentContrast = function (hex) {
     }
 
     mount.innerHTML = '';
+    /* The dashboard root is the single scope where 10-settings.js writes the
+       custom font tokens; tag it here for standalone / preview boots too. */
+    mount.id = 'flux-dashboard';
 
     F.initTopbar(mount);
 
@@ -7065,6 +8137,8 @@ window.Flux.accentContrast = function (hex) {
 
     F.renderTop();
     F.renderClients();
+    /* Scope the font tokens now that #flux-dashboard exists (standalone boot). */
+    if (F.Settings && typeof F.Settings.apply === 'function') F.Settings.apply();
 
     /* Live refresh via the visibility-aware scheduler.  The interval comes
        from Theme Settings (1s / 2s / 5s) and drops to a 3s reconnect probe
@@ -7363,7 +8437,7 @@ window.Flux.accentContrast = function (hex) {
     o.loginPulse = o.loginPulse !== false && o.loginPulse !== '0' && o.loginPulse !== 'false';
     o.fontScale = number(o.fontScale, 1, 0.9, 1.2);
     o.hostFont = oneOf(o.hostFont, Object.keys(HOST_FONT_STACKS), 'default');
-    o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed'], 'compact');
+    o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed', 'aggregate'], 'compact');
     if (LEGACY_LOGIN_EFFECTS[o.loginEffect]) o.loginEffect = LEGACY_LOGIN_EFFECTS[o.loginEffect];
     o.loginEffect = oneOf(o.loginEffect,
       LOGIN_EFFECTS.map(function (e) { return e[0]; }), DEFAULTS.loginEffect);
@@ -7420,14 +8494,30 @@ window.Flux.accentContrast = function (hex) {
     root.setAttribute('data-flux-density', cfg.density);
     root.setAttribute('data-flux-scale', String(cfg.fontScale));
     root.style.setProperty('--font-scale', String(cfg.fontScale));
-    /* Global English font: write the selected face into a dedicated variable
-       that --flux-font-global consumes, and keep --hostname-font as a legacy
-       alias so the login page / any third-party rule still resolves.  The
-       data-font hook drives the Orbitron / Silkscreen overflow tuning in CSS. */
+    /* Display-face scope: --font-display on :root drives ONLY the header
+       brand / device-model pill and the settings drawer headings (whitelisted
+       in flux-luci.css).  All other OpenWrt / LuCI pages stay pinned to
+       --font-system by the native lock.  The full font role set is written
+       onto #flux-dashboard alone, where the three dense zones opt out to
+       --font-readable-* via 06c-readable-locks.css; --font-cjk keeps Han
+       glyphs native. */
     var hfStack = HOST_FONT_STACKS[cfg.hostFont] || HOST_FONT_STACKS.default;
-    root.style.setProperty('--flux-selected-font', hfStack);
-    root.style.setProperty('--hostname-font', 'var(--flux-font-global)');
-    root.setAttribute('data-font', cfg.hostFont);
+    root.style.setProperty('--font-display', hfStack + ', sans-serif');
+    root.style.setProperty('--hostname-font', 'var(--font-display)');
+    var dash = document.getElementById('flux-dashboard');
+    if (dash) {
+      var siteStack = hfStack + ', var(--font-cjk)';
+      dash.style.setProperty('--flux-selected-font', hfStack);
+      dash.style.setProperty('--flux-font-global', siteStack);
+      dash.style.setProperty('--flux-mono-font', siteStack);
+      dash.style.setProperty('--font-display', hfStack + ', sans-serif');
+      /* No generic in --font-sans / --font-mono: most Flux rules append
+         var(--font-cjk) after them so Han glyphs land on PingFang / YaHei. */
+      dash.style.setProperty('--font-sans', hfStack + ', system-ui');
+      dash.style.setProperty('--font-mono', hfStack + ', ui-monospace');
+      dash.style.setProperty('--hostname-font', 'var(--font-display)');
+      dash.setAttribute('data-font', cfg.hostFont);
+    }
     /* Card density lives in UCI too; keep the KPI engine in lockstep. */
     if (F.KPI && F.KPI.style() !== cfg.cardStyle) F.KPI.set(cfg.cardStyle);
     root.style.setProperty('--theme-primary', cur[0]);
@@ -7643,7 +8733,7 @@ window.Flux.accentContrast = function (hex) {
     var rm = s.refresh_ms || s.refreshms || s.refreshMs;
     if (rm) p.refreshMs = parseInt(rm, 10);
     var cs = s.card_style || s.cardstyle || s.cardStyle;
-    if (cs === 'compact' || cs === 'detailed') p.cardStyle = cs;
+    if (cs === 'compact' || cs === 'detailed' || cs === 'aggregate') p.cardStyle = cs;
     var le = s.login_effect || s.logineffect || s.loginEffect;
     if (le) p.loginEffect = le;
 
@@ -7754,10 +8844,19 @@ window.Flux.accentContrast = function (hex) {
     var isFx = kind === 'loginfx';
     var seg = el('div', isFx ? 'fl-set-fx-grid' : 'fl-set-seg is-block');
     items.forEach(function (it) {
+      var label = F._(it[1]);
+      /* Optional third entry adds a one-line sub-caption (used by the
+         three-way overview card style picker); other segments keep their
+         exact single-line markup. */
       var b = el('button',
-        'fl-set-' + kind + '-btn' + (String(it[0]) === String(cur) ? ' is-active' : ''), F._(it[1]));
+        'fl-set-' + kind + '-btn' + (String(it[0]) === String(cur) ? ' is-active' : ''),
+        it[2] ? '' : label);
       b.type = 'button';
       b.setAttribute('data-v', String(it[0]));
+      if (it[2]) {
+        b.appendChild(el('span', 'fl-set-seg-main', label));
+        b.appendChild(el('span', 'fl-set-seg-sub', F._(it[2])));
+      }
       b.onclick = function () { onPick(it[0]); };
       seg.appendChild(b);
     });
@@ -7808,11 +8907,8 @@ window.Flux.accentContrast = function (hex) {
     w.setAttribute('aria-hidden', open ? 'false' : 'true');
   }
 
-  /* Font picker: a 2-column grid.  Titles stay in the neutral UI face so all
-     six share identical metrics; the subtitle carries the actual typeface
-     preview with a fixed mixed-script string, so Latin + digits are shown in
-     the picked font and the CJK part falls back to the system black-body face
-     — exactly how the picked face renders globally across the whole theme. */
+  /* Font picker: a 2-column grid showing only the font names in the neutral
+     UI face so all six cards share identical metrics. */
   function fontPicker(cur, onPick) {
     var grid = el('div', 'fl-set-font-grid');
     HOST_FONTS.forEach(function (f) {
@@ -7820,12 +8916,7 @@ window.Flux.accentContrast = function (hex) {
       var b = el('button', 'fl-set-font-btn' + (id === cur ? ' is-active' : ''));
       b.type = 'button';
       b.setAttribute('data-v', id);
-      /* No per-card fontFamily on the title: keep one size/width everywhere. */
       b.appendChild(el('span', 'fl-set-font-name', F._(label)));
-      var sample = el('span', 'fl-set-font-sample', F._('OpenWrt · 主机 01'));
-      var stack = HOST_FONT_STACKS[id];
-      if (stack) sample.style.fontFamily = stack + ', sans-serif';
-      b.appendChild(sample);
       b.onclick = function () { onPick(id); };
       grid.appendChild(b);
     });
@@ -8019,15 +9110,31 @@ window.Flux.accentContrast = function (hex) {
   }
 
   function moveCard(id, dir) {
+    if (F.KPI && F.KPI.style() === 'aggregate') return;
     if (!F.Cards || !F.Cards.move(id, dir)) return;
     renderCards();                 // background dashboard already re-rendered
     markChanged();
   }
 
   var cardCapEl = null;
+  var cardsSubEl = null;
+
+  function isAggregateCards() {
+    return !!(F.KPI && F.KPI.style() === 'aggregate');
+  }
 
   function updateCardCap() {
     if (!cardCapEl || !F.Cards) return;
+    /* Aggregate mode has no 10-slot visibility grid: hide the count / "at
+       limit" line entirely instead of showing a notice that contradicts the
+       disabled checkboxes. */
+    if (isAggregateCards()) {
+      cardCapEl.hidden = true;
+      cardCapEl.textContent = '';
+      cardCapEl.classList.remove('is-max');
+      return;
+    }
+    cardCapEl.hidden = false;
     var cc = cardsCfg();
     var n = cc.order.filter(function (id) { return cc.on[id] !== false; }).length;
     var cap = F.CARD_LIMIT || 10;
@@ -8042,77 +9149,113 @@ window.Flux.accentContrast = function (hex) {
     cardsHost.innerHTML = '';
     var c = cardsCfg();
     var defs = F.CARD_DEFS || [];
+    var agg = isAggregateCards();
+    var lockMsg = F._('聚合模式结构固定，卡片显隐与排序不可调整');
 
     /* A single quiet line that reports the enabled count and, when the strip
-       is full, the soft "at limit" notice. */
+       is full, the soft "at limit" notice — hidden while aggregate is active. */
     cardCapEl = el('div', 'fl-set-card-cap');
     cardsHost.appendChild(cardCapEl);
     updateCardCap();
 
+    /* Aggregate mode fixes both visibility and order: disable every control
+       (native disabled keeps them out of the tab order), show one lock note,
+       and preserve the compact/detailed on/order state untouched. */
+    cardsHost.classList.toggle('is-aggregate', agg);
+    if (cardsSubEl) cardsSubEl.hidden = agg;
+    if (agg) {
+      var note = el('div', 'fl-set-card-agg-note');
+      note.appendChild(F.icon('lock', 'fl-set-card-agg-ico'));
+      note.appendChild(document.createTextNode(lockMsg));
+      cardsHost.appendChild(note);
+    }
+
     /* Two-column grid: rows are appended in the canonical order and CSS
        places them left-to-right, top-to-bottom, so ↑↓ / drag ordering stays
        exactly the same as before. */
-    var list = el('div', 'fl-set-card-grid');
+    var list = el('div', 'fl-set-card-grid' + (agg ? ' is-aggregate' : ''));
     cardsHost.appendChild(list);
 
     c.order.forEach(function (id, i) {
       var d = defs.filter(function (x) { return x.id === id; })[0];
       if (!d) return;
       var off = c.on[id] === false;
-      var row = el('div', 'fl-set-card-row' + (off ? ' is-off' : ''));
+      var row = el('div', 'fl-set-card-row' + (off ? ' is-off' : '') + (agg ? ' is-fixed-order' : ''));
       row.setAttribute('data-id', id);
-      row.setAttribute('draggable', 'true');
+      row.setAttribute('draggable', agg ? 'false' : 'true');
+      if (agg) row.title = lockMsg;
 
       var cardName = F.cardName(id);
       var cb = el('input', 'fl-set-card-cb');
       cb.type = 'checkbox';
       cb.checked = !off;
-      cb.title = F.fmt(F._('显示 / 隐藏 %s'), cardName);
-      cb.setAttribute('aria-label', F.fmt(F._('显示 %s'), cardName));
-      cb.onchange = function () {
-        F.Cards.toggle(id, cb.checked);   // live preview on background strip
-        row.classList.toggle('is-off', !cb.checked);
-        updateCardCap();
-        markChanged();
-      };
+      if (agg) {
+        cb.disabled = true;
+        cb.tabIndex = -1;
+        cb.title = lockMsg;
+        cb.setAttribute('aria-label', cardName + ' · ' + lockMsg);
+      } else {
+        cb.title = F.fmt(F._('显示 / 隐藏 %s'), cardName);
+        cb.setAttribute('aria-label', F.fmt(F._('显示 %s'), cardName));
+        cb.onchange = function () {
+          F.Cards.toggle(id, cb.checked);   // live preview on background strip
+          row.classList.toggle('is-off', !cb.checked);
+          updateCardCap();
+          markChanged();
+        };
+      }
       row.appendChild(cb);
       row.appendChild(el('span', 'fl-set-card-name', cardName));
 
       var up = el('button', 'fl-set-card-move' + (i === 0 ? ' is-edge' : ''), '');
-      up.type = 'button'; up.title = F.fmt(F._('上移 %s'), cardName);
-      up.setAttribute('aria-label', F.fmt(F._('上移 %s'), cardName));
-      if (i === 0) { up.disabled = true; }
+      up.type = 'button';
+      if (agg || i === 0) up.disabled = true;
+      if (agg) {
+        up.title = lockMsg;
+        up.setAttribute('aria-label', cardName + ' · ' + lockMsg);
+      } else {
+        up.title = F.fmt(F._('上移 %s'), cardName);
+        up.setAttribute('aria-label', F.fmt(F._('上移 %s'), cardName));
+        up.onclick = function () { moveCard(id, -1); };
+      }
       up.appendChild(moveIcon('up'));
-      up.onclick = function () { moveCard(id, -1); };
 
       var dn = el('button', 'fl-set-card-move' + (i === c.order.length - 1 ? ' is-edge' : ''), '');
-      dn.type = 'button'; dn.title = F.fmt(F._('下移 %s'), cardName);
-      dn.setAttribute('aria-label', F.fmt(F._('下移 %s'), cardName));
-      if (i === c.order.length - 1) { dn.disabled = true; }
+      dn.type = 'button';
+      if (agg || i === c.order.length - 1) dn.disabled = true;
+      if (agg) {
+        dn.title = lockMsg;
+        dn.setAttribute('aria-label', cardName + ' · ' + lockMsg);
+      } else {
+        dn.title = F.fmt(F._('下移 %s'), cardName);
+        dn.setAttribute('aria-label', F.fmt(F._('下移 %s'), cardName));
+        dn.onclick = function () { moveCard(id, 1); };
+      }
       dn.appendChild(moveIcon('down'));
-      dn.onclick = function () { moveCard(id, 1); };
 
       row.appendChild(up);
       row.appendChild(dn);
 
-      /* Whole-row drag sorting.  Reordering also re-renders the dashboard. */
-      row.ondragstart = function (e) {
-        e.dataTransfer.setData('text/plain', id);
-        e.dataTransfer.effectAllowed = 'move';
-        row.classList.add('dragging');
-      };
-      row.ondragend = function () { row.classList.remove('dragging'); clearDropHints(); };
-      row.ondragover = function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; row.classList.add('dragover'); };
-      row.ondragleave = function () { row.classList.remove('dragover'); };
-      row.ondrop = function (e) {
-        e.preventDefault();
-        row.classList.remove('dragover');
-        var from = e.dataTransfer.getData('text/plain');
-        if (from && from !== id && F.Cards.reorder(from, id)) {
-          renderCards();
-          markChanged();
-        }
-      };
+      /* Whole-row drag sorting — disabled and greyed out in aggregate mode. */
+      if (!agg) {
+        row.ondragstart = function (e) {
+          e.dataTransfer.setData('text/plain', id);
+          e.dataTransfer.effectAllowed = 'move';
+          row.classList.add('dragging');
+        };
+        row.ondragend = function () { row.classList.remove('dragging'); clearDropHints(); };
+        row.ondragover = function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; row.classList.add('dragover'); };
+        row.ondragleave = function () { row.classList.remove('dragover'); };
+        row.ondrop = function (e) {
+          e.preventDefault();
+          row.classList.remove('dragover');
+          var from = e.dataTransfer.getData('text/plain');
+          if (from && from !== id && F.Cards.reorder(from, id)) {
+            renderCards();
+            markChanged();
+          }
+        };
+      }
 
       list.appendChild(row);
     });
@@ -8127,6 +9270,7 @@ window.Flux.accentContrast = function (hex) {
     if (!scrollEl) return;
     scrollEl.innerHTML = '';
     cardsHost = null;
+    cardsSubEl = null;
 
     /* ---- 01 仪表盘与卡片布局 (highest frequency, always on top) ------ */
     var s1 = section('01', F._('仪表盘与卡片布局'), 'DASHBOARD & CARDS');
@@ -8139,21 +9283,26 @@ window.Flux.accentContrast = function (hex) {
        one-word labels also stay on a single line inside the segmented button. */
     var kpiField = stacked(F._('概览卡片样式'), '',
       segment('kpi',
-        [['compact', '紧凑'], ['detailed', '详细']],
+        [['compact', '紧凑', '经典双行十卡'],
+         ['detailed', '详细', '三段信息卡片'],
+         ['aggregate', '聚合', '流量主卡 + 状态带']],
         kpiStyle,
         function (v) {
           if (F.KPI) F.KPI.set(v);       // live preview on background strip
           cfg.cardStyle = v;
           markChanged();
           refreshControls();
+          renderCards();                 // sync drag-disabled state + note
         }));
     kpiField.classList.add('fl-set-kpi-field');
     s1.appendChild(kpiField);
 
     cardsHost = el('div', 'fl-set-cards');
+    var cardsField = stacked(F._('顶部状态卡片'),
+      F._('勾选显隐 · ↑↓ 调整顺序 · 整行拖拽排序'), cardsHost);
+    cardsSubEl = cardsField.querySelector('.fl-set-field-head small');
     renderCards();
-    s1.appendChild(stacked(F._('顶部状态卡片'),
-      F._('勾选显隐 · ↑↓ 调整顺序 · 整行拖拽排序'), cardsHost));
+    s1.appendChild(cardsField);
     scrollEl.appendChild(s1);
 
     /* ---- 02 外观与双色主题 -------------------------------------------- */
@@ -8256,7 +9405,7 @@ window.Flux.accentContrast = function (hex) {
 
     /* ---- 03 字体与全局密度 -------------------------------------------- */
     var s3 = section('03', F._('字体与全局密度'), 'TYPOGRAPHY & DENSITY');
-    s3.appendChild(stacked(F._('全局英文字体'), F._('全站英文、数字与指标统一应用'),
+    s3.appendChild(stacked(F._('全站字体'), F._('全站跟随所选字体 · 上网信息/接口/客户端列表锁定易读字体'),
       fontPicker(cfg.hostFont, function (v) {
         cfg = sanitize(merge(clone(cfg), { hostFont: v })); commit(true);
       })));
@@ -8269,6 +9418,11 @@ window.Flux.accentContrast = function (hex) {
       })));
 
     var pv = el('div', 'fl-set-preview');
+    /* Selected-face row: shows the font picked in 全站字体, rendered in that
+       exact face, with the picked font name on the right. */
+    var l0 = el('div', 'fl-set-preview-font');
+    l0.appendChild(el('span', 'fl-set-preview-face', F._('OpenWrt · 主机 01')));
+    l0.appendChild(el('span', 'fl-set-preview-fontname', ''));
     var l1 = el('div', 'fl-set-preview-line1');
     l1.appendChild(el('span', 'fl-set-preview-num mono', '12.34'));
     l1.appendChild(el('span', 'fl-set-preview-tag fl-set-preview-val', cfg.fontScale.toFixed(1) + '×'));
@@ -8276,9 +9430,10 @@ window.Flux.accentContrast = function (hex) {
     l2.appendChild(el('span', 'fl-set-preview-body', F._('正文 / 数值')));
     l2.appendChild(el('span', 'fl-set-preview-menu', F._('菜单 Tab')));
     l2.appendChild(el('span', 'fl-set-preview-badge', 'MAC · 10PX'));
+    pv.appendChild(l0);
     pv.appendChild(l1);
     pv.appendChild(l2);
-    s3.appendChild(stacked(F._('实时预览'), F._('三层联动'), pv));
+    s3.appendChild(stacked(F._('实时预览'), F._('所选字体 + 三层联动'), pv));
 
     var rule = el('div', 'fl-set-row-label');
     rule.appendChild(el('small', '',
@@ -8312,6 +9467,15 @@ window.Flux.accentContrast = function (hex) {
     F.$$('.fl-set-font-btn', wrap).forEach(function (b) {
       b.classList.toggle('is-active', b.getAttribute('data-v') === cfg.hostFont);
     });
+    /* Keep the live-preview selected-face row in sync with the font picker. */
+    var face = F.$('.fl-set-preview-face', wrap);
+    var fname = F.$('.fl-set-preview-fontname', wrap);
+    if (face && fname) {
+      var stack = HOST_FONT_STACKS[cfg.hostFont] || HOST_FONT_STACKS.default;
+      var meta = HOST_FONTS.filter(function (f) { return f[0] === cfg.hostFont; })[0] || HOST_FONTS[0];
+      face.style.setProperty('font-family', stack + ', var(--font-cjk), sans-serif', 'important');
+      fname.textContent = F._(meta[1]);
+    }
     /* KPI density lives outside the settings bundle but shares the same
        segmented-control markup, so mark() works unchanged. */
     if (F.KPI) mark('kpi', F.KPI.style());
@@ -8569,9 +9733,10 @@ window.Flux.accentContrast = function (hex) {
 /* ---- 12-updates.js ---- */
 /* luci-theme-flux — minimal update check & root-gated one-click upgrade.
    Quiet by default: jsDelivr's static version.json is tried first (no GitHub
-   API rate limit), with the Releases API as fallback.  A 12h localStorage
-   cache keeps dashboard reloads free of network requests; only an explicit
-   "Check for updates" click forces a fresh fetch. */
+   API rate limit), with the Releases API as fallback.  Every fresh page load
+   quietly re-checks so a newly published release lights up the footer badge
+   automatically; only positive "update available" verdicts are cached (12h),
+   and clicking the footer version always forces an immediate re-check. */
 (function (F) {
   'use strict';
 
@@ -8593,7 +9758,7 @@ window.Flux.accentContrast = function (hex) {
   let inflight = null, lastFetch = 0, cached = null, busy = false, currentRes = null;
 
   function currentVersion() {
-    return (F.themeVersion && F.themeVersion()) || '1.1.4';
+    return (F.themeVersion && F.themeVersion()) || '1.2.0';
   }
   function parseVer(v) {
     const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());
@@ -8608,14 +9773,20 @@ window.Flux.accentContrast = function (hex) {
   function readCache() {
     try {
       const o = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      /* Discard the 12h cache when the installed version changed, so an
-         upgrade never keeps reporting the previous check's verdict. */
-      return o && typeof o.checkedAt === 'number' && Date.now() - o.checkedAt <= TTL
+      /* Cache only positive verdicts: an "up to date" result must never
+         suppress automatic detection of a release published afterwards.
+         Discard the cache when the installed version changed, so an upgrade
+         never keeps reporting the previous check's verdict. */
+      return o && o.update && typeof o.checkedAt === 'number'
+        && Date.now() - o.checkedAt <= TTL
         && o.current === currentVersion() ? o : null;
     } catch (e) { return null; }
   }
   function writeCache(o) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(o)); } catch (e) {}
+    try {
+      if (o) localStorage.setItem(CACHE_KEY, JSON.stringify(o));
+      else localStorage.removeItem(CACHE_KEY);
+    } catch (e) {}
   }
   function readMirror() {
     try {
@@ -8786,7 +9957,7 @@ window.Flux.accentContrast = function (hex) {
       }
       const result = buildResult(rel, manager, source);
       result.error = rel ? '' : err;
-      if (rel) writeCache(result);
+      if (rel) writeCache(result.update ? result : null);
       cached = result;
       return decorate(result);
     })().finally(() => { inflight = null; });
@@ -8982,11 +10153,12 @@ window.Flux.accentContrast = function (hex) {
     bind(btn) {
       brandEl = btn;
       badgeEl = btn.querySelector('.fl-footer-update');
-      /* Initial paint uses the 12h cached verdict; only when the cache is
-         absent/expired do we run one quiet CDN-first check after 3s. */
+      /* Paint a cached "update available" badge immediately, then quietly
+         re-check on every fresh page load so new releases appear without a
+         click.  The 3s delay keeps initial dashboard rendering snappy. */
       const c = readCache();
       if (c) decorate(c);
-      else setTimeout(() => { check(false); }, 3000);
+      setTimeout(() => { check(false); }, 3000);
     },
     async open() {
       openOverlay();
@@ -8994,5 +10166,71 @@ window.Flux.accentContrast = function (hex) {
       render(res);
     },
     check
+  };
+})(window.Flux);
+
+
+/* ---- 13-sidebar.js ---- */
+/* luci-theme-flux — shared sidebar enhancements
+ * Pure UX layer: persisted accordion open state and unique active highlight.
+ * It NEVER changes menu items or their URLs — both the standalone preview
+ * (09-app.js) and the real LuCI shell (flux-menu.js) feed their own menu
+ * tree into these helpers.
+ */
+(function (F) {
+  'use strict';
+
+  /* ---- persisted state ------------------------------------------------- */
+  var KEY_OPEN = 'flux.nav.openGroup';
+
+  /* One-time cleanup of the removed quick-pin list from earlier builds. */
+  try { localStorage.removeItem('flux.nav.pinned'); } catch (e) {}
+
+  /* null = never chosen yet (first visit), '' = explicitly collapsed all */
+  function getOpen() {
+    try { return localStorage.getItem(KEY_OPEN); } catch (e) { return null; }
+  }
+  function setOpen(name) {
+    try { localStorage.setItem(KEY_OPEN, String(name || '')); } catch (e) {}
+  }
+
+  /* ---- unique active highlight -----------------------------------------
+     Exactly ONE link in the whole sidebar may carry .is-active: the current
+     page, resolved by the longest matching route. */
+  function resolveActive(paths, dp) {
+    var best = null, bestScore = -1;
+    paths.forEach(function (p) {
+      if (!p || !p.path) return;
+      var exact = dp === p.path;
+      var prefix = !exact && dp.indexOf(p.path + '/') === 0;
+      if (!exact && !prefix) return;
+      var sc = p.path.length * 2 + (exact ? 1 : 0);
+      if (sc > bestScore) { bestScore = sc; best = p; }
+    });
+    return best;
+  }
+
+  function applyUniqueActive(paths, dp) {
+    paths = (paths || []).filter(function (p) {
+      return p && p.el && p.el.isConnected !== false;
+    });
+    var active = resolveActive(paths, dp);
+    var activePath = active ? active.path : null;
+    paths.forEach(function (p) {
+      if (!p || !p.el) return;
+      var on = !!(active && p.el === active.el);
+      p.el.classList.toggle('is-active', on);
+      if (on) p.el.setAttribute('data-current', '1');
+      else p.el.removeAttribute('data-current');
+      p.el.removeAttribute('aria-current');
+    });
+    return activePath;
+  }
+
+  F.Sidebar = {
+    getOpen: getOpen,
+    setOpen: setOpen,
+    resolveActive: resolveActive,
+    applyUniqueActive: applyUniqueActive
   };
 })(window.Flux);

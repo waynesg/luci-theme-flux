@@ -14,7 +14,7 @@ const OUT = path.join(ROOT, 'dist', 'luci-theme-flux');
 
 /* Bumped whenever the bundled frontend changes, so preview.html and the
  * LuCI iframe both request a fresh URL (defeats browser/proxy caching). */
-const ASSET_VER = '1.1.4';
+const ASSET_VER = '1.2.0';
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
 function write(p, s) {
@@ -194,7 +194,7 @@ local hostname = tostring(sys.hostname() or "OpenWrt"):gsub("<[^>]*>", "")
 local ver = ""
 local vf = io.open("/usr/share/flux/version")
 if vf then ver = vf:read("*l") or ""; vf:close() end
-if not ver:match("^[0-9A-Za-z._-]+$") then ver = "1.1.4" end
+if not ver:match("^[0-9A-Za-z._-]+$") then ver = "1.2.0" end
 local lang = disp.lang or "en"
 local ctx = disp.context or {}
 local rp = ctx.requestpath or {}
@@ -433,16 +433,24 @@ if (fs.existsSync(PO_SRC)) {
     if (!fs.existsSync(poFile)) continue;
     const src = read(poFile);
     const buf = poCompile(parsePo(src), poPluralForms(src));
+    /* LuCI's live /cgi-bin/luci/admin/translations/<lang> endpoint resolves
+       catalog files with the UCI language string verbatim (`zh-cn`), while
+       the gettext PO directory is `zh_Hans`.  Ship aliases so both names
+       resolve; otherwise short English msgids like "GW Lat." fall back to
+       English in a Chinese (zh-cn) UI. */
+    const names = lang === 'zh_Hans' ? ['zh_Hans', 'zh-cn', 'zh_cn'] : [lang];
     for (const dir of lmoTargets) {
       fs.mkdirSync(dir, { recursive: true });
-      const out = path.join(dir, 'flux.' + lang + '.lmo');
-      /* Official po2lmo deletes the output when there are no usable entries. */
-      if (buf.length <= 20) {
-        try { fs.unlinkSync(out); } catch (e) {}
-        console.log('  skipped', path.relative(ROOT, out), '(no translations)');
-      } else {
-        fs.writeFileSync(out, buf);
-        console.log('  wrote', path.relative(ROOT, out), '(' + buf.length + ' bytes)');
+      for (const name of names) {
+        const out = path.join(dir, 'flux.' + name + '.lmo');
+        /* Official po2lmo deletes the output when there are no usable entries. */
+        if (buf.length <= 20) {
+          try { fs.unlinkSync(out); } catch (e) {}
+          console.log('  skipped', path.relative(ROOT, out), '(no translations)');
+        } else {
+          fs.writeFileSync(out, buf);
+          console.log('  wrote', path.relative(ROOT, out), '(' + buf.length + ' bytes)');
+        }
       }
     }
   }
@@ -467,7 +475,7 @@ if (fs.existsSync(PO_SRC)) {
 const makefile = `include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-flux
-PKG_VERSION:=1.1.4
+PKG_VERSION:=1.2.0
 PKG_RELEASE:=1
 LUCI_TITLE:=Modern geek telemetry dashboard theme
 LUCI_DEPENDS:=+luci-base

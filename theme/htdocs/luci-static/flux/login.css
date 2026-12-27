@@ -66,14 +66,19 @@
   --primary-soft: color-mix(in srgb, var(--theme-primary) 12%, transparent);
   --primary-soft-2: rgba(6, 182, 212, .24);
   --primary-soft-2: color-mix(in srgb, var(--theme-primary) 24%, transparent);
-  /* Global Display & Telemetry Typography — shared with the dashboard.
-     The head bootstrap writes --flux-selected-font (picked Latin face) and
-     data-font on <html>; this stack appends the clean CJK fallback so Han
-     glyphs stay crisp while English/digits use the picked instrument face. */
-  --flux-selected-font: "Oxanium", "Chakra Petch";
-  --flux-font-global: var(--flux-selected-font), -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --font-sans: var(--flux-font-global);
-  --font-mono: var(--flux-font-global);
+  /* System-native typography: the login page is NOT the dashboard, so the
+     custom theme font never applies here in either light or dark mode. */
+  --font-system: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-display: var(--font-system);
+  --font-mono: var(--font-system);
+  --font-sans: var(--font-system);
+  --font-cjk: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-readable-sans: var(--font-system);
+  --font-readable-mono: var(--font-system);
+  --flux-selected-font: var(--font-system);
+  --flux-font-global: var(--font-system);
+  --flux-mono-font: var(--font-system);
+  --hostname-font: var(--font-system);
 }
 
 html[data-mode="light"] {
@@ -99,7 +104,7 @@ body.fx-login {
   flex-direction: column;
   align-items: center;
   color: var(--ink);
-  font-family: var(--flux-font-global);
+  font-family: var(--font-system);
   font-variant-numeric: tabular-nums;
   background-color: var(--canvas);
   /* The engineering grid — a 32px surveying lattice behind every effect. */
@@ -240,10 +245,10 @@ html[data-mode="dark"] .fx-aurora-band-b { opacity: .28; }
 .fx-host {
   margin: 0;
   text-align: center;
-  font-family: var(--hostname-font, var(--font-mono));
+  font-family: var(--font-system);
   font-size: 18px;
-  font-weight: 700;
-  letter-spacing: .01em;
+  font-weight: 600;
+  letter-spacing: .03em;
   line-height: 1.35;
   color: var(--ink);
   overflow-wrap: anywhere;

@@ -208,7 +208,7 @@
     if (!cats.some(function (c) { return c.name === 'dashboard'; })) {
       cats.unshift({
         name: 'dashboard',
-        title: '仪表盘',
+        title: F._('仪表盘'),
         path: root.name + '/dashboard',
         url: L.url(root.name, 'dashboard'),
         children: []
@@ -276,83 +276,111 @@
     return dp === path || dp.indexOf(path + '/') === 0;
   }
 
-  /* Collapsed-group state persists in localStorage. Groups that contain the
-     current page are always forced open so navigation never hides your spot. */
-  var COLLAPSE_KEY = 'flux.nav.collapsed';
-  function collapsedGroups() {
-    try { return JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '[]'); }
-    catch (e) { return []; }
-  }
-  function saveCollapsed(list) {
-    try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(list)); } catch (e) {}
-  }
-
+  /* ---- accordion --------------------------------------------------------
+     Uses F.Sidebar (shared with the preview) for persisted open state and
+     unique active highlighting.  Menu items and their urls come straight
+     from ui.menu.load and are never rewritten. */
   function renderNav(cats, dp) {
     var nav = document.getElementById('fl-nav');
     if (!nav) return;
     nav.innerHTML = '';
-    var collapsed = collapsedGroups();
+
+    var S = F.Sidebar || null;
+    var flat = [];    // [{ name, title, path, url, catName, groupTitle }]
+    var groups = [];  // [{ name, head, wrap }]
+    var links = [];   // [{ el, path }]
+
+    function registerLink(a, path) {
+      links.push({ el: a, path: path });
+      a.setAttribute('data-route', path);
+    }
+
+    function applyActive() {
+      if (S && S.applyUniqueActive) S.applyUniqueActive(links, dp);
+      else links.forEach(function (l) { l.el.classList.toggle('is-active', l.path === dp); });
+    }
 
     cats.forEach(function (cat) {
       /* A leaf category (e.g. 仪表盘 = admin/dashboard) has no children:
          render it as a directly clickable nav item instead of an empty group. */
       if (!cat.children.length) {
-        var sole = el('a', 'fl-nav-item' + (isActive(dp, cat.path) ? ' is-active' : ''), '');
+        var info = { name: cat.name, title: cat.title, path: cat.path, url: cat.url, catName: cat.name, groupTitle: '' };
+        flat.push(info);
+        var sole = el('a', 'fl-nav-item', '');
         sole.href = cat.url;
         sole.appendChild(menuIcon(itemIcon(cat.name, cat.name)));
         sole.appendChild(el('span', '', cat.title));
+        registerLink(sole, info.path);
         nav.appendChild(sole);
         return;
       }
 
-      var hasActive = cat.children.some(function (ch) { return isActive(dp, ch.path); });
-      var isCollapsed = !hasActive && collapsed.indexOf(cat.name) >= 0;
-
-      var head = el('button', 'fl-nav-group' + (isCollapsed ? ' is-collapsed' : ''), '');
+      var head = el('button', 'fl-nav-group', '');
       head.type = 'button';
-      /* Accordion tree: category icon on the left, label in the middle,
-         a tiny chevron on the right (> collapsed / v expanded). */
+      head.setAttribute('data-group', cat.name);
       head.appendChild(menuIcon(CAT_ICON[cat.name] || 'grid', 'fl-nav-group-ico'));
       head.appendChild(el('span', 'fl-nav-group-label', cat.title));
       head.appendChild(menuIcon('chevron-down', 'fl-nav-caret'));
-      head.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+      head.setAttribute('aria-expanded', 'false');
 
-      var items = el('div', 'fl-nav-group-items' + (isCollapsed ? ' is-collapsed' : ''));
+      var wrap = el('div', 'fl-nav-group-wrap');
+      var items = el('div', 'fl-nav-group-items');
       cat.children.forEach(function (ch) {
-        var a = el('a', 'fl-nav-item' + (isActive(dp, ch.path) ? ' is-active' : ''), '');
+        var cinfo = {
+          name: ch.name, title: ch.title, path: ch.path, url: ch.url,
+          catName: cat.name, groupTitle: cat.title
+        };
+        flat.push(cinfo);
+        var a = el('a', 'fl-nav-item', '');
         a.href = ch.url;
         a.appendChild(menuIcon(itemIcon(cat.name, ch.name)));
         a.appendChild(el('span', '', ch.title));
+        registerLink(a, cinfo.path);
         items.appendChild(a);
       });
+      wrap.appendChild(items);
+      nav.appendChild(head);
+      nav.appendChild(wrap);
+      groups.push({ name: cat.name, head: head, wrap: wrap });
+    });
 
-      head.addEventListener('click', function (e) {
-        /* Accordion heads are buttons; still guard against any future
-           href="#" style default that would jump the page to the top. */
+    /* Exactly one group open at a time.  Current page's group wins on entry;
+       otherwise the persisted choice is restored ('' = all collapsed). */
+    var activeCat = null;
+    if (S && S.resolveActive) {
+      var hit = S.resolveActive(flat.map(function (x) { return { path: x.path }; }), dp);
+      if (hit) {
+        var match = flat.filter(function (x) { return x.path === hit.path; })[0];
+        /* Leaf categories (dashboard) have no group of their own. */
+        if (match && groups.some(function (g) { return g.name === match.catName; }))
+          activeCat = match.catName;
+      }
+    }
+    var saved = S ? S.getOpen() : null;
+    var openName = activeCat || (saved != null ? saved : (groups[0] ? groups[0].name : null));
+
+    function setGroupOpen(name) {
+      openName = name || null;
+      groups.forEach(function (g) {
+        var collapsed = g.name !== openName;
+        g.head.classList.toggle('is-collapsed', collapsed);
+        g.head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        g.wrap.classList.toggle('is-collapsed', collapsed);
+      });
+      if (S && S.setOpen) S.setOpen(openName || '');
+    }
+    groups.forEach(function (g) {
+      g.head.addEventListener('click', function (e) {
         e.preventDefault();
         var rail = sidebarEl();
         var before = rail ? rail.scrollTop : 0;
-        var nowCollapsed = !items.classList.contains('is-collapsed');
-        items.classList.toggle('is-collapsed', nowCollapsed);
-        head.classList.toggle('is-collapsed', nowCollapsed);
-        head.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
-        var list = collapsedGroups();
-        if (nowCollapsed) {
-          if (list.indexOf(cat.name) < 0) list.push(cat.name);
-        } else {
-          list = list.filter(function (n) { return n !== cat.name; });
-        }
-        saveCollapsed(list);
-        /* Keep the reading position stable when the rail reflows. */
-        if (rail) {
-          rail.scrollTop = before;
-          saveSidebarScroll(rail);
-        }
+        setGroupOpen(openName === g.name ? null : g.name);
+        if (rail) { rail.scrollTop = before; saveSidebarScroll(rail); }
       });
-
-      nav.appendChild(head);
-      nav.appendChild(items);
     });
+    setGroupOpen(openName);
+
+    applyActive();
 
     /* Defensive: no placeholder anchor may scroll the document to top. */
     if (nav.getAttribute('data-flux-anchor-guard') !== '1') {
@@ -401,7 +429,7 @@
     if (F.Privacy) {
       var priv = el('button', 'fl-icon-btn fl-privacy-btn', '');
       priv.type = 'button';
-      priv.appendChild(F.icon(F.Privacy.get() ? 'eye-off' : 'eye', null, '1.75', 18));
+      priv.appendChild(F.icon(F.Privacy.get() ? 'eye' : 'eye-off', null, '1.75', 18));
       priv.onclick = function (e) { e.stopPropagation(); F.Privacy.toggle(); };
       tools.appendChild(priv);
       F.Privacy.init(); // sync title / aria-pressed / root class onto this button

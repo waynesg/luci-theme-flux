@@ -312,7 +312,7 @@
       const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
       if (m && /flux\.js/i.test(src)) return m[1];
     }
-    return '1.1.4';
+    return '1.2.0';
   }
   F.themeVersion = themeVersion;
 
@@ -534,6 +534,35 @@
     }
   }
 
+  /* Patch the per-second changing fields of an existing row in place:
+     live rate text, idle state, sparkline paths, today/week total.  Uptime
+     is patched separately below.  No row or SVG node is rebuilt on a tick. */
+  function patchRowLive(row, c, sparkMax) {
+    if (!row) return;
+    const cells = row.querySelectorAll('.fl-rate-cell');
+    const rxIdle = !(c.rx > 0), txIdle = !(c.tx > 0);
+    const rxTxt = cells[0] && cells[0].querySelector('.rx');
+    const txTxt = cells[1] && cells[1].querySelector('.tx');
+    if (rxTxt && rxTxt.textContent !== F.rate(c.rx)) rxTxt.textContent = F.rate(c.rx);
+    if (txTxt && txTxt.textContent !== F.rate(c.tx)) txTxt.textContent = F.rate(c.tx);
+    if (cells[0]) cells[0].classList.toggle('is-idle', rxIdle);
+    if (cells[1]) cells[1].classList.toggle('is-idle', txIdle);
+    [['rx', c.rxSeries, rxIdle, 'var(--rate-rx)'],
+     ['tx', c.txSeries, txIdle, 'var(--rate-tx)']].forEach((p, i) => {
+      const holder = cells[i];
+      if (!holder) return;
+      const svg = holder.querySelector('.fl-spark');
+      const series = F.RateHistory.chrono(p[1]).slice(-F.RateHistory.N);
+      if (svg && svg._fluxPatch && svg._fluxPatch(series, sparkMax)) return;
+      const fresh = F.sparkline(series, p[2] ? 'var(--offline-ink)' : p[3],
+        { width: 70, height: 20, flat: p[2], max: sparkMax });
+      if (svg) svg.replaceWith(fresh); else holder.insertBefore(fresh, holder.firstChild);
+    });
+    const total = row.querySelector('.fl-today');
+    const totTxt = F.bytes(clientRange === '7d' ? (Number(c.week) || 0) : (Number(c.today) || 0));
+    if (total && total.textContent !== totTxt) total.textContent = totTxt;
+  }
+
   function renderTable() {
     if (!tbody) return;
     const s = F.snapshot();
@@ -574,14 +603,19 @@
        few-device helpers use fixed keys.  Only the 在线 tab and a non-search
        view get the sparse helpers — 离线 tab and cross-state search keep the
        exact legacy list. */
+    /* Default order: today's traffic descending, so the heaviest talkers
+       stay at the top instead of DHCP-lease order.  Name/MAC breaks ties. */
+    const byToday = (a, b) => (Number(b.today) || 0) - (Number(a.today) || 0)
+      || String(a.name || a.mac || '').localeCompare(String(b.name || b.mac || ''));
+
     const plan = [];
     if (searching) {
       /* Cross-state global search: ignore the online/offline tab entirely and
          run the multi-field match over the FULL client set. */
-      allClients.filter(c => queryMatches(c, searchQuery))
+      allClients.filter(c => queryMatches(c, searchQuery)).sort(byToday)
         .forEach(c => plan.push({ key: 'row:' + c.id, kind: 'row', c }));
     } else if (activeTab === 'online') {
-      allClients.filter(c => c.online)
+      allClients.filter(c => c.online).sort(byToday)
         .forEach(c => plan.push({ key: 'row:' + c.id, kind: 'row', c }));
       /* v3.9.160 — few-device smart fill.  Online <= 4 AND offline devices
          exist: append a compact 近期离线 separator + up to 4 recent offline
@@ -594,7 +628,7 @@
           .forEach(c => plan.push({ key: 'row:' + c.id, kind: 'row', c }));
       }
     } else {
-      allClients.filter(c => !c.online)
+      allClients.filter(c => !c.online).sort(byToday)
         .forEach(c => plan.push({ key: 'row:' + c.id, kind: 'row', c }));
     }
 
@@ -643,14 +677,15 @@
     /* Signature of every value a slot renders.  Unchanged => reuse the node
        (including sparkline SVGs) as-is, no detach/reflow flash.  Helper slots
        fold their small dynamic state (offline count) into the signature. */
+    /* Live numbers (rate / today / sparkline / uptime) are excluded from the
+       signature and patched in place by patchRowLive(); including them made
+       every row rebuild its DOM and both SVGs on every 1s tick. */
     const sigOf = c => JSON.stringify([
       c.id, c.name, c.mac, c.ip, c.online, c.band, c.signal, c.rssi,
-      c.rx, c.tx, c.today, c.week, clientRange, searchQuery && searching,
+      clientRange, searchQuery && searching,
       selectedId === c.id, w ? [w.name, w.ssid] : null,
       F.Profiles && F.Profiles.primaryName ? F.Profiles.primaryName(c) : null,
-      F.Profiles && F.Profiles.subtitle ? F.Profiles.subtitle(c) : null,
-      (c.rxSeries || []).slice(-F.RateHistory.N),
-      (c.txSeries || []).slice(-F.RateHistory.N),
+      F.Profiles && F.Profiles.subtitle ? F.Profiles.subtitle(c) : null
     ]);
     const sigFor = slot => slot.kind === 'row' ? sigOf(slot.c)
       : (slot.kind === 'divider' ? 'div:' + slot.count : 'tip:v1');
@@ -661,7 +696,8 @@
       const sig = sigFor(slot);
       let entry = rowCache.get(slot.key);
       if (entry && entry.sig === sig) {
-        // Fast path: reorder only if its position drifted; never rebuild.
+        // Fast path: patch live numbers in place, reorder only on drift.
+        if (slot.kind === 'row') patchRowLive(entry.el, slot.c, sparkMax);
         const cur = tbody.children[index];
         if (cur !== entry.el) tbody.insertBefore(entry.el, cur || null);
         return;
@@ -800,7 +836,7 @@
          no hostname) is redacted in privacy mode; named devices stay legible. */
       const bareMac = F.Profiles && typeof F.Profiles.isMacLike === 'function'
         ? F.Profiles.isMacLike(primary) : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
-      nameLine.appendChild(F.el('strong', bareMac ? 'fl-private' : '', primary));
+      nameLine.appendChild(F.el('strong', bareMac ? 'fl-private-mac' : '', primary));
       /* Docker containers with a DHCP lease or user alias keep that name; a
          restrained neutral capsule makes their virtual origin unmistakable.
          Skip when the title already reads "Docker 容器" to avoid duplication. */
@@ -828,13 +864,14 @@
       const macCell = F.el('div', 'fl-td fl-mac-cell');
       const macFull = String(c.mac || '').trim().toUpperCase();
       if (macFull) {
-        const macBtn = F.el('button', 'fl-mac-copy mono');
+        const macBtn = F.el('button', 'fl-mac-copy fl-private-copy-mac mono');
         macBtn.type = 'button';
         macBtn.title = F._('点击复制') + ' MAC';
         macBtn.setAttribute('aria-label', F._('点击复制') + ' MAC ' + macFull);
-        macBtn.appendChild(F.el('span', 'fl-mac-txt fl-private', macFull));
-        macBtn.appendChild(F.icon('copy', 'fl-mac-ico'));
-        macBtn.onclick = e => { e.stopPropagation(); F.copy(macFull, F._('已复制')); };
+        macBtn.appendChild(F.el('span', 'fl-mac-txt fl-private-mac', macFull));
+        macBtn.appendChild(F.icon('copy', 'fl-mac-ico fl-copy-ico'));
+        macBtn.appendChild(F.icon('lock', 'fl-mac-ico fl-lock-ico'));
+        macBtn.onclick = e => { e.stopPropagation(); F.copy(macFull, F._('已复制'), macBtn); };
         macCell.appendChild(macBtn);
       } else {
         macCell.appendChild(F.el('span', 'fl-mac-none', '—'));
@@ -901,13 +938,14 @@
 
   /* ---------- drawer ---------- */
   function copyPill(text, label, priv) {
-    const b = F.el('button', 'fl-copy-pill mono', ''); b.type = 'button';
-    /* Privacy mode: tag ONLY the value text so the copy glyph stays crisp and
-       the underlying value is still copied verbatim. .fl-private blurs under
-       html.fl-privacy and clears on hover/focus-within for an instant peek. */
-    b.appendChild(F.el('span', priv ? 'fl-private' : '', (label ? label + ' ' : '') + text));
-    b.appendChild(F.icon('copy', 'fl-ico-sm'));
-    b.onclick = () => F.copy(text, F._('已复制'));
+    const b = F.el('button', 'fl-copy-pill mono' + (priv ? ' fl-private-copy' : ''), ''); b.type = 'button';
+    /* Privacy mode: tag ONLY the value text; the copy glyph swaps to a lock
+       while blurred and F.copy refuses to copy until the value is revealed. */
+    b.appendChild(F.el('span', priv === 'mac' ? 'fl-private-mac'
+      : (priv ? 'fl-private-default' : ''), (label ? label + ' ' : '') + text));
+    b.appendChild(F.icon('copy', 'fl-ico-sm fl-copy-ico'));
+    if (priv) b.appendChild(F.icon('lock', 'fl-ico-sm fl-lock-ico'));
+    b.onclick = () => F.copy(text, F._('已复制'), b);
     return b;
   }
 
@@ -1201,7 +1239,7 @@
         ? F.Profiles.isMacLike(primary)
         : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
       nameEl.textContent = primary;
-      nameEl.classList.toggle('fl-private', bareMac);
+      nameEl.classList.toggle('fl-private-mac', bareMac);
 
       subEl.innerHTML = '';
       const host = F.Profiles.effectiveHostname(c);
@@ -1209,12 +1247,12 @@
       if (host) subEl.appendChild(F.el('span', '', host));
       if (mac) {
         if (host) subEl.appendChild(document.createTextNode(' · '));
-        subEl.appendChild(F.el('span', 'fl-private', mac));
+        subEl.appendChild(F.el('span', 'fl-private-mac', mac));
       }
       subEl.style.display = (host || mac) ? '' : 'none';
       if (iconName && big.setIcon) big.setIcon(iconName);
       const st = c.lease === 'static';
-      staticBadge.textContent = st ? F._('静态租约生效') : F._('动态分配');
+      staticBadge.textContent = st ? F._('静态租约') : F._('动态分配');
       staticBadge.classList.toggle('is-static', st);
     }
 
@@ -1237,12 +1275,13 @@
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleEditor(); }
     };
 
-    const onlineBadge = F.el('span', 'fl-id-badge fl-badge-online',
-      c.online ? F._('● 活跃在线') : F._('○ 离线'));
+    const onlineBadge = F.el('span', 'fl-id-badge fl-badge-online');
+    onlineBadge.appendChild(F.el('i', 'fl-id-badge-dot'));
+    onlineBadge.appendChild(F.el('span', 'fl-id-badge-text', c.online ? F._('在线') : F._('离线')));
     if (!c.online) onlineBadge.classList.add('is-offline');
     const wirelessNow = isWirelessClient(c);
     const accessBadge = F.el('span', 'fl-id-badge fl-badge-access',
-      wirelessNow ? (String(c.band || '').trim() ? String(c.band).trim() + ' Wi-Fi' : 'Wi-Fi') : F._('有线接入'));
+      wirelessNow ? (String(c.band || '').trim() ? String(c.band).trim() + ' Wi-Fi' : 'Wi-Fi') : F._('有线'));
     F.add(nameRow, [nameEl, edit]);
     F.add(idMeta, [nameRow, subEl,
       F.add(F.el('div', 'fl-id-tags'), [onlineBadge, accessBadge, staticBadge])]);
@@ -1251,7 +1290,7 @@
     const copyRow = F.el('div', 'fl-copy-row');
     /* Privacy mode: the LAN IPv4 stays legible (a private RFC1918 address is
        not identifying); only the globally unique MAC is redacted. */
-    F.add(copyRow, [copyPill(c.ip, 'IPv4:', false), copyPill(c.mac, 'MAC:', true)]);
+    F.add(copyRow, [copyPill(c.ip, 'IPv4:', false), copyPill(c.mac, 'MAC:', 'mac')]);
     idSec.appendChild(copyRow);
     scroll.appendChild(idSec);
     scroll.appendChild(editor);
@@ -1519,7 +1558,9 @@
       /* Privacy mode: src is the LAN client IP:port (not identifying, keep
          legible); dst is the remote/public endpoint — redact that column. */
       const cols = [r.proto, r.src, r.dst, r.state, F.bytes(r.bytes)];
-      cols.forEach((v, i) => row.appendChild(F.el('span', 'mono' + (i === 2 ? ' fl-private' : ''), v)));
+      /* Column 2 is the remote/public endpoint — default-blurred like other
+         public addresses; LAN source stays legible. */
+      cols.forEach((v, i) => row.appendChild(F.el('span', 'mono' + (i === 2 ? ' fl-private-default' : ''), v)));
       t.appendChild(row);
     });
     host.appendChild(t);

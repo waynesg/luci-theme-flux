@@ -4,7 +4,7 @@
 
   const MENU = [
     { group: 'STATUS', ico: 'activity', items: [
-      ['grid', 'Dashboard', true], ['activity', 'Status'], ['network', 'Interfaces'],
+      ['grid', 'Dashboard'], ['activity', 'Status'], ['network', 'Interfaces'],
       ['shield', 'Firewall'], ['file', 'Log'], ['chart', 'Realtime Graphs']
     ]},
     { group: 'SYSTEM', ico: 'sliders', items: [['cog', 'System']] },
@@ -39,37 +39,65 @@
     updateBrand();
     document.addEventListener('flux:tick', updateBrand);
 
+    const S = F.Sidebar;
     const nav = F.el('nav', 'fl-nav');
+    const groups = [], links = [];
+    let openName = null;
+    let currentPath = 'preview/status/dashboard';
+
+    function registerLink(a, path) {
+      links.push({ el: a, path });
+      a.setAttribute('data-route', info.path);
+      a.onclick = e => {
+        e.preventDefault();
+        currentPath = info.path;
+        applyActive();
+      };
+    }
+    function applyActive() {
+      if (S && S.applyUniqueActive) S.applyUniqueActive(links, currentPath);
+    }
+    function setGroupOpen(name) {
+      openName = name || null;
+      groups.forEach(g => {
+        const c = g.name !== openName;
+        g.head.classList.toggle('is-collapsed', c);
+        g.head.setAttribute('aria-expanded', c ? 'false' : 'true');
+        g.wrap.classList.toggle('is-collapsed', c);
+      });
+      if (S && S.setOpen) S.setOpen(openName || '');
+    }
+
     MENU.forEach(g => {
       const head = F.el('button', 'fl-nav-group', '');
       head.type = 'button';
+      head.setAttribute('data-group', g.group.toLowerCase());
       const gico = F.icon(g.ico || 'grid', 'fl-nav-group-ico'); gico.setAttribute('stroke-width', '1.5');
       head.appendChild(gico);
       head.appendChild(F.el('span', 'fl-nav-group-label', g.group));
       const caret = F.icon('chevron-down', 'fl-nav-caret'); caret.setAttribute('stroke-width', '1.5');
       head.appendChild(caret);
-      head.setAttribute('aria-expanded', 'true');
 
+      const wrap = F.el('div', 'fl-nav-group-wrap');
       const items = F.el('div', 'fl-nav-group-items');
-      g.items.forEach(([ico, label, active]) => {
-        const a = F.el('a', 'fl-nav-item' + (active ? ' is-active' : ''), '');
+      g.items.forEach(([ico, label]) => {
+        const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const a = F.el('a', 'fl-nav-item', '');
         a.href = '#';
         const svg = F.icon(ico); svg.setAttribute('stroke-width', '1.5');
         a.appendChild(svg); a.appendChild(F.el('span', '', label));
-        a.onclick = e => { e.preventDefault(); F.$$('.fl-nav-item').forEach(x => x.classList.remove('is-active')); a.classList.add('is-active'); };
+        registerLink(a, 'preview/' + g.group.toLowerCase() + '/' + slug);
         items.appendChild(a);
       });
-
-      head.addEventListener('click', () => {
-        const c = !items.classList.contains('is-collapsed');
-        items.classList.toggle('is-collapsed', c);
-        head.classList.toggle('is-collapsed', c);
-        head.setAttribute('aria-expanded', c ? 'false' : 'true');
-      });
-
+      wrap.appendChild(items);
       nav.appendChild(head);
-      nav.appendChild(items);
+      nav.appendChild(wrap);
+      groups.push({ name: g.group.toLowerCase(), head, wrap });
+      head.addEventListener('click', () => setGroupOpen(openName === g.group.toLowerCase() ? null : g.group.toLowerCase()));
     });
+    const saved = S ? S.getOpen() : null;
+    setGroupOpen(saved != null ? saved : (groups[0] ? groups[0].name : null));
+    applyActive();
     s.appendChild(nav);
     return s;
   }
@@ -104,7 +132,7 @@
     // v3.9.155 — privacy mode: one-tap redaction of IP / MAC on screen share.
     const priv = F.el('button', 'fl-icon-btn fl-privacy-btn', '');
     priv.type = 'button';
-    priv.appendChild(F.icon(F.Privacy.get() ? 'eye-off' : 'eye', null, '1.75', 18));
+    priv.appendChild(F.icon(F.Privacy.get() ? 'eye' : 'eye-off', null, '1.75', 18));
     priv.onclick = e => { e.stopPropagation(); F.Privacy.toggle(); };
     tools.appendChild(priv);
     /* <=640px: CSS hides the 3-way seg and shows this single cycle button.
@@ -245,7 +273,11 @@
     clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('is-show'), 2200);
   };
 
-  F.copy = function (text, msg) {
+  F.copy = function (text, msg, sourceEl) {
+    if (F.Privacy && F.Privacy.isLocked(sourceEl)) {
+      F.toast(F._('隐私模式下已禁用复制 · 请先显示明文'));
+      return false;
+    }
     if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
     else {
       const ta = F.el('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
@@ -275,6 +307,9 @@
     }
 
     mount.innerHTML = '';
+    /* The dashboard root is the single scope where 10-settings.js writes the
+       custom font tokens; tag it here for standalone / preview boots too. */
+    mount.id = 'flux-dashboard';
 
     F.initTopbar(mount);
 
@@ -297,6 +332,8 @@
 
     F.renderTop();
     F.renderClients();
+    /* Scope the font tokens now that #flux-dashboard exists (standalone boot). */
+    if (F.Settings && typeof F.Settings.apply === 'function') F.Settings.apply();
 
     /* Live refresh via the visibility-aware scheduler.  The interval comes
        from Theme Settings (1s / 2s / 5s) and drops to a 3s reconnect probe
