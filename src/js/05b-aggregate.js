@@ -404,7 +404,7 @@
     if (on(c, 'conns')) seg('conns', F._('Conn.'), 'network');
     if (on(c, 'wan')) {
       seg('wan', F._('WAN'), 'wan');
-      seg('ipv6', 'IPv6', 'wan');
+      seg('ipv6', 'IPv6', 'ipv6');
       seg('gwlat', F._('GW Lat.'), 'gwlat');
     }
     if (on(c, 'load')) {
