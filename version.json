@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "notes": "聚合模式与紧凑/详细布局彻底隔离，四张核心卡补齐次级遥测区，CPU 温度曲线升级为 20–90°C + 85° 告警线 + 呼吸辉光点 + min–max 标注；字体分层与顶栏视觉校准、手风琴侧栏、中文 LMO 三别名；7 天流量浮窗稳定不闪且不透明避让；设备详情状态胶囊精简留白；隐私模式默认模糊公网 IP 与客户端 MAC；修复手机端网络接口行重叠。\nIsolated Aggregate / Compact / Detailed layouts with richer core cards and a 20–90°C CPU temperature trend (85°C alert line, breathing live dot, min–max); scoped typography, accordion sidebar and complete zh-cn localization; stable opaque 7-day tooltip; roomier bilingual status pills; privacy now blurs client MACs by default; mobile interface row overlap fixed.",
-  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.0/luci-theme-flux_1.2.0-r1_all.ipk",
-  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.0/luci-theme-flux-1.2.0-r1.apk"
+  "version": "1.2.1",
+  "notes": "超宽屏（>1680px）整页外层壳体居中，兼容浅色/深色双模式；恢复仪表盘「上半区悬浮 KPI 卡片 + 下半区无边距无缝衔接菜单栏」结构，取消统一左右外边距，上半区独立 16px 20px 内边距与通栏 1px 分隔线，下半区仅保留模块间 1px 细分割线，不影响其他原生子页面。\nUltra-wide (>1680px) outer shell centering in both light and dark modes; restored the dashboard's floating upper KPI band plus edge-to-edge lower console with no outer gutters, a full-bleed 1px divider under the upper band, and 1px module seams only — native LuCI pages keep their own padding.",
+  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.1/luci-theme-flux_1.2.1-r1_all.ipk",
+  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.1/luci-theme-flux-1.2.1-r1.apk"
 }

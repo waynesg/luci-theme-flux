@@ -106,8 +106,8 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
    traffic chart below simply takes whatever vertical space is left. */
 .kpi-strip {
   display: flex; flex-direction: column; gap: 12px;
-  margin: 0; padding: 14px 24px;
-  border-bottom: 1px solid var(--grid-line);
+  margin: 0; padding: 16px 20px;
+  border-bottom: 1px solid var(--panel-seam);
   background: var(--bg-strip);
   transition: padding .28s ease, background-color .28s ease, border-color .28s ease;
 }
@@ -131,8 +131,8 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
   flex: 1 1 0;
   min-width: 0;
 }
-.kpi-strip[data-card-style="compact"]  { padding: 10px 24px; }
-.kpi-strip[data-card-style="detailed"] { padding: 14px 24px; }
+.kpi-strip[data-card-style="compact"]  { padding: 16px 20px; }
+.kpi-strip[data-card-style="detailed"] { padding: 16px 20px; }
 
 /* Responsive downgrade: wrap at 3-per-row (tablet) / 2-per-row (phone),
    while flex-grow still stretches the last partial row to full width. */
@@ -473,7 +473,6 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
   }
   .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"]) {
     display: flex; flex-direction: column; gap: 12px;
-    padding-left: 0; padding-right: 0;
   }
   .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"]) .kpi-row-top,
   .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"])[data-rows="2"] .kpi-row-bottom {
