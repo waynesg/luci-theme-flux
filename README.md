@@ -20,17 +20,17 @@
 
 ---
 
-**Version:** `1.2.0` · **License:** [MIT](LICENSE) · **Compatibility:** Verified on OpenWrt / ImmortalWrt **24.10** and OpenWrt **25.12**; compatible with **23.05** / **snapshot**. **LEDE is not supported** (its feeds lack `luci-lua-runtime`).
+**Version:** `1.2.0` · **License:** [MIT](LICENSE) · **Compatibility:** Verified on OpenWrt / ImmortalWrt **24.10** and OpenWrt **25.12**; compatible with **23.05** / **snapshot**.
 
 ## ✨ Key Features
 
-- **Full-Screen Telemetry Dashboard**: Keeps native *Status › Overview* intact while showing live WAN/LAN, wireless, clients, connections, CPU/memory/temperature, NAT type and adaptive physical port topology (2–12+ ports).
-- **Three Isolated Card Layouts**: *Aggregate* (fixed KPIs, telemetry bands and a 20–90°C temperature curve), *Compact* and *Detailed* (hidden cards auto-fill the row evenly).
-- **Light/Dark Mode & Scoped Fonts**: Light/dark themes with customizable dual-color accents; system fonts globally, display fonts only on the dashboard/brand, and `tabular-nums` in dense IP/table areas.
-- **Smart Client List**: 7-column desktop view (mobile cards) with one-click MAC copy, Docker (`02:42:`) and major brand icon recognition, detail drawer and concise status pills.
-- **Stable Charts & Privacy Mode**: The 7-day bar tooltip sits on an independent top layer without flicker; one header tap blurs public IPs and MACs (hover to peek, click to reveal).
-- **Persistent Settings & Updates**: `/cgi-bin/flux-settings` saves to `/etc/config/flux` (upgrade-safe), with an accordion sidebar, background-tab sleep and `.ipk`/`.apk` update checks.
-- **Dual Templates & Bilingual**: Ships `ucode` (24.10+) and Lua (23.05) views with complete English and Simplified Chinese catalogs.
+- **Full-Screen Telemetry Dashboard**: Keeps native *Status › Overview* intact and brings WAN/LAN, wireless, clients, connections, CPU/memory/temperature, NAT type and adaptive 2–12+ port topology into one live view.
+- **Three Distinct Card Layouts**: Choose *Aggregate* (fixed KPIs, telemetry bands and a 20–90°C temperature curve), *Compact* or *Detailed* — each mode arranges cards to fit its own rhythm.
+- **Light/Dark Themes & Scoped Typography**: Pair light or dark mode with customizable dual-color accents; system fonts keep text readable everywhere, display fonts accent the dashboard and brand, and `tabular-nums` aligns dense tables.
+- **Smart Client List**: A 7-column desktop view (cards on mobile) with one-click MAC copy, Docker (`02:42:`) and major brand icon recognition, detail drawers and compact status pills.
+- **Expressive Charts & Privacy Control**: Hover over the 7-day bar chart for per-day traffic breakdowns; a single header button blurs public IPs and MACs, with hover-to-peek and click-to-reveal.
+- **Persistent Settings & In-App Updates**: Preferences are saved through `/cgi-bin/flux-settings` into `/etc/config/flux`, alongside an accordion sidebar, background-tab sleep and `.ipk`/`.apk` update checks.
+- **Dual Templates & Bilingual UI**: Ships `ucode` (24.10+) and Lua (23.05) templates with complete English and Simplified Chinese language packs.
 
 ## 📸 Screenshots
 
