@@ -103,9 +103,9 @@
 
   /* ---------- KPI card density: compact / detailed / aggregate ---------- */
   const KPI_KEY = 'flux_kpi_card_style';
-  /* Default mirrors /etc/config/flux option card_style 'compact'.  UCI is
+  /* Default mirrors /etc/config/flux option card_style 'aggregate'.  UCI is
      authoritative; this only paints the first frame on a fresh browser. */
-  const KPI_DEFAULT = 'compact';
+  const KPI_DEFAULT = 'aggregate';
   const KPI_MODES = ['compact', 'detailed', 'aggregate'];
 
   function readStyle() {

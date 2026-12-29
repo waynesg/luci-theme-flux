@@ -312,7 +312,7 @@
       const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
       if (m && /flux\.js/i.test(src)) return m[1];
     }
-    return '1.2.2';
+    return '1.2.3';
   }
   F.themeVersion = themeVersion;
 

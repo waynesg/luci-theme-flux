@@ -75,9 +75,10 @@
      Han glyphs fall back to the system black-body face.  The config key
      `hostFont` / UCI `hostname_font` is intentionally retained for backward
      compatibility — only the scope and the UI labels were upgraded.
-     The first entry is the brand default: Oxanium (geo-tech, isomorphic with
-     the hexagonal logo), with Chakra Petch as the offline fallback — both
-     bundled locally, so no CDN is involved. "系统原生" keeps native fonts. */
+     The default is Orbitron · 航天 ('orbitron', matching /etc/config/flux
+     option hostname_font), with Chakra Petch as the offline fallback — all
+     faces are bundled locally, so no CDN is involved. "系统原生" keeps native
+     fonts. */
   /* Uniform bilingual labels: "English original · Chinese style tag".
      Titles are plain UI text (not rendered in the previewed face) so every
      card shares the same metrics — a Silkscreen title would otherwise turn
@@ -150,7 +151,7 @@
     loginPulse: true,
     fontScale: 1,
     hostFont: 'orbitron',
-    cardStyle: 'compact',
+    cardStyle: 'aggregate',
     loginEffect: 'fiber',
     density: 'normal',
     refreshMs: 1000
@@ -246,7 +247,7 @@
     o.loginPulse = o.loginPulse !== false && o.loginPulse !== '0' && o.loginPulse !== 'false';
     o.fontScale = number(o.fontScale, 1, 0.9, 1.2);
     o.hostFont = oneOf(o.hostFont, Object.keys(HOST_FONT_STACKS), 'default');
-    o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed', 'aggregate'], 'compact');
+    o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed', 'aggregate'], DEFAULTS.cardStyle);
     if (LEGACY_LOGIN_EFFECTS[o.loginEffect]) o.loginEffect = LEGACY_LOGIN_EFFECTS[o.loginEffect];
     o.loginEffect = oneOf(o.loginEffect,
       LOGIN_EFFECTS.map(function (e) { return e[0]; }), DEFAULTS.loginEffect);
@@ -257,18 +258,21 @@
     return o;
   }
 
-  /* Saved config precedence:
-     DEFAULTS < router uci (window.FLUX_UCI_SETTINGS / CGI GET) < localStorage.
-     Empty strings from the uci loader are dropped so they never win. */
+  /* First-paint precedence:
+     DEFAULTS < localStorage cache < window.FLUX_UCI_SETTINGS (server-injected).
+     UCI is the single source of truth; localStorage only paints the first
+     frame when the server has not injected settings.  syncFromUci() rebuilds
+     cfg from UCI + DEFAULTS alone and overwrites the cache, so stale browser
+     state can never survive an upgrade.  Empty strings never win. */
   function readSaved() {
     var base = {};
+    var raw = F.store.get(KEY, null);
+    if (raw && typeof raw === 'object') merge(base, raw);
     if (window.FLUX_UCI_SETTINGS && typeof window.FLUX_UCI_SETTINGS === 'object')
       merge(base, window.FLUX_UCI_SETTINGS);
     Object.keys(base).forEach(function (k) {
       if (base[k] === '' || base[k] == null) delete base[k];
     });
-    var raw = F.store.get(KEY, null);
-    if (raw && typeof raw === 'object') merge(base, raw);
     return sanitize(base);
   }
 
@@ -579,7 +583,9 @@
       .then(function (j) {
         if (!j || !j.ok || !j.settings || dirty) return false;
         var p = normalizeUci(j.settings);
-        cfg = sanitize(merge(clone(cfg), p));
+        /* UCI is authoritative: rebuild from DEFAULTS + UCI only so no stale
+           localStorage key can linger after a theme/firmware upgrade. */
+        cfg = sanitize(merge(clone(DEFAULTS), p));
         cacheAll();
         applyAll();
         broadcast();

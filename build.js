@@ -14,7 +14,7 @@ const OUT = path.join(ROOT, 'dist', 'luci-theme-flux');
 
 /* Bumped whenever the bundled frontend changes, so preview.html and the
  * LuCI iframe both request a fresh URL (defeats browser/proxy caching). */
-const ASSET_VER = '1.2.2';
+const ASSET_VER = '1.2.3';
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
 function write(p, s) {
@@ -194,11 +194,33 @@ local hostname = tostring(sys.hostname() or "OpenWrt"):gsub("<[^>]*>", "")
 local ver = ""
 local vf = io.open("/usr/share/flux/version")
 if vf then ver = vf:read("*l") or ""; vf:close() end
-if not ver:match("^[0-9A-Za-z._-]+$") then ver = "1.2.2" end
+if not ver:match("^[0-9A-Za-z._-]+$") then ver = "1.2.3" end
 local lang = disp.lang or "en"
 local ctx = disp.context or {}
 local rp = ctx.requestpath or {}
 local pageid = (#rp > 0) and table.concat(rp, "-") or (ctx.path or "")
+-- UCI is the single source of truth: expose /etc/config/flux before flux.js
+-- so a stale localStorage cache cannot override router-wide settings.
+local uci = require "luci.model.uci".cursor()
+local FLUX_UCI_OPTIONS = {
+	"mode", "preset", "primary_color", "secondary_color",
+	"custom_primary", "custom_secondary", "custom_saved",
+	"hostname_font", "card_style", "login_effect",
+	"kpi_cards", "kpi_cards_on", "density",
+	"fontscale", "refreshms", "loginpulse",
+	"cardsorder", "cardson"
+}
+local flux_parts = {}
+for _, k in ipairs(FLUX_UCI_OPTIONS) do
+	local v = uci:get("flux", "global", k)
+	if v and v ~= "" then
+		local safe = tostring(v):gsub("[^A-Za-z0-9._#:,-]", "")
+		if safe ~= "" then
+			flux_parts[#flux_parts + 1] = string.format('"%s":"%s"', k, safe)
+		end
+	end
+end
+local flux_uci_json = "{" .. table.concat(flux_parts, ",") .. "}"
 http:prepare_content("text/html; charset=UTF-8")
 -%>
 <!DOCTYPE html>
@@ -215,6 +237,7 @@ http:prepare_content("text/html; charset=UTF-8")
 <link rel="stylesheet" href="<%=media%>/flux-luci.css?v=<%=ver%>">
 <link rel="icon" href="<%=media%>/favicon.ico" sizes="any">
 <link id="flux-favicon" rel="icon" type="image/svg+xml" href="<%=media%>/flux-logo.svg">
+<script>window.FLUX_UCI_SETTINGS = <%=flux_uci_json%>;</script>
 <script src="<%=media%>/flux.js?v=<%=ver%>"></script>
 <script defer src="<%=media%>/flux-menu.js?v=<%=ver%>"></script>
 </head>
@@ -303,85 +326,17 @@ if (fs.existsSync(aclSrc)) {
   }
 }
 
-/* uci-defaults: register + activate theme, seed config, register for sysupgrade.
- * PRE-RELEASE AUDIT v1.0.0: on first install the media base is switched to
- * /luci-static/flux (and committed) so the theme takes effect immediately;
- * the full default config (mode, theme colours, font, login effect, KPI cards)
- * is written when /etc/config/flux is absent.  A prerm hook restores the
- * media base on uninstall so removal never white-screens LuCI (see Makefile). */
-write(path.join(OUT, 'root', 'etc', 'uci-defaults', '30_luci-theme-flux'),
-`#!/bin/sh
-uci -q set luci.themes.Flux=/luci-static/flux
-# First-install activation: point LuCI at the Flux media base.  Only rewrite
-# when it is unset or still on the stock bootstrap theme, so a user who has
-# intentionally selected another theme is never overridden on upgrade.
-CURBASE=$(uci -q get luci.main.mediaurlbase 2>/dev/null)
-if [ -z "$CURBASE" ] || [ "$CURBASE" = "/luci-static/bootstrap" ]; then
-	uci -q set luci.main.mediaurlbase=/luci-static/flux
-fi
-uci -q commit luci
-
-# Canonical section for /etc/config/flux.  Never overwrite an existing file.
-if [ ! -f /etc/config/flux ]; then
-	mkdir -p /etc/config
-	cat > /etc/config/flux <<'FLUXCFG'
-config theme 'global'
-	option mode 'auto'
-	option preset 'aurora'
-	option primary_color '#0891b2'
-	option secondary_color '#4f46e5'
-	option custom_primary '#0891b2'
-	option custom_secondary '#4f46e5'
-	option custom_saved '0'
-	option hostname_font 'orbitron'
-	option card_style 'compact'
-	option login_effect 'fiber'
-	option kpi_cards 'network,devices,rx,tx,conns,cpu_temp,nat,wan,system_load,memory'
-	option kpi_cards_on 'network,devices,rx,tx,conns,cpu_temp'
-	option density 'normal'
-	option fontscale '1'
-	option refreshms '1000'
-	option loginpulse '1'
-	option cardsorder 'online,clients,rx,tx,conns,temp,nat,wan,load,mem'
-	option cardson 'online,clients,rx,tx,conns,temp'
-FLUXCFG
-fi
-uci -q get flux.global >/dev/null 2>&1 || uci -q set flux.global=theme
-uci -q commit flux
-
-# conffiles protects opkg upgrades; this covers sysupgrade from a live image.
-grep -qxF '/etc/config/flux' /etc/sysupgrade.conf 2>/dev/null || \\
-	echo '/etc/config/flux' >> /etc/sysupgrade.conf 2>/dev/null || true
-
-# --- LuCI session-cookie path migration -------------------------------------
-# Flux's CGI bridge (/cgi-bin/flux-api) needs the sysauth cookie to be scoped
-# to "/" so the browser sends it there.  Stock LuCI scopes it to /cgi-bin/luci,
-# so without this patch the dashboard polls get 401 and bounce to the login
-# page in a loop.  The postinst hook applies the same patch on live apk/opkg
-# installs, but it is SKIPPED when this package is built into a firmware image
-# (IPKG_INSTROOT is set at image-assembly time).  uci-defaults always runs on
-# first boot, so doing it here makes the patch work for BOTH embedded and
-# installed packages.  The FLUX marker keeps it idempotent.
-if [ -f /usr/share/flux/dispatcher.uc.patched ] && \\
-   [ -f /usr/share/ucode/luci/dispatcher.uc ] && \\
-   ! grep -q FLUX_COOKIE_MIGRATE_V1 /usr/share/ucode/luci/dispatcher.uc 2>/dev/null; then
-	cp -f /usr/share/ucode/luci/dispatcher.uc \\
-		/usr/share/ucode/luci/dispatcher.uc.flux-stock-bak 2>/dev/null
-	cp -f /usr/share/flux/dispatcher.uc.patched \\
-		/usr/share/ucode/luci/dispatcher.uc 2>/dev/null
-	rm -f /tmp/luci-indexcache* 2>/dev/null
-	rm -rf /tmp/luci-modulecache/ 2>/dev/null
-fi
-exit 0
-`);
-fs.chmodSync(path.join(OUT, 'root', 'etc', 'uci-defaults', '30_luci-theme-flux'), 0o755);
-/* The standalone deploy tree keeps its own copy; keep it in sync and 0755. */
+/* uci-defaults: register + activate theme, seed missing config options only,
+ * register for sysupgrade.  The standalone deploy tree is the single source
+ * of truth so a rebuild can never overwrite the hardening done there. */
 const uciSrc = path.join(ROOT, 'theme', 'root', 'etc', 'uci-defaults', '30-luci-theme-flux');
-if (fs.existsSync(uciSrc)) {
-  const synced = read(path.join(OUT, 'root', 'etc', 'uci-defaults', '30_luci-theme-flux'));
-  fs.writeFileSync(uciSrc, synced);
-  fs.chmodSync(uciSrc, 0o755);
+const uciDist = path.join(OUT, 'root', 'etc', 'uci-defaults', '30_luci-theme-flux');
+if (!fs.existsSync(uciSrc)) {
+  throw new Error('Missing uci-defaults source: ' + uciSrc);
 }
+write(uciDist, read(uciSrc));
+fs.chmodSync(uciDist, 0o755);
+fs.chmodSync(uciSrc, 0o755);
 
 /* Theme version — the authoritative value lives in
  * theme/root/usr/share/flux/version and is what the deployed Lua/ucode
@@ -475,7 +430,7 @@ if (fs.existsSync(PO_SRC)) {
 const makefile = `include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-flux
-PKG_VERSION:=1.2.2
+PKG_VERSION:=1.2.3
 PKG_RELEASE:=1
 LUCI_TITLE:=Modern geek telemetry dashboard theme
 LUCI_DEPENDS:=+luci-base

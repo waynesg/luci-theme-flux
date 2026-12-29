@@ -64,7 +64,11 @@
      --font-cjk is appended wherever Latin tokens are ASCII subsets so Han
      glyphs fall through to the crisp native black-body face. */
   --font-system: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  --font-display: var(--font-system);
+  /* First-paint font fallback mirrors /etc/config/flux (hostname_font
+     'orbitron' = Orbitron · 航天).  10-settings.js applies the UCI value on
+     the same scope as soon as the router settings are read. */
+  --font-default-face: "Orbitron", "Chakra Petch";
+  --font-display: var(--font-default-face), var(--font-cjk);
   --font-mono: var(--font-system);
   --font-sans: var(--font-system);
   --font-cjk: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -73,12 +77,13 @@
      system native stack, with tabular-nums keeping columns stable. */
   --font-readable-sans: var(--font-system);
   --font-readable-mono: var(--font-system);
-  /* Picker variable + legacy aliases: defaults are system-native; 10-settings.js
-     overrides these ONLY on #flux-dashboard, never on :root. */
-  --flux-selected-font: var(--font-system);
-  --flux-font-global: var(--font-system);
-  --flux-mono-font: var(--font-system);
-  --hostname-font: var(--font-system);
+  /* Picker variable + legacy aliases: default to Orbitron · 航天 to mirror
+     first-install UCI; 10-settings.js overrides these ONLY on #flux-dashboard
+     once UCI is read, never on native LuCI surfaces. */
+  --flux-selected-font: var(--font-default-face);
+  --flux-font-global: var(--font-default-face), var(--font-cjk);
+  --flux-mono-font: var(--font-default-face), var(--font-cjk);
+  --hostname-font: var(--font-display);
 
   /* geometry */
   --sidebar-w: 212px;

@@ -9,6 +9,7 @@
 {%
 	import { getuid, getspnam } from 'luci.core';
 	import { readfile, stat } from 'fs';
+	import { cursor } from 'uci';
 
 	const boardinfo = ubus.call('system', 'board') ?? {};
 	const hostname = striptags(boardinfo.hostname ?? 'OpenWrt');
@@ -24,7 +25,32 @@
 	/* One version source: busts browser caches for every bundled asset. */
 	let flux_version = trim(readfile('/usr/share/flux/version') ?? '');
 	if (!match(flux_version, /^[0-9A-Za-z._-]{1,40}$/))
-		flux_version = '1.2.2';
+		flux_version = '1.2.3';
+
+	/* UCI is the single source of truth: inject the saved /etc/config/flux
+	   options into the first paint so a stale browser localStorage cache can
+	   never override router-wide settings after a theme/firmware upgrade.
+	   Missing options fall back to the first-install defaults in 10-settings.js.
+	   Values are white-listed to the scalar set written by flux-settings. */
+	const uci = cursor();
+	const FLUX_UCI_OPTIONS = [
+		'mode', 'preset', 'primary_color', 'secondary_color',
+		'custom_primary', 'custom_secondary', 'custom_saved',
+		'hostname_font', 'card_style', 'login_effect',
+		'kpi_cards', 'kpi_cards_on', 'density',
+		'fontscale', 'refreshms', 'loginpulse',
+		'cardsorder', 'cardson'
+	];
+	let fluxUciJson = '{';
+	for (let i = 0; i < length(FLUX_UCI_OPTIONS); i++) {
+		let key = FLUX_UCI_OPTIONS[i];
+		let val = trim(uci.get('flux', 'global', key) ?? '');
+		if (val != '') {
+			if (length(fluxUciJson) > 1) fluxUciJson += ',';
+			fluxUciJson += '"' + key + '":"' + val + '"';
+		}
+	}
+	fluxUciJson += '}';
 
 	let flux_logo = `${media}/flux-logo.svg`;
 	for (let ext in [ 'svg', 'png', 'webp', 'jpg' ]) {
@@ -79,11 +105,13 @@
 		{% endif %}
 
 		<script>
-			/* Flux ships dark by default.  Seed BEFORE flux.js is evaluated:
-			   the theme engine snapshots its state at load time. */
+			/* UCI is authoritative.  Expose /etc/config/flux before flux.js
+			   is evaluated, and seed the legacy mode key from the router's
+			   saved mode (default 'auto') instead of hard-coding 'dark'. */
+			window.FLUX_UCI_SETTINGS = {{ fluxUciJson }};
 			try {
 				if (localStorage.getItem('flux.mode.seeded') !== '1') {
-					localStorage.setItem('flux.mode', JSON.stringify('dark'));
+					localStorage.setItem('flux.mode', JSON.stringify(window.FLUX_UCI_SETTINGS.mode || 'auto'));
 					localStorage.setItem('flux.mode.seeded', '1');
 				}
 			} catch (e) {}

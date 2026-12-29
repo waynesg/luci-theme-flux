@@ -41,7 +41,7 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 
 	let flux_version = trim(readfile('/usr/share/flux/version') ?? '');
 	if (!match(flux_version, /^[0-9A-Za-z._-]{1,40}$/))
-		flux_version = '1.2.2';
+		flux_version = '1.2.3';
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
@@ -244,7 +244,7 @@ const login_token = (type(authtoken) == 'string' && length(authtoken)) ? authtok
 				var palette = s.preset || s.palette || cache.palette || 'aurora';
 				/* 3.9.63: retired third-slot ids → 荧光青柠 (same slot). */
 				if (palette === 'lava' || palette === 'solar-amber') palette = 'volt-lime';
-				var cardStyle = s.card_style || s.cardstyle || cache.cardStyle || 'compact';
+				var cardStyle = s.card_style || s.cardstyle || cache.cardStyle || 'aggregate';
 				var loginEffect = s.login_effect || s.logineffect || cache.loginEffect || 'fiber';
 				if (LEGACY_LOGIN_EFFECTS[loginEffect]) loginEffect = LEGACY_LOGIN_EFFECTS[loginEffect];
 				if (LOGIN_EFFECTS.indexOf(loginEffect) < 0) loginEffect = 'fiber';

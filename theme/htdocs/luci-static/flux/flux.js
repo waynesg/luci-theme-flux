@@ -2733,9 +2733,9 @@ window.Flux.accentContrast = function (hex) {
 
   /* ---------- KPI card density: compact / detailed / aggregate ---------- */
   const KPI_KEY = 'flux_kpi_card_style';
-  /* Default mirrors /etc/config/flux option card_style 'compact'.  UCI is
+  /* Default mirrors /etc/config/flux option card_style 'aggregate'.  UCI is
      authoritative; this only paints the first frame on a fresh browser. */
-  const KPI_DEFAULT = 'compact';
+  const KPI_DEFAULT = 'aggregate';
   const KPI_MODES = ['compact', 'detailed', 'aggregate'];
 
   function readStyle() {
@@ -5894,7 +5894,7 @@ window.Flux.accentContrast = function (hex) {
       const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
       if (m && /flux\.js/i.test(src)) return m[1];
     }
-    return '1.2.2';
+    return '1.2.3';
   }
   F.themeVersion = themeVersion;
 
@@ -8314,9 +8314,10 @@ window.Flux.accentContrast = function (hex) {
      Han glyphs fall back to the system black-body face.  The config key
      `hostFont` / UCI `hostname_font` is intentionally retained for backward
      compatibility — only the scope and the UI labels were upgraded.
-     The first entry is the brand default: Oxanium (geo-tech, isomorphic with
-     the hexagonal logo), with Chakra Petch as the offline fallback — both
-     bundled locally, so no CDN is involved. "系统原生" keeps native fonts. */
+     The default is Orbitron · 航天 ('orbitron', matching /etc/config/flux
+     option hostname_font), with Chakra Petch as the offline fallback — all
+     faces are bundled locally, so no CDN is involved. "系统原生" keeps native
+     fonts. */
   /* Uniform bilingual labels: "English original · Chinese style tag".
      Titles are plain UI text (not rendered in the previewed face) so every
      card shares the same metrics — a Silkscreen title would otherwise turn
@@ -8389,7 +8390,7 @@ window.Flux.accentContrast = function (hex) {
     loginPulse: true,
     fontScale: 1,
     hostFont: 'orbitron',
-    cardStyle: 'compact',
+    cardStyle: 'aggregate',
     loginEffect: 'fiber',
     density: 'normal',
     refreshMs: 1000
@@ -8485,7 +8486,7 @@ window.Flux.accentContrast = function (hex) {
     o.loginPulse = o.loginPulse !== false && o.loginPulse !== '0' && o.loginPulse !== 'false';
     o.fontScale = number(o.fontScale, 1, 0.9, 1.2);
     o.hostFont = oneOf(o.hostFont, Object.keys(HOST_FONT_STACKS), 'default');
-    o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed', 'aggregate'], 'compact');
+    o.cardStyle = oneOf(o.cardStyle, ['compact', 'detailed', 'aggregate'], DEFAULTS.cardStyle);
     if (LEGACY_LOGIN_EFFECTS[o.loginEffect]) o.loginEffect = LEGACY_LOGIN_EFFECTS[o.loginEffect];
     o.loginEffect = oneOf(o.loginEffect,
       LOGIN_EFFECTS.map(function (e) { return e[0]; }), DEFAULTS.loginEffect);
@@ -8496,18 +8497,21 @@ window.Flux.accentContrast = function (hex) {
     return o;
   }
 
-  /* Saved config precedence:
-     DEFAULTS < router uci (window.FLUX_UCI_SETTINGS / CGI GET) < localStorage.
-     Empty strings from the uci loader are dropped so they never win. */
+  /* First-paint precedence:
+     DEFAULTS < localStorage cache < window.FLUX_UCI_SETTINGS (server-injected).
+     UCI is the single source of truth; localStorage only paints the first
+     frame when the server has not injected settings.  syncFromUci() rebuilds
+     cfg from UCI + DEFAULTS alone and overwrites the cache, so stale browser
+     state can never survive an upgrade.  Empty strings never win. */
   function readSaved() {
     var base = {};
+    var raw = F.store.get(KEY, null);
+    if (raw && typeof raw === 'object') merge(base, raw);
     if (window.FLUX_UCI_SETTINGS && typeof window.FLUX_UCI_SETTINGS === 'object')
       merge(base, window.FLUX_UCI_SETTINGS);
     Object.keys(base).forEach(function (k) {
       if (base[k] === '' || base[k] == null) delete base[k];
     });
-    var raw = F.store.get(KEY, null);
-    if (raw && typeof raw === 'object') merge(base, raw);
     return sanitize(base);
   }
 
@@ -8818,7 +8822,9 @@ window.Flux.accentContrast = function (hex) {
       .then(function (j) {
         if (!j || !j.ok || !j.settings || dirty) return false;
         var p = normalizeUci(j.settings);
-        cfg = sanitize(merge(clone(cfg), p));
+        /* UCI is authoritative: rebuild from DEFAULTS + UCI only so no stale
+           localStorage key can linger after a theme/firmware upgrade. */
+        cfg = sanitize(merge(clone(DEFAULTS), p));
         cacheAll();
         applyAll();
         broadcast();
@@ -9806,7 +9812,7 @@ window.Flux.accentContrast = function (hex) {
   let inflight = null, lastFetch = 0, cached = null, busy = false, currentRes = null;
 
   function currentVersion() {
-    return (F.themeVersion && F.themeVersion()) || '1.2.2';
+    return (F.themeVersion && F.themeVersion()) || '1.2.3';
   }
   function parseVer(v) {
     const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());

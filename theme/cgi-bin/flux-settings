@@ -39,7 +39,7 @@ config theme 'global'
 	option custom_secondary '#4f46e5'
 	option custom_saved '0'
 	option hostname_font 'orbitron'
-	option card_style 'compact'
+	option card_style 'aggregate'
 	option login_effect 'fiber'
 	option kpi_cards 'network,devices,rx,tx,conns,cpu_temp,nat,wan,system_load,memory'
 	option kpi_cards_on 'network,devices,rx,tx,conns,cpu_temp'
@@ -66,6 +66,11 @@ for k in $ALLOWED; do
 	[ -n "$old" ] && uci -q set "$PKG.$SEC.$k=$old"
 done
 uci -q commit "$PKG"
+
+# Ensure /etc/config/flux survives sysupgrade even when the package was
+# installed from source or via deploy.sh.  Idempotent, runs on GET and POST.
+grep -qxF '/etc/config/flux' /etc/sysupgrade.conf 2>/dev/null || \
+	echo '/etc/config/flux' >> /etc/sysupgrade.conf 2>/dev/null || true
 
 # ---------------------------------------------------------------- POST ----
 if [ "$REQUEST_METHOD" = "POST" ]; then

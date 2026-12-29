@@ -1,6 +1,6 @@
 {
-  "version": "1.2.2",
-  "notes": "聚合状态带改用「今日流量」并拆分为 ↓ 今日下载 / ↑ 今日上传，复用设备卡同一账本口径；85° 温度告警虚线按温度分级降噪，物理网口 OFF 保留清晰轮廓，顶栏图标 tooltip 与隐私激活态、外观/主题设置/隐私模式词条补齐中英翻译。\nThe Aggregate status band now shows Today's traffic split into ↓ download / ↑ upload from the same accounting as the client card's daily total; the 85°C alert line degrades gracefully by temperature, offline physical ports keep a crisp outline, and topbar tooltips plus privacy active state and bilingual labels are complete.",
-  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.2/luci-theme-flux_1.2.2-r1_all.ipk",
-  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.2/luci-theme-flux-1.2.2-r1.apk"
+  "version": "1.2.3",
+  "notes": "初装默认设置统一为聚合布局、自动外观、青蓝+靛紫配色、登录页特效与光纤数据流、Orbitron 航天字体、标准字号与 1s 刷新；加固 /etc/config/flux 持久化：conffiles 保护、uci-defaults 逐项缺省补全不覆盖用户值、sysupgrade.conf 幂等注册、服务端注入 UCI 为唯一事实来源。\nFirst-install defaults are now Aggregate layout, Auto appearance, cyan-blue + indigo preset, login pulse with fiber stream, Orbitron typography, standard 1.0x scale and 1s refresh; /etc/config/flux persistence is hardened with conffiles, fill-only uci-defaults, idempotent sysupgrade.conf registration and server-injected UCI as the single source of truth.",
+  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.3/luci-theme-flux_1.2.3-r1_all.ipk",
+  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.3/luci-theme-flux-1.2.3-r1.apk"
 }
