@@ -23,6 +23,13 @@
   const latHistory = [];
   const tempHistory = [];
   const TEMP_LO = 20, TEMP_HI = 90, TEMP_WARN = 70, TEMP_ALERT = 85;
+  /* The 85 °C guide stays a quiet neutral grey until the live reading reaches
+     a threshold; only then does the dashed line and its caption take colour. */
+  const GUIDE_TONES = {
+    idle: 'var(--offline-ink)',
+    warn: 'var(--flux-warning)',
+    alert: 'var(--flux-danger)'
+  };
 
   function on(c, id) { return c && c.on[id] !== false; }
   function keyOf(c) { return VIS_IDS.map(id => on(c, id) ? '1' : '0').join(''); }
@@ -176,7 +183,7 @@
       ref.root.insertBefore(ln, ref.line);
       return ln;
     };
-    ref.alertLine = guide(TEMP_ALERT, 'var(--flux-danger)', F.fmt(F._('%d° 告警'), TEMP_ALERT));
+    ref.alertLine = guide(TEMP_ALERT, GUIDE_TONES.idle, F.fmt(F._('%d° 告警'), TEMP_ALERT));
     ref.lo = TEMP_LO; ref.hi = TEMP_HI; ref.yOf = yOf;
     const plot = F.el('div', 'fl-agg-temp-plot');
     const dot = F.el('i', 'fl-agg-temp-dot');
@@ -399,13 +406,22 @@
       x.val.appendChild(x.badge);
     }
     /* Compact status-band labels have their own short i18n keys: English
-       shows "Conn." / "GW Lat." / "Load" so the single-line band has room
+       shows "Conn." / "Today" / "Load" so the single-line band has room
        for large values, while zh_Hans.po maps them back to full Chinese. */
     if (on(c, 'conns')) seg('conns', F._('Conn.'), 'network');
     if (on(c, 'wan')) {
       seg('wan', F._('WAN'), 'wan');
       seg('ipv6', 'IPv6', 'ipv6');
-      seg('gwlat', F._('GW Lat.'), 'gwlat');
+    }
+    if (on(c, 'clients')) {
+      const x = seg('today', F._('今日流量合计'), 'today');
+      x.txt.className = 'fl-agg-seg-txt mono fl-agg-today';
+      x.rx = F.el('span', 'fl-agg-today-rx fl-agg-today-part');
+      F.add(x.rx, [F.el('span', 'fl-agg-today-arrow', '↓'), x.rxVal = F.el('span', 'fl-agg-today-val')]);
+      x.sep = F.el('span', 'fl-agg-today-sep', '·');
+      x.tx = F.el('span', 'fl-agg-today-tx fl-agg-today-part');
+      F.add(x.tx, [F.el('span', 'fl-agg-today-arrow', '↑'), x.txVal = F.el('span', 'fl-agg-today-val')]);
+      F.add(x.txt, [x.rx, x.sep, x.tx]);
     }
     if (on(c, 'load')) {
       const x = seg('load', F._('Load'), 'load');
@@ -551,6 +567,16 @@
         if (arr.length > 30) arr.shift();
       }
       patchTrend(x.tempSpark, arr, x.tempSpark.lo, x.tempSpark.hi, tColor);
+      /* Alert guide + caption: neutral grey below 70 °C, amber 70–85 °C,
+         red at/above 85 °C; falls back to grey as soon as temp drops. */
+      const guideTone = !has ? 'idle'
+        : tv >= TEMP_ALERT ? 'alert' : tv >= TEMP_WARN ? 'warn' : 'idle';
+      if (x.tempSpark.alertLine && x.tempSpark.alertLine.dataset.tone !== guideTone) {
+        x.tempSpark.alertLine.dataset.tone = guideTone;
+        x.tempSpark.alertLine.setAttribute('stroke', GUIDE_TONES[guideTone]);
+        const thr = x.tempCap && x.tempCap.querySelector('.fl-agg-thr-alert');
+        if (thr) thr.style.color = GUIDE_TONES[guideTone];
+      }
       const dot = x.tempSpark.dot;
       dot.hidden = !arr.length;
       if (arr.length) {
@@ -622,11 +648,22 @@
       setText(x.txt, has6 ? F._('已就绪') : F._('未配置'));
       x.txt.className = 'fl-agg-seg-txt' + (has6 ? ' fl-agg-ok' : '');
     }
-    if (rBand('gwlat')) {
-      const x = rBand('gwlat'), ms = Number(wan.latency);
-      const tier = (!isFinite(ms) || ms <= 0 || ms > 150) ? 'alert' : ms >= 50 ? 'warn' : 'ok';
-      setText(x.txt, (!isFinite(ms) || ms <= 0) ? F._('超时') : (ms.toFixed(2) + ' ms'));
-      x.txt.className = 'fl-agg-seg-txt mono fl-agg-' + tier;
+    if (rBand('today')) {
+      /* Same accounting as the client list's "today" column and the device
+         card's "今日合计": the two components of each online client's today
+         bytes, already carried by the snapshot as todayRx / todayTx. */
+      const x = rBand('today');
+      const list = Array.isArray(s.clients) ? s.clients : [];
+      let rx = 0, tx = 0;
+      list.forEach(z => {
+        if (z && z.online) {
+          rx += Number(z.todayRx) || 0;
+          tx += Number(z.todayTx) || 0;
+        }
+      });
+      const sum = rx + tx;
+      setText(x.rxVal, sum > 0 ? F.bytes(rx) : '—');
+      setText(x.txVal, sum > 0 ? F.bytes(tx) : '—');
     }
     if (rBand('load')) {
       const x = rBand('load'), g = U.loadGrade(s);

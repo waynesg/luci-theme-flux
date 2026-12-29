@@ -333,6 +333,8 @@ window.Flux.accentContrast = function (hex) {
     /* Stopwatch for gateway latency (round-trip time), distinct from the
        load waveform used by the system-load segment. */
     'kpi-gwlat': '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5M12 2.5v3.5M18.2 7.3l1.6-1.6"/>',
+    /* Compact daily-volume bars for the status band's "Today" segment. */
+    'kpi-today': '<path d="M4 19V9M9 19V5M14 19v-7M19 19V7"/>',
     /* Docker container / whale — minimal 24x24 outline matching the 1.6
        stroke device set: stacked shipping containers over a whale hull with
        a small tail fin and eye dot.  Auto-selected for 02:42:* MACs. */
@@ -844,13 +846,17 @@ window.Flux.accentContrast = function (hex) {
          LAN IP and gateway remain legible. */
       root.classList.toggle('fl-privacy', !revealed);
       this.bindReveal();
-      /* Sync every header button regardless of which shell rendered it. */
+      /* Sync every header button regardless of which shell rendered it.
+         Privacy mode is ON while values are redacted (!revealed): the icon
+         takes the accent active state, and returns to neutral when revealed. */
       F.$$('.fl-privacy-btn').forEach(b => {
-        b.classList.toggle('is-active', revealed);
-        b.setAttribute('aria-pressed', revealed ? 'true' : 'false');
-        b.title = revealed
+        const on = !revealed;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.title = F._('隐私模式');
+        b.setAttribute('aria-label', revealed
           ? F._('隐私模式：已显示明文 · 点击恢复默认模糊')
-          : F._('隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文');
+          : F._('隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文'));
         const old = b.firstChild;
         if (old) b.replaceChild(F.icon(revealed ? 'eye' : 'eye-off', null, '1.75', 18), old);
       });

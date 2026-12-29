@@ -272,6 +272,8 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
                rx: ($r.rx // 0),
                tx: ($r.tx // 0),
                today: ((($t.rx // 0) + ($t.tx // 0))),
+               todayRx: ($t.rx // 0),
+               todayTx: ($t.tx // 0),
                week: ((($w.rx // 0) + ($w.tx // 0))),
                weekRx: ($w.rx // 0),
                weekTx: ($w.tx // 0),

@@ -143,16 +143,18 @@
     F.Privacy.apply();
 
     // theme settings (precision sliders — never the native System gear)
-    const pal = F.el('button', 'fl-icon-btn fl-palette-btn', ''); pal.type = 'button'; pal.title = F._('主题设置');
+    const pal = F.el('button', 'fl-icon-btn fl-palette-btn', '');
+    pal.type = 'button'; pal.title = F._('主题设置'); pal.setAttribute('aria-label', F._('主题设置'));
     pal.appendChild(F.icon('precision-sliders', null, '1.75', 18)); pal.onclick = e => { e.stopPropagation(); F.toggleThemePanel(pal); };
     tools.appendChild(pal);
 
     // 3-segment mode switch
     const seg = F.el('div', 'fl-mode-seg');
+    seg.title = F._('外观模式');
     const modes = [['auto', 'auto', F._('自动跟随系统')], ['light', 'sun', F._('日间')], ['dark', 'moon', F._('夜间')]];
     modes.forEach(([v, ico, title]) => {
       const b = F.el('button', 'fl-mode-btn' + (F.themeState.mode === v ? ' is-active' : ''), '');
-      b.type = 'button'; b.dataset.mode = v; b.title = title;
+      b.type = 'button'; b.dataset.mode = v; b.title = F._('外观模式'); b.setAttribute('aria-label', title);
       b.appendChild(F.icon(ico));
       b.onclick = () => {
         F.setMode(v);

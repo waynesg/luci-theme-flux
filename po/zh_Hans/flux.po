@@ -1632,3 +1632,12 @@ msgstr "近 15 分钟最低 %s°C · 最高 %s°C"
 
 msgid "%s–%s°C"
 msgstr "%s–%s°C"
+
+msgid "隐私模式"
+msgstr "隐私模式"
+
+msgid "外观模式"
+msgstr "外观模式"
+
+msgid "今日流量合计"
+msgstr "今日流量"

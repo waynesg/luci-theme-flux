@@ -127,7 +127,7 @@
     var m = cycleMode();
     cycleBtn.dataset.mode = m;
     var title = F._('切换显示模式') + ' · ' + F._(CYCLE_TITLE[m]);
-    cycleBtn.title = title;
+    cycleBtn.title = F._('外观模式');
     cycleBtn.setAttribute('aria-label', title);
     cycleBtn.textContent = '';
     cycleBtn.appendChild(F.icon(CYCLE_ICON[m]));

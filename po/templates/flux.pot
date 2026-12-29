@@ -1286,3 +1286,12 @@ msgstr ""
 
 msgid "聚合模式结构固定，卡片显隐与排序不可调整"
 msgstr ""
+
+msgid "隐私模式"
+msgstr ""
+
+msgid "外观模式"
+msgstr ""
+
+msgid "今日流量合计"
+msgstr ""

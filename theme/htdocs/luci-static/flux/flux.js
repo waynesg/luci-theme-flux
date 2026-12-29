@@ -334,6 +334,8 @@ window.Flux.accentContrast = function (hex) {
     /* Stopwatch for gateway latency (round-trip time), distinct from the
        load waveform used by the system-load segment. */
     'kpi-gwlat': '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5M12 2.5v3.5M18.2 7.3l1.6-1.6"/>',
+    /* Compact daily-volume bars for the status band's "Today" segment. */
+    'kpi-today': '<path d="M4 19V9M9 19V5M14 19v-7M19 19V7"/>',
     /* Docker container / whale — minimal 24x24 outline matching the 1.6
        stroke device set: stacked shipping containers over a whale hull with
        a small tail fin and eye dot.  Auto-selected for 02:42:* MACs. */
@@ -845,13 +847,17 @@ window.Flux.accentContrast = function (hex) {
          LAN IP and gateway remain legible. */
       root.classList.toggle('fl-privacy', !revealed);
       this.bindReveal();
-      /* Sync every header button regardless of which shell rendered it. */
+      /* Sync every header button regardless of which shell rendered it.
+         Privacy mode is ON while values are redacted (!revealed): the icon
+         takes the accent active state, and returns to neutral when revealed. */
       F.$$('.fl-privacy-btn').forEach(b => {
-        b.classList.toggle('is-active', revealed);
-        b.setAttribute('aria-pressed', revealed ? 'true' : 'false');
-        b.title = revealed
+        const on = !revealed;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.title = F._('隐私模式');
+        b.setAttribute('aria-label', revealed
           ? F._('隐私模式：已显示明文 · 点击恢复默认模糊')
-          : F._('隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文');
+          : F._('隐私模式：公网地址与 MAC 默认模糊 · 点击显示明文'));
         const old = b.firstChild;
         if (old) b.replaceChild(F.icon(revealed ? 'eye' : 'eye-off', null, '1.75', 18), old);
       });
@@ -1039,7 +1045,7 @@ window.Flux.accentContrast = function (hex) {
     var m = cycleMode();
     cycleBtn.dataset.mode = m;
     var title = F._('切换显示模式') + ' · ' + F._(CYCLE_TITLE[m]);
-    cycleBtn.title = title;
+    cycleBtn.title = F._('外观模式');
     cycleBtn.setAttribute('aria-label', title);
     cycleBtn.textContent = '';
     cycleBtn.appendChild(F.icon(CYCLE_ICON[m]));
@@ -3555,6 +3561,13 @@ window.Flux.accentContrast = function (hex) {
   const latHistory = [];
   const tempHistory = [];
   const TEMP_LO = 20, TEMP_HI = 90, TEMP_WARN = 70, TEMP_ALERT = 85;
+  /* The 85 °C guide stays a quiet neutral grey until the live reading reaches
+     a threshold; only then does the dashed line and its caption take colour. */
+  const GUIDE_TONES = {
+    idle: 'var(--offline-ink)',
+    warn: 'var(--flux-warning)',
+    alert: 'var(--flux-danger)'
+  };
 
   function on(c, id) { return c && c.on[id] !== false; }
   function keyOf(c) { return VIS_IDS.map(id => on(c, id) ? '1' : '0').join(''); }
@@ -3708,7 +3721,7 @@ window.Flux.accentContrast = function (hex) {
       ref.root.insertBefore(ln, ref.line);
       return ln;
     };
-    ref.alertLine = guide(TEMP_ALERT, 'var(--flux-danger)', F.fmt(F._('%d° 告警'), TEMP_ALERT));
+    ref.alertLine = guide(TEMP_ALERT, GUIDE_TONES.idle, F.fmt(F._('%d° 告警'), TEMP_ALERT));
     ref.lo = TEMP_LO; ref.hi = TEMP_HI; ref.yOf = yOf;
     const plot = F.el('div', 'fl-agg-temp-plot');
     const dot = F.el('i', 'fl-agg-temp-dot');
@@ -3931,13 +3944,22 @@ window.Flux.accentContrast = function (hex) {
       x.val.appendChild(x.badge);
     }
     /* Compact status-band labels have their own short i18n keys: English
-       shows "Conn." / "GW Lat." / "Load" so the single-line band has room
+       shows "Conn." / "Today" / "Load" so the single-line band has room
        for large values, while zh_Hans.po maps them back to full Chinese. */
     if (on(c, 'conns')) seg('conns', F._('Conn.'), 'network');
     if (on(c, 'wan')) {
       seg('wan', F._('WAN'), 'wan');
       seg('ipv6', 'IPv6', 'ipv6');
-      seg('gwlat', F._('GW Lat.'), 'gwlat');
+    }
+    if (on(c, 'clients')) {
+      const x = seg('today', F._('今日流量合计'), 'today');
+      x.txt.className = 'fl-agg-seg-txt mono fl-agg-today';
+      x.rx = F.el('span', 'fl-agg-today-rx fl-agg-today-part');
+      F.add(x.rx, [F.el('span', 'fl-agg-today-arrow', '↓'), x.rxVal = F.el('span', 'fl-agg-today-val')]);
+      x.sep = F.el('span', 'fl-agg-today-sep', '·');
+      x.tx = F.el('span', 'fl-agg-today-tx fl-agg-today-part');
+      F.add(x.tx, [F.el('span', 'fl-agg-today-arrow', '↑'), x.txVal = F.el('span', 'fl-agg-today-val')]);
+      F.add(x.txt, [x.rx, x.sep, x.tx]);
     }
     if (on(c, 'load')) {
       const x = seg('load', F._('Load'), 'load');
@@ -4083,6 +4105,16 @@ window.Flux.accentContrast = function (hex) {
         if (arr.length > 30) arr.shift();
       }
       patchTrend(x.tempSpark, arr, x.tempSpark.lo, x.tempSpark.hi, tColor);
+      /* Alert guide + caption: neutral grey below 70 °C, amber 70–85 °C,
+         red at/above 85 °C; falls back to grey as soon as temp drops. */
+      const guideTone = !has ? 'idle'
+        : tv >= TEMP_ALERT ? 'alert' : tv >= TEMP_WARN ? 'warn' : 'idle';
+      if (x.tempSpark.alertLine && x.tempSpark.alertLine.dataset.tone !== guideTone) {
+        x.tempSpark.alertLine.dataset.tone = guideTone;
+        x.tempSpark.alertLine.setAttribute('stroke', GUIDE_TONES[guideTone]);
+        const thr = x.tempCap && x.tempCap.querySelector('.fl-agg-thr-alert');
+        if (thr) thr.style.color = GUIDE_TONES[guideTone];
+      }
       const dot = x.tempSpark.dot;
       dot.hidden = !arr.length;
       if (arr.length) {
@@ -4154,11 +4186,22 @@ window.Flux.accentContrast = function (hex) {
       setText(x.txt, has6 ? F._('已就绪') : F._('未配置'));
       x.txt.className = 'fl-agg-seg-txt' + (has6 ? ' fl-agg-ok' : '');
     }
-    if (rBand('gwlat')) {
-      const x = rBand('gwlat'), ms = Number(wan.latency);
-      const tier = (!isFinite(ms) || ms <= 0 || ms > 150) ? 'alert' : ms >= 50 ? 'warn' : 'ok';
-      setText(x.txt, (!isFinite(ms) || ms <= 0) ? F._('超时') : (ms.toFixed(2) + ' ms'));
-      x.txt.className = 'fl-agg-seg-txt mono fl-agg-' + tier;
+    if (rBand('today')) {
+      /* Same accounting as the client list's "today" column and the device
+         card's "今日合计": the two components of each online client's today
+         bytes, already carried by the snapshot as todayRx / todayTx. */
+      const x = rBand('today');
+      const list = Array.isArray(s.clients) ? s.clients : [];
+      let rx = 0, tx = 0;
+      list.forEach(z => {
+        if (z && z.online) {
+          rx += Number(z.todayRx) || 0;
+          tx += Number(z.todayTx) || 0;
+        }
+      });
+      const sum = rx + tx;
+      setText(x.rxVal, sum > 0 ? F.bytes(rx) : '—');
+      setText(x.txVal, sum > 0 ? F.bytes(tx) : '—');
     }
     if (rBand('load')) {
       const x = rBand('load'), g = U.loadGrade(s);
@@ -5851,7 +5894,7 @@ window.Flux.accentContrast = function (hex) {
       const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
       if (m && /flux\.js/i.test(src)) return m[1];
     }
-    return '1.2.0';
+    return '1.2.2';
   }
   F.themeVersion = themeVersion;
 
@@ -7951,16 +7994,18 @@ window.Flux.accentContrast = function (hex) {
     F.Privacy.apply();
 
     // theme settings (precision sliders — never the native System gear)
-    const pal = F.el('button', 'fl-icon-btn fl-palette-btn', ''); pal.type = 'button'; pal.title = F._('主题设置');
+    const pal = F.el('button', 'fl-icon-btn fl-palette-btn', '');
+    pal.type = 'button'; pal.title = F._('主题设置'); pal.setAttribute('aria-label', F._('主题设置'));
     pal.appendChild(F.icon('precision-sliders', null, '1.75', 18)); pal.onclick = e => { e.stopPropagation(); F.toggleThemePanel(pal); };
     tools.appendChild(pal);
 
     // 3-segment mode switch
     const seg = F.el('div', 'fl-mode-seg');
+    seg.title = F._('外观模式');
     const modes = [['auto', 'auto', F._('自动跟随系统')], ['light', 'sun', F._('日间')], ['dark', 'moon', F._('夜间')]];
     modes.forEach(([v, ico, title]) => {
       const b = F.el('button', 'fl-mode-btn' + (F.themeState.mode === v ? ' is-active' : ''), '');
-      b.type = 'button'; b.dataset.mode = v; b.title = title;
+      b.type = 'button'; b.dataset.mode = v; b.title = F._('外观模式'); b.setAttribute('aria-label', title);
       b.appendChild(F.icon(ico));
       b.onclick = () => {
         F.setMode(v);
@@ -9761,7 +9806,7 @@ window.Flux.accentContrast = function (hex) {
   let inflight = null, lastFetch = 0, cached = null, busy = false, currentRes = null;
 
   function currentVersion() {
-    return (F.themeVersion && F.themeVersion()) || '1.2.0';
+    return (F.themeVersion && F.themeVersion()) || '1.2.2';
   }
   function parseVer(v) {
     const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());

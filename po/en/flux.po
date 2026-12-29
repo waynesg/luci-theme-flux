@@ -228,7 +228,7 @@ msgid "主题与配色自定义"
 msgstr "Theme & Color Customization"
 
 msgid "主题设置"
-msgstr "Theme Settings"
+msgstr "Theme settings"
 
 msgid "交换机"
 msgstr "Switch"
@@ -1628,3 +1628,12 @@ msgstr "15m low %s°C · high %s°C"
 
 msgid "%s–%s°C"
 msgstr "%s–%s°C"
+
+msgid "隐私模式"
+msgstr "Privacy mode"
+
+msgid "外观模式"
+msgstr "Appearance"
+
+msgid "今日流量合计"
+msgstr "Today"

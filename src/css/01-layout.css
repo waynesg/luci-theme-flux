@@ -139,10 +139,10 @@
    it takes the theme accent with a soft halo so the redacted state is obvious
    at a glance without reading any label. */
 .fl-privacy-btn.is-active {
-  background: color-mix(in srgb, var(--theme-primary) 15%, var(--surface)) !important;
+  background: color-mix(in srgb, var(--theme-primary) 20%, var(--surface)) !important;
   color: var(--theme-primary) !important;
-  border-color: color-mix(in srgb, var(--theme-primary) 45%, transparent) !important;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-primary) 12%, transparent);
+  border-color: var(--theme-primary) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-primary) 16%, transparent);
 }
 
 /* ---- Privacy redaction (public IP + client MAC, default on) -----------
