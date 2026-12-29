@@ -243,11 +243,11 @@ body.flux-luci #flux-dashboard {
   max-width: none !important;
   margin: 0 !important;
   box-sizing: border-box !important;
-  /* v3.9.123 — ZERO horizontal gutter.  The core panel spans from the
-     sidebar divider to the viewport edge; only the KPI strip is inset. */
+  /* ZERO outer gutter.  The KPI band owns its own 16px 20px inset and the
+     core panel spans edge-to-edge from the sidebar divider to the shell edge. */
   margin-left: 0 !important;
   margin-right: 0 !important;
-  padding: 12px 0 0 0 !important;
+  padding: 0 !important;
   color: var(--ink);
 }
 /* v3.9.118 — belt-and-suspenders: every wrapper from the sidebar hairline
@@ -1465,15 +1465,11 @@ body.flux-luci[data-page="admin-dashboard"] .fl-crumbs {
   padding: 0 !important;
   border: 0 !important;
 }
-/* v3.9.123 — the canvas has zero horizontal padding, so the KPI strip
-   keeps its own 14px left/right inset while the core panel stays full-bleed. */
+/* Upper half: the KPI band owns its 16px 20px inset and a full-bleed 1px
+   hairline; the lower console below stays edge-to-edge with no outer gutter. */
 body.flux-luci[data-page="admin-dashboard"] .fl-status-strip {
-  /* v3.9.138 — 14px breathing gap carried by the strip's own padding-bottom
-     so it paints in the strip colour (light #f8f9fa / dark #0a0e16) and stays
-     visible in BOTH modes. Previously the gap was a margin on the core panel,
-     which in light mode sat on pure white and disappeared visually. */
-  padding: 0 14px 14px !important;
-  border-bottom: 0 !important;
+  padding: 16px 20px !important;
+  border-bottom: 1px solid var(--panel-seam) !important;
 }
 
 /* ---- Status-card head colour dot + title stay on ONE line ------------- */
@@ -1595,14 +1591,14 @@ body.flux-luci .fl-content#maincontent {
   background: var(--bg-strip) !important;
 }
 
-/* Dashboard status band: neutral paper-grey chrome, fine #E2E8F0 divider
+/* Dashboard status band: neutral paper-grey chrome, fine 1px divider
    separating it from the white traffic-chart grid below. */
 body.flux-luci[data-page="admin-dashboard"] .fl-status-strip {
-  background: var(--bg-chrome) !important;
-  border-bottom: 0 !important;
+  background: var(--bg-strip) !important;
+  border-bottom: 1px solid var(--panel-seam) !important;
 }
 html[data-mode="dark"] body.flux-luci[data-page="admin-dashboard"] .fl-status-strip {
-  border-bottom: 0 !important;
+  border-bottom: 1px solid var(--panel-seam) !important;
 }
 
 /* v3.9.139 — light-mode KPI micro-polish (mirrored here because this layer
@@ -1693,16 +1689,17 @@ html:not([data-mode="dark"]) body.flux-luci .fl-panel {
   background: #ffffff !important;
 }
 
-/* Dashboard KPI strip: the single tinted band, fine bottom divider. */
+/* Dashboard KPI strip: the single tinted band, fine 1px bottom divider
+   running unbroken from the sidebar divider to the shell's right edge. */
 html:not([data-mode="dark"]) body.flux-luci[data-page="admin-dashboard"] .fl-status-strip,
 html:not([data-mode="dark"]) body.flux-luci[data-page="admin-dashboard"] .kpi-strip {
   background: #f8f9fa !important;
-  border-bottom: 0 !important;
+  border-bottom: 1px solid var(--panel-seam) !important;
 }
 html[data-mode="dark"] body.flux-luci[data-page="admin-dashboard"] .fl-status-strip,
 html[data-mode="dark"] body.flux-luci[data-page="admin-dashboard"] .kpi-strip {
   background: var(--bg-canvas) !important;
-  border-bottom: 0 !important;
+  border-bottom: 1px solid var(--panel-seam) !important;
 }
 
 /* Raised KPI cards: pure white / --bg-card (#162033 night) + fine hairline +
@@ -2887,11 +2884,11 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
   color: var(--text-primary, #F8FAFC) !important;
 }
 
-/* ==== >=1600px wide / 2K / 4K dashboard: fill the canvas ================
+/* ==== >=1600px wide / 2K / 4K dashboard: fill the 1680px shell ===========
    This bridge loads last and carries many dashboard !important rules, so the
    wide-screen layout must be mirrored here with equal-or-higher specificity.
-   The canvas spans the full viewport right of the sidebar with one uniform
-   24px inset; KPI rows stretch edge-to-edge as independent Flex rows. */
+   No outer gutter on the canvas or #flux-dashboard: the upper KPI band owns
+   its 16px 20px inset and the lower console meets both shell edges flush. */
 /* Narrow desktop/laptop: MAC stays a dedicated column; scroll the table
    horizontally rather than clipping when 6 tracks exceed the pane. */
 @media (min-width: 769px) and (max-width: 1180px) {
@@ -2905,27 +2902,23 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
 @media (min-width: 1600px) {
   body.flux-luci[data-page="admin-dashboard"] #maincontent.fl-content.main-content {
     width: 100% !important;
-    max-width: 100% !important;
+    max-width: none !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
-    padding-left: 24px !important;
-    padding-right: 24px !important;
+    padding: 0 !important;
   }
   body.flux-luci[data-page="admin-dashboard"] #flux-dashboard {
-    max-width: 1520px !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-    padding: 12px 0 0 0 !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding: 0 !important;
   }
   body.flux-luci[data-page="admin-dashboard"] .fl-status-strip,
   body.flux-luci[data-page="admin-dashboard"] .kpi-strip {
     display: flex !important;
     flex-direction: column !important;
     gap: 12px !important;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
+    padding: 16px 20px !important;
   }
   /* KPI rows: independent Flex rows (compact / detailed ONLY), so removing
      any card stretches the remaining ones evenly with no trailing gap.
@@ -3161,4 +3154,31 @@ body.flux-luci .fl-nav-item[data-current="1"] > span { color: var(--nav-active-f
 @media (max-width: 768px) {
   body.flux-luci .fl-nav-group,
   body.flux-luci .fl-nav-item { min-height: 44px !important; }
+}
+
+/* ============================================================
+   Ultra-wide outer frame centering (>1680px only) — LuCI mirror
+   Only the outermost shell, header and viewport backdrop are
+   constrained; every internal component rule stays untouched.
+   ============================================================ */
+@media (min-width: 1681px) {
+  body.flux-luci {
+    background: #eef1f6;
+  }
+  html[data-mode="dark"] body.flux-luci {
+    background: #06090f;
+  }
+  body.flux-luci .fl-shell {
+    max-width: 1680px;
+    width: 100%;
+    margin: 0 auto;
+    border-left: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+  }
+  body.flux-luci .fl-header,
+  body.flux-luci .fl-header.fl-topbar {
+    width: 100%;
+    max-width: 1680px;
+    margin: 0;
+  }
 }

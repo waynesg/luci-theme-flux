@@ -5,7 +5,7 @@
    ============================================================ */
 
 .kpi-strip[data-card-style="aggregate"] {
-  padding: 10px 24px;
+  padding: 16px 20px;
 }
 /* The classic compact/detailed Flex rows are hidden whenever the aggregate
    template owns the strip, including at >=1600px bridge rules. */
@@ -461,11 +461,7 @@ html[data-mode="dark"] {
 .fl-agg-seg-badge { font-size: 9.5px; padding: 1px 6px; }
 
 /* ---- Breakpoints: no horizontal overflow at 1440 / 1920 ---------- */
-@media (min-width: 1600px) {
-  .kpi-strip[data-card-style="aggregate"] { padding: 10px 20px; }
-}
 @media (min-width: 1200px) and (max-width: 1499px) {
-  .kpi-strip[data-card-style="aggregate"] { padding-left: 16px; padding-right: 16px; }
   .fl-agg-main-row {
     grid-template-columns: minmax(0, 2.4fr) repeat(4, minmax(0, 1fr));
     gap: 10px;

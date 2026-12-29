@@ -212,28 +212,24 @@ html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):n
 }
 
 /* ---- v3.9.123 · EDGE-TO-EDGE main content ------------------------------
-   No max-width, no outer margins and NO horizontal padding: the core panel
-   starts on the sidebar divider and ends on the viewport's right edge.
-   Only the KPI strip keeps its own 14px horizontal inset. */
+   No max-width, no outer margins and NO padding at all: the upper band and
+   the lower console both start on the sidebar divider and end on the shell's
+   right edge.  Each half owns its own inner padding instead. */
 .fl-content.main-content {
   width: 100%; max-width: none;
   margin-left: 0; margin-right: 0;
-  padding: 12px 0 0 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
-/* status strip: the floating KPI bar.  It has NO divider of its own — the
-   12px breathing gap below it is the only separation from the core panel.
-   The canvas itself is edge-to-edge, so the strip owns its 14px insets. */
+/* Upper half: floating KPI cards on a soft tinted band, with its own
+   16px 20px inset and one full-bleed 1px hairline separating it from the
+   edge-to-edge lower console.  The band paints in --bg-strip so the gap
+   under the cards reads identically in light and dark mode. */
 .fl-status-strip {
   display: flex; align-items: stretch; gap: 10px;
-  /* v3.9.138 — the 14px breathing gap below the KPI cards is carried by the
-     strip's OWN padding-bottom, so it always paints in the strip background
-     colour (light #f8f9fa / dark #0a0e16).  A margin on .fl-dashboard-core
-     could not do this: in light mode the panel and the gap were both pure
-     white, so the gap was geometrically present but visually invisible. */
-  margin: 0; padding: 0 14px 14px;
-  border-bottom: 0;
+  margin: 0; padding: 16px 20px;
+  border-bottom: 1px solid var(--panel-seam);
   background: var(--bg-strip);
 }
 /* All strip children are equal-width KPI cards; no trailing action button. */
@@ -416,20 +412,15 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
   .fl-status-strip > * { flex: 1 1 30%; }
 }
 
-/* ---- >=1600px wide / 2K / 4K: centered, compact canvas -----------------
-   The canvas still fills the viewport right of the sidebar with a uniform
-   24px inset, but the dashboard itself is centered with a 1520px cap so
-   6-port busbars, the traffic curve and the segmented light bars never
-   stretch apart on 2K/4K screens. */
+/* ---- >=1600px wide / 2K / 4K: full-bleed inside the 1680px shell -------
+   Neither the canvas nor #flux-dashboard adds an outer gutter or a width
+   cap: the upper band and lower console both meet the sidebar divider and
+   the shell's right edge.  Only the three-column track sizing is adapted. */
 @media (min-width: 1600px) {
   .fl-content.main-content {
-    width: 100%; max-width: 100%;
-    margin: 0; padding: 12px 24px 0;
+    width: 100%; max-width: none;
+    margin: 0; padding: 0;
     box-sizing: border-box;
-  }
-  #flux-dashboard { max-width: 1520px; margin-left: auto; margin-right: auto; }
-  .fl-status-strip {
-    padding-left: 0; padding-right: 0;
   }
   .fl-grid-telemetry {
     grid-template-columns: minmax(0, 1fr) minmax(260px, 320px) minmax(260px, 320px);

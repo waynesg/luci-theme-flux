@@ -791,28 +791,24 @@ html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):n
 }
 
 /* ---- v3.9.123 · EDGE-TO-EDGE main content ------------------------------
-   No max-width, no outer margins and NO horizontal padding: the core panel
-   starts on the sidebar divider and ends on the viewport's right edge.
-   Only the KPI strip keeps its own 14px horizontal inset. */
+   No max-width, no outer margins and NO padding at all: the upper band and
+   the lower console both start on the sidebar divider and end on the shell's
+   right edge.  Each half owns its own inner padding instead. */
 .fl-content.main-content {
   width: 100%; max-width: none;
   margin-left: 0; margin-right: 0;
-  padding: 12px 0 0 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
-/* status strip: the floating KPI bar.  It has NO divider of its own — the
-   12px breathing gap below it is the only separation from the core panel.
-   The canvas itself is edge-to-edge, so the strip owns its 14px insets. */
+/* Upper half: floating KPI cards on a soft tinted band, with its own
+   16px 20px inset and one full-bleed 1px hairline separating it from the
+   edge-to-edge lower console.  The band paints in --bg-strip so the gap
+   under the cards reads identically in light and dark mode. */
 .fl-status-strip {
   display: flex; align-items: stretch; gap: 10px;
-  /* v3.9.138 — the 14px breathing gap below the KPI cards is carried by the
-     strip's OWN padding-bottom, so it always paints in the strip background
-     colour (light #f8f9fa / dark #0a0e16).  A margin on .fl-dashboard-core
-     could not do this: in light mode the panel and the gap were both pure
-     white, so the gap was geometrically present but visually invisible. */
-  margin: 0; padding: 0 14px 14px;
-  border-bottom: 0;
+  margin: 0; padding: 16px 20px;
+  border-bottom: 1px solid var(--panel-seam);
   background: var(--bg-strip);
 }
 /* All strip children are equal-width KPI cards; no trailing action button. */
@@ -995,20 +991,15 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
   .fl-status-strip > * { flex: 1 1 30%; }
 }
 
-/* ---- >=1600px wide / 2K / 4K: centered, compact canvas -----------------
-   The canvas still fills the viewport right of the sidebar with a uniform
-   24px inset, but the dashboard itself is centered with a 1520px cap so
-   6-port busbars, the traffic curve and the segmented light bars never
-   stretch apart on 2K/4K screens. */
+/* ---- >=1600px wide / 2K / 4K: full-bleed inside the 1680px shell -------
+   Neither the canvas nor #flux-dashboard adds an outer gutter or a width
+   cap: the upper band and lower console both meet the sidebar divider and
+   the shell's right edge.  Only the three-column track sizing is adapted. */
 @media (min-width: 1600px) {
   .fl-content.main-content {
-    width: 100%; max-width: 100%;
-    margin: 0; padding: 12px 24px 0;
+    width: 100%; max-width: none;
+    margin: 0; padding: 0;
     box-sizing: border-box;
-  }
-  #flux-dashboard { max-width: 1520px; margin-left: auto; margin-right: auto; }
-  .fl-status-strip {
-    padding-left: 0; padding-right: 0;
   }
   .fl-grid-telemetry {
     grid-template-columns: minmax(0, 1fr) minmax(260px, 320px) minmax(260px, 320px);
@@ -1129,8 +1120,8 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
    traffic chart below simply takes whatever vertical space is left. */
 .kpi-strip {
   display: flex; flex-direction: column; gap: 12px;
-  margin: 0; padding: 14px 24px;
-  border-bottom: 1px solid var(--grid-line);
+  margin: 0; padding: 16px 20px;
+  border-bottom: 1px solid var(--panel-seam);
   background: var(--bg-strip);
   transition: padding .28s ease, background-color .28s ease, border-color .28s ease;
 }
@@ -1154,8 +1145,8 @@ html[data-mode="dark"] .fl-seg { color: #94a3b8; }
   flex: 1 1 0;
   min-width: 0;
 }
-.kpi-strip[data-card-style="compact"]  { padding: 10px 24px; }
-.kpi-strip[data-card-style="detailed"] { padding: 14px 24px; }
+.kpi-strip[data-card-style="compact"]  { padding: 16px 20px; }
+.kpi-strip[data-card-style="detailed"] { padding: 16px 20px; }
 
 /* Responsive downgrade: wrap at 3-per-row (tablet) / 2-per-row (phone),
    while flex-grow still stretches the last partial row to full width. */
@@ -1496,7 +1487,6 @@ html[data-mode="dark"] .kpi-ring-track { stroke: rgba(255, 255, 255, .08); }
   }
   .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"]) {
     display: flex; flex-direction: column; gap: 12px;
-    padding-left: 0; padding-right: 0;
   }
   .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"]) .kpi-row-top,
   .kpi-strip[data-kpi-mode]:not([data-card-style="aggregate"])[data-rows="2"] .kpi-row-bottom {
@@ -2781,7 +2771,7 @@ html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); co
    ============================================================ */
 
 .kpi-strip[data-card-style="aggregate"] {
-  padding: 10px 24px;
+  padding: 16px 20px;
 }
 /* The classic compact/detailed Flex rows are hidden whenever the aggregate
    template owns the strip, including at >=1600px bridge rules. */
@@ -3237,11 +3227,7 @@ html[data-mode="dark"] {
 .fl-agg-seg-badge { font-size: 9.5px; padding: 1px 6px; }
 
 /* ---- Breakpoints: no horizontal overflow at 1440 / 1920 ---------- */
-@media (min-width: 1600px) {
-  .kpi-strip[data-card-style="aggregate"] { padding: 10px 20px; }
-}
 @media (min-width: 1200px) and (max-width: 1499px) {
-  .kpi-strip[data-card-style="aggregate"] { padding-left: 16px; padding-right: 16px; }
   .fl-agg-main-row {
     grid-template-columns: minmax(0, 2.4fr) repeat(4, minmax(0, 1fr));
     gap: 10px;
@@ -6011,3 +5997,44 @@ html[data-mode="dark"] {
 }
 .fl-nav-item.is-active > svg, .fl-nav-item.active > svg { color: var(--theme-primary) !important; }
 .fl-nav-item.is-active > span, .fl-nav-item.active > span { color: var(--nav-active-fg) !important; }
+
+
+/* ---- 10-outer-shell.css ---- */
+/* ============================================================
+   Ultra-wide outer frame centering (>1680px only)
+
+   Scope is strictly the outermost shell: sidebar + main content + header
+   move together as one 1680px plate.  No internal component width, column
+   ratio, padding, font size or SVG chart rule is altered here.
+   ============================================================ */
+@media (min-width: 1681px) {
+  /* One step deeper than the canvas so the centered frame separates
+     cleanly from the extra screen real estate on both modes. */
+  html, body {
+    background: #eef1f6;
+  }
+  html[data-mode="dark"],
+  html[data-mode="dark"] body {
+    background: #06090f;
+  }
+
+  /* The whole page frame (sidebar + main) is centered as a single unit;
+     .fl-main / .fl-content.main-content keep their original full width. */
+  .fl-shell {
+    max-width: 1680px;
+    width: 100%;
+    margin: 0 auto;
+    border-left: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  /* Header stays within the same 1680px frame: brand hugs the sidebar edge,
+     right-hand icons align with the dashboard's right edge.  No auto margin
+     here — .fl-header is a column-flex item and auto margins would shrink it
+     to its intrinsic content width instead of stretching to the frame. */
+  .fl-header {
+    width: 100%;
+    max-width: 1680px;
+    margin: 0;
+  }
+}
