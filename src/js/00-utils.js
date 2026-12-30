@@ -12,8 +12,26 @@ window.Flux = window.Flux || {};
 if (typeof window._ !== 'function') {
   window._ = function (s) { return s; };
 }
+/* Built-in English strings for notification-panel msgids added after the
+   compiled .lmo catalogs: LuCI's window._() returns the msgid verbatim when
+   a key is absent from TR, so fill only those gaps without touching the
+   router's translation files. */
+const FLUX_I18N_EN = {
+  '通知': 'Notifications',
+  '全部标为已读': 'Mark all as read',
+  '刚刚': 'Just now',
+  '%d 分钟前': '%dm ago',
+  '%d 小时前': '%dh ago',
+  '%d 天前': '%dd ago',
+  '异常时在顶栏铃铛显示角标与浏览器标题提示': 'Show a bell badge in the top bar and browser title on issues'
+};
 window.Flux._ = function (s) {
-  return (typeof window._ === 'function') ? window._(s) : s;
+  const t = (typeof window._ === 'function') ? window._(s) : s;
+  if (t !== s) return t;
+  const lang = (document.documentElement && document.documentElement.getAttribute('lang')) || '';
+  if (/^en/i.test(lang) && Object.prototype.hasOwnProperty.call(FLUX_I18N_EN, s))
+    return FLUX_I18N_EN[s];
+  return s;
 };
 /* v3.9.175 — Fill %s / %d placeholders in a translated template.  Every
    dynamic sentence uses ONE complete msgid, so the English translation owns
@@ -155,6 +173,8 @@ window.Flux.accentContrast = function (hex) {
     moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
     auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>',
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+    /* Linear bell — matches the 24x24 / 1.75px stroke topbar icon set. */
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
     devices: '<rect x="3" y="5" width="13" height="10" rx="2"/><path d="M7 19h6M16 9h2a3 3 0 0 1 3 3v7"/><rect x="17" y="14" width="5" height="7" rx="1"/>',
     desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
     laptop: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/>',
@@ -926,3 +946,4 @@ window.Flux.accentContrast = function (hex) {
     };
   })();
 })(window.Flux);
+

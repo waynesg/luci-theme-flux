@@ -1301,3 +1301,150 @@ msgstr ""
 
 msgid "固件"
 msgstr ""
+
+msgid "%d 分钟前"
+msgstr ""
+
+msgid "%d 天前"
+msgstr ""
+
+msgid "%d 小时前"
+msgstr ""
+
+msgid "%d 项需要关注"
+msgstr ""
+
+msgid "%s 信号 %sdBm 已持续偏弱，预计掉线"
+msgstr ""
+
+msgid "%s 协商从 %s 降为 %s，检查网线/对端设备"
+msgstr ""
+
+msgid "%s 由全双工降为半双工，检查网线/对端设备"
+msgstr ""
+
+msgid "AP 接入"
+msgstr ""
+
+msgid "CGNAT 状态提示"
+msgstr ""
+
+msgid "CPU 温度 %s°C 偏高，注意散热"
+msgstr ""
+
+msgid "CPU 温度 %s°C 过高，可能触发降频或关机"
+msgstr ""
+
+msgid "DNS 解析失败，网址无法打开"
+msgstr ""
+
+msgid "IPv6 未就绪提示"
+msgstr ""
+
+msgid "IPv6 未就绪，部分站点可能仅走 IPv4"
+msgstr ""
+
+msgid "WAN 已断线，设备无法访问外网"
+msgstr ""
+
+msgid "一台无线设备"
+msgstr ""
+
+msgid "一般"
+msgstr ""
+
+msgid "严重"
+msgstr ""
+
+msgid "优秀"
+msgstr ""
+
+msgid "信号未知"
+msgstr ""
+
+msgid "健康提醒"
+msgstr ""
+
+msgid "全部标为已读"
+msgstr ""
+
+msgid "全部正常 · 网关延迟 %sms · CPU %s°C"
+msgstr ""
+
+msgid "刚刚"
+msgstr ""
+
+msgid "外部 AP · 无射频数据"
+msgstr ""
+
+msgid "存储已用 %s%，可能影响日志与配置保存"
+msgstr ""
+
+msgid "已忽略的提醒"
+msgstr ""
+
+msgid "异常时在顶栏铃铛显示角标与浏览器标题提示"
+msgstr ""
+
+msgid "弱信号提醒"
+msgstr ""
+
+msgid "当前为 CGNAT 内网出口，端口映射与远程访问受限"
+msgstr ""
+
+msgid "忽略24小时"
+msgstr ""
+
+msgid "恢复"
+msgstr ""
+
+msgid "提示"
+msgstr ""
+
+msgid "无线设备"
+msgstr ""
+
+msgid "暂无已忽略的提醒"
+msgstr ""
+
+msgid "有线 %sM"
+msgstr ""
+
+msgid "未知速率"
+msgstr ""
+
+msgid "查看"
+msgstr ""
+
+msgid "知道了"
+msgstr ""
+
+msgid "离线设备不评分"
+msgstr ""
+
+msgid "网关延迟持续 %sms，游戏和视频通话可能卡顿"
+msgstr ""
+
+msgid "网口协商异动提醒"
+msgstr ""
+
+msgid "网口降为 %sM"
+msgstr ""
+
+msgid "良好"
+msgstr ""
+
+msgid "警告"
+msgstr ""
+
+msgid "较差"
+msgstr ""
+
+msgid "连接数已达上限的 %s%，新连接可能变慢"
+msgstr ""
+
+msgid "通知"
+msgstr ""
+
+msgid "链路质量"
+msgstr ""

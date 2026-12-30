@@ -2413,23 +2413,32 @@ body.flux-luci .fl-panel-title > span:not([class]) { min-width: 0; overflow: hid
   body.flux-luci .fl-client-row {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) auto auto !important;
-    grid-template-areas: "dev dev access" "rx tx total" !important;
+    grid-template-areas: "dev dev access" "rx tx total" "lq lq lq" !important;
     align-items: center !important; column-gap: 8px !important; row-gap: 5px !important; padding: 9px 8px !important;
   }
   body.flux-luci .fl-client-row > .fl-dev-cell { grid-area: dev !important; }
-  /* MAC + uptime are desktop-only and collapse on phone cards; rx/tx are
-     children 4/5 in [dev, mac, access, rx, tx, total, uptime]. */
+  /* MAC + uptime are desktop-only and collapse on phone cards; link quality
+     takes its own full-width bottom row labelled 链路质量 / Link Quality. */
   body.flux-luci .fl-client-row > .fl-mac-cell,
   body.flux-luci .fl-client-row > .fl-uptime-cell { display: none !important; }
   body.flux-luci .fl-client-row > .fl-access-cell { grid-area: access !important; justify-self: end !important; }
-  body.flux-luci .fl-client-row > .fl-rate-cell:nth-child(4) { grid-area: rx !important; justify-self: end !important; }
-  body.flux-luci .fl-client-row > .fl-rate-cell:nth-child(5) { grid-area: tx !important; justify-self: end !important; }
+  body.flux-luci .fl-client-row > .fl-rate-cell.fl-rx-cell { grid-area: rx !important; justify-self: end !important; }
+  body.flux-luci .fl-client-row > .fl-rate-cell.fl-tx-cell { grid-area: tx !important; justify-self: end !important; }
   body.flux-luci .fl-client-row > .fl-today { grid-area: total !important; justify-self: end !important; }
+  body.flux-luci .fl-client-row > .fl-lq-cell {
+    grid-area: lq !important; justify-self: start !important; width: 100% !important;
+    padding-top: 3px !important; border-top: 1px dashed var(--grid-line) !important;
+  }
+  body.flux-luci .fl-client-row > .fl-lq-cell .fl-lq-top { justify-content: flex-start !important; }
+  body.flux-luci .fl-lq-mob-label {
+    display: inline !important; font-size: 10px !important;
+    font-weight: 500 !important; color: var(--faint) !important;
+  }
   body.flux-luci .fl-client-row .fl-rate-cell .fl-spark { display: none !important; }
-  body.flux-luci .fl-client-row > .fl-rate-cell:nth-child(4)::before { content: "↓ " !important; color: var(--rate-rx, #06b6d4) !important; }
-  body.flux-luci .fl-client-row > .fl-rate-cell:nth-child(5)::before { content: "↑ " !important; color: var(--rate-tx, #8b5cf6) !important; }
-  body.flux-luci .fl-client-row > .fl-rate-cell.is-idle:nth-child(4)::before,
-  body.flux-luci .fl-client-row > .fl-rate-cell.is-idle:nth-child(5)::before { color: var(--offline-ink) !important; }
+  body.flux-luci .fl-client-row > .fl-rate-cell.fl-rx-cell::before { content: "↓ " !important; color: var(--rate-rx, #06b6d4) !important; }
+  body.flux-luci .fl-client-row > .fl-rate-cell.fl-tx-cell::before { content: "↑ " !important; color: var(--rate-tx, #8b5cf6) !important; }
+  body.flux-luci .fl-client-row > .fl-rate-cell.is-idle.fl-rx-cell::before,
+  body.flux-luci .fl-client-row > .fl-rate-cell.is-idle.fl-tx-cell::before { color: var(--offline-ink) !important; }
   body.flux-luci .fl-client-row .fl-rate-cell span,
   body.flux-luci .fl-client-row .fl-today { font-size: 11px !important; }
   body.flux-luci .fl-dev-docker-tag {
@@ -2671,8 +2680,8 @@ body.flux-luci .fl-client-row.is-offline .fl-rate-cell .rx,
 body.flux-luci .fl-client-row.is-offline .fl-rate-cell .tx,
 body.flux-luci .fl-client-row .fl-rate-cell.is-idle .rx,
 body.flux-luci .fl-client-row .fl-rate-cell.is-idle .tx { color: var(--offline-ink) !important; }
-body.flux-luci .fl-client-row.is-offline > .fl-rate-cell:nth-child(4)::before,
-body.flux-luci .fl-client-row.is-offline > .fl-rate-cell:nth-child(5)::before { color: var(--offline-ink) !important; }
+body.flux-luci .fl-client-row.is-offline > .fl-rate-cell.fl-rx-cell::before,
+body.flux-luci .fl-client-row.is-offline > .fl-rate-cell.fl-tx-cell::before { color: var(--offline-ink) !important; }
 body.flux-luci .fl-client-row.is-offline .fl-spark.is-flat,
 body.flux-luci .fl-client-row .fl-rate-cell.is-idle .fl-spark.is-flat { opacity: 1 !important; }
 body.flux-luci .fl-client-row.is-offline .fl-spark:not(.is-flat) path {
@@ -2890,13 +2899,24 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
    No outer gutter on the canvas or #flux-dashboard: the upper KPI band owns
    its 16px 20px inset and the lower console meets both shell edges flush. */
 /* Narrow desktop/laptop: MAC stays a dedicated column; scroll the table
-   horizontally rather than clipping when 6 tracks exceed the pane. */
+   horizontally rather than clipping when 7 tracks exceed the pane. */
 @media (min-width: 769px) and (max-width: 1180px) {
   body.flux-luci .fl-clients .fl-table { overflow-x: auto !important; }
   body.flux-luci .fl-clients .fl-tr {
-    min-width: 720px !important;
-    grid-template-columns: minmax(180px, 1.8fr) 184px 110px minmax(125px, 1.2fr) minmax(125px, 1.2fr) 90px !important;
+    min-width: 980px !important;
+    grid-template-columns:
+      minmax(164px, 185px) minmax(146px, 152px) 100px minmax(152px, 1.15fr)
+      minmax(125px, 1.1fr) minmax(125px, 1.1fr) 88px !important;
+    gap: 8px !important;
   }
+}
+@media (min-width: 769px) and (max-width: 1023px) {
+  body.flux-luci .fl-clients .fl-tr {
+    grid-template-columns:
+      minmax(140px, 185px) minmax(90px, 1fr) minmax(152px, 1.15fr)
+      minmax(96px, 1.1fr) minmax(96px, 1.1fr) minmax(68px, .75fr) !important;
+  }
+  body.flux-luci .fl-clients .fl-tr > .fl-mac-cell { display: none !important; }
 }
 
 @media (min-width: 1600px) {
@@ -2941,20 +2961,27 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
     grid-template-columns: 1fr !important;
     align-items: stretch !important;
   }
-  /* Client table — 7 tracks: device (240-460px) · MAC · access · download
-     · upload · today total · uptime (last).  Fixed px so rows never drift,
-     14px gap, right-aligned total + uptime, sparklines capped at 110px. */
+  /* Client table — 8 tracks: device (164-185px) · MAC · access · link quality
+     · download · upload · today total · uptime.  The device column is capped
+     so no wide blank gutter opens before MAC; freed width is shared evenly by
+     the remaining flexible tracks. */
   body.flux-luci[data-page="admin-dashboard"] .fl-clients .fl-tr {
-    grid-template-columns: minmax(240px, 460px) 184px 150px 196px 190px 100px 92px !important;
-    justify-content: space-between !important;
-    gap: 14px !important;
+    grid-template-columns:
+      minmax(164px, 185px) minmax(146px, 152px) minmax(104px, 1fr) minmax(152px, 1.15fr)
+      minmax(128px, 1.1fr) minmax(128px, 1.1fr) minmax(88px, .75fr) minmax(76px, 82px) !important;
+    justify-content: stretch !important;
+    gap: 10px !important;
   }
   body.flux-luci[data-page="admin-dashboard"] .fl-clients .fl-tr > .fl-uptime-cell {
     display: block !important;
   }
+  body.flux-luci[data-page="admin-dashboard"] .fl-clients .fl-tr > .fl-td {
+    padding-left: 4px !important; padding-right: 4px !important;
+  }
+  body.flux-luci[data-page="admin-dashboard"] .fl-clients .fl-rate-cell { gap: 7px !important; }
   body.flux-luci[data-page="admin-dashboard"] .fl-clients .fl-rate-cell .fl-spark {
-    width: 110px !important; flex: 0 1 110px !important;
-    min-width: 48px !important; max-width: 110px !important;
+    width: 78px !important; flex: 0 1 78px !important;
+    min-width: 44px !important; max-width: 78px !important;
   }
   /* Open Grid hardware cells: left RJ45 face + right 4-row segmented bars.
      Equal height comes from .fl-hw-split grid stretch; 0 gap, 1px seam. */

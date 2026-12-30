@@ -314,6 +314,9 @@
     mount.id = 'flux-dashboard';
 
     F.initTopbar(mount);
+    /* Topbar notification bell reads the same snapshot and refreshes on
+       flux:tick / flux:health; no element is added to the dashboard flow. */
+    if (F.HealthAlerts) F.HealthAlerts.mount(mount);
 
     /* v3.9.115 — the five work modules live inside ONE continuous instrument
        panel.  The wrapper owns the 12px outer radius, the 1px hairline frame
@@ -383,3 +386,4 @@
 
   document.addEventListener('DOMContentLoaded', boot);
 })(window.Flux);
+

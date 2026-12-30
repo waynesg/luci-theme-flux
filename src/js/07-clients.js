@@ -3,7 +3,7 @@
   'use strict';
 
   let tbody, tabs, panel, flowHead, range7Btn, acctWarn, selectedId = null, drawerTrend = 'live';
-  let footerEl = null, footCount = null, footRate = null, footToday = null;
+  let footerEl = null, footCount = null, footRate = null;
   const REPO_URL = 'https://github.com/waynesg/luci-theme-flux';
   /* Default 10-device page.  listExpanded is panel-lifetime state: routine
      1s ticks, tab/range switches and search filtering never reset it. */
@@ -176,6 +176,7 @@
     if (/^(br-lan|br[0-9]|eth[0-9]|lan[0-9])/.test(iface)) return false;
     return c.wireless === true;
   }
+  F.isWirelessClient = isWirelessClient;
 
   /* One authoritative icon name per client: manual profile > auto-detect. */
   function clientIcon(c, s) {
@@ -259,14 +260,15 @@
 
     const table = F.el('div', 'fl-table');
     const th = F.el('div', 'fl-tr fl-th');
-    /* 7 columns: device · MAC (always on desktop/laptop) · access · download
-       · upload · today total · uptime (last).  Uptime hides below 1600px;
-       MAC + uptime hide on phone cards (<=768px), so header and rows always
-       collapse to the same visible tracks. */
+    /* 8 columns: device · MAC (desktop/laptop) · access · link quality ·
+       download · upload · today total · uptime (last).  Uptime hides below
+       1600px; MAC + uptime hide on phone cards (<=768px), so header and rows
+       always collapse to the same visible tracks. */
     const heads = [
       { label: F._('设备') },
       { label: F._('MAC 地址'), cls: 'fl-mac-cell' },
       { label: F._('接入方式') },
+      { label: F._('链路质量'), cls: 'fl-lq-cell' },
       { label: F._('下载') },
       { label: F._('上传') },
       { label: clientRange === '7d' ? F._('近 7 天流量') : F._('今日流量'), right: true, flow: true },
@@ -312,7 +314,7 @@
       const m = /(?:[?&])v=([0-9A-Za-z._-]+)/.exec(src);
       if (m && /flux\.js/i.test(src)) return m[1];
     }
-    return '1.2.3';
+    return '1.2.5';
   }
   F.themeVersion = themeVersion;
 
@@ -341,8 +343,7 @@
     const text = F.el('span', 'fl-footer-text');
     footCount = F.el('span', 'fl-footer-count');
     footRate = F.el('span', 'fl-footer-rate');
-    footToday = F.el('span', 'fl-footer-today');
-    F.add(text, [footCount, footRate, footToday]);
+    F.add(text, [footCount, footRate]);
     left.appendChild(text);
     /* Quiet brand slot doubles as the update check trigger: same low-key ink
        until a newer release is detected, then a minimal badge appears beside
@@ -396,15 +397,8 @@
     if (footCount.textContent !== shown) footCount.textContent = shown;
     const live = footerRateText();
     if (footRate.textContent !== live) footRate.textContent = live;
-    let today = '';
-    if (clientRange === 'today') {
-      let sum = 0;
-      (Array.isArray(s.clients) ? s.clients : []).forEach(c => {
-        if (c && c.online) sum += Number(c.today) || 0;
-      });
-      if (sum > 0) today = ' · ' + F.fmt(F._('今日合计 %s'), F.bytes(sum));
-    }
-    if (footToday.textContent !== today) footToday.textContent = today;
+    /* Daily total already lives in the top status band — do not repeat it
+       here; the footer shows only the rendered device count and refresh rate. */
   }
 
   /* v3.9.141 — compact wireless access badge.  Only used when hasWireless is
@@ -682,6 +676,7 @@
        every row rebuild its DOM and both SVGs on every 1s tick. */
     const sigOf = c => JSON.stringify([
       c.id, c.name, c.mac, c.ip, c.online, c.band, c.signal, c.rssi,
+      c.linkRate, c.portSpeed, c.port,
       clientRange, searchQuery && searching,
       selectedId === c.id, w ? [w.name, w.ssid] : null,
       F.Profiles && F.Profiles.primaryName ? F.Profiles.primaryName(c) : null,
@@ -912,18 +907,18 @@
          blue.  Idle direction cells carry `.is-idle` so CSS can de-noise the
          number and flat track for online devices too. */
       const rxIdle = !(c.rx > 0), txIdle = !(c.tx > 0);
-      const rxCell = F.el('div', 'fl-td fl-rate-cell' + (rxIdle ? ' is-idle' : ''));
+      const rxCell = F.el('div', 'fl-td fl-rate-cell fl-rx-cell' + (rxIdle ? ' is-idle' : ''));
       F.add(rxCell, [
         F.sparkline(F.RateHistory.chrono(c.rxSeries).slice(-F.RateHistory.N),
           rxIdle ? 'var(--offline-ink)' : 'var(--rate-rx)',
-          { width: 70, height: 20, flat: rxIdle, max: sparkMax }),
+          { width: 56, height: 20, flat: rxIdle, max: sparkMax }),
         F.el('span', 'mono rx', F.rate(c.rx))
       ]);
-      const txCell = F.el('div', 'fl-td fl-rate-cell' + (txIdle ? ' is-idle' : ''));
+      const txCell = F.el('div', 'fl-td fl-rate-cell fl-tx-cell' + (txIdle ? ' is-idle' : ''));
       F.add(txCell, [
         F.sparkline(F.RateHistory.chrono(c.txSeries).slice(-F.RateHistory.N),
           txIdle ? 'var(--offline-ink)' : 'var(--rate-tx)',
-          { width: 70, height: 20, flat: txIdle, max: sparkMax }),
+          { width: 56, height: 20, flat: txIdle, max: sparkMax }),
         F.el('span', 'mono tx', F.rate(c.tx))
       ]);
 
@@ -932,7 +927,8 @@
          multiple of today — an offline device keeps its historical total. */
       const weekTotal = Number(c.week) || 0;
       total.textContent = F.bytes(clientRange === '7d' ? weekTotal : (Number(c.today) || 0));
-      F.add(row, [dev, macCell, access, rxCell, txCell, total, uptimeCell]);
+      const lqCell = F.LinkQuality ? F.LinkQuality.cell(c, F.snapshot()) : F.el('div', 'fl-td fl-lq-cell');
+      F.add(row, [dev, macCell, access, lqCell, rxCell, txCell, total, uptimeCell]);
       return row;
   }
 
@@ -1596,3 +1592,4 @@
   F.renderClients = renderTable;
   F.fitClients = fitClientRows;   // exposed for console/QA verification
 })(window.Flux);
+

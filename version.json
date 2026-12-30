@@ -1,6 +1,6 @@
 {
-  "version": "1.2.4",
+  "version": "1.2.5",
   "notes": "状态带去重补位为 6 项均衡指标并优化间距与垂直对齐（不改字体字号）；顶部实时流量卡改用 1 分钟均值、中段改为「流量趋势 / 历史遥测与周期统计」；锁定图表舞台高度与 1:1 动态 viewBox，消除周期切换抖动；优化品牌图标与中英文案。\nStatus band rebalanced to six unique metrics with even spacing and vertical centering (typography untouched); live traffic card now shows a 60-second average while peaks live exclusively in the \"Traffic Trends\" panel; fixed-height chart stage with 1:1 dynamic viewBox eliminates layout shift across time ranges; brand icons refined and bilingual strings updated.",
-  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.4/luci-theme-flux_1.2.4-r1_all.ipk",
-  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.4/luci-theme-flux-1.2.4-r1.apk"
+  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.5/luci-theme-flux_1.2.5-r1_all.ipk",
+  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.5/luci-theme-flux-1.2.5-r1.apk"
 }

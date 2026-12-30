@@ -398,7 +398,7 @@
       buildRows(ports, cols);
     }
     const seen = applyState(s);
-    if (metaEl) metaEl.textContent = seen ? (ports.filter(p => p.up).length + '/' + seen + ' ' + F._('已连')) : '';
+    if (metaEl) metaEl.textContent = seen ? F.fmt(F._('%d/%d 已连'), ports.filter(p => p.up).length, seen) : '';
   }
 
   function onResize() {
@@ -443,3 +443,4 @@
     document.addEventListener(F.Profiles ? F.Profiles.EVENT : 'flux:clientprofiles', update);
   };
 })(window.Flux);
+

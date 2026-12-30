@@ -476,16 +476,16 @@
   .fl-client-row > .fl-mac-cell,
   .fl-client-row > .fl-uptime-cell { display: none !important; }
   .fl-client-row > .fl-access-cell { grid-area: access !important; justify-self: end !important; }
-  .fl-client-row > .fl-rate-cell:nth-child(4) { grid-area: rx !important; justify-self: end !important; }
-  .fl-client-row > .fl-rate-cell:nth-child(5) { grid-area: tx !important; justify-self: end !important; }
+  .fl-client-row > .fl-rate-cell.fl-rx-cell { grid-area: rx !important; justify-self: end !important; }
+  .fl-client-row > .fl-rate-cell.fl-tx-cell { grid-area: tx !important; justify-self: end !important; }
   .fl-client-row > .fl-today { grid-area: total !important; justify-self: end !important; }
   /* Drop the micro sparklines on phones; keep only the numeric rate + arrow. */
   .fl-client-row .fl-rate-cell .fl-spark { display: none !important; }
   /* Direction glyphs so the three mono figures read unambiguously. */
-  .fl-client-row > .fl-rate-cell:nth-child(4)::before { content: "↓ "; color: var(--rate-rx, #06b6d4); }
-  .fl-client-row > .fl-rate-cell:nth-child(5)::before { content: "↑ "; color: var(--rate-tx, #8b5cf6); }
-  .fl-client-row > .fl-rate-cell.is-idle:nth-child(4)::before,
-  .fl-client-row > .fl-rate-cell.is-idle:nth-child(5)::before { color: var(--offline-ink); }
+  .fl-client-row > .fl-rate-cell.fl-rx-cell::before { content: "↓ "; color: var(--rate-rx, #06b6d4); }
+  .fl-client-row > .fl-rate-cell.fl-tx-cell::before { content: "↑ "; color: var(--rate-tx, #8b5cf6); }
+  .fl-client-row > .fl-rate-cell.is-idle.fl-rx-cell::before,
+  .fl-client-row > .fl-rate-cell.is-idle.fl-tx-cell::before { color: var(--offline-ink); }
   .fl-client-row .fl-rate-cell span,
   .fl-client-row .fl-today { font-size: 11px !important; }
 }
@@ -618,3 +618,4 @@
   body.flux-luci .fl-sidebar { transition: none !important; }
   .fl-nav-backdrop { transition: none !important; }
 }
+

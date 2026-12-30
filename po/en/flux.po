@@ -1637,3 +1637,150 @@ msgstr "Today"
 
 msgid "固件"
 msgstr "Firmware"
+
+msgid "%d 分钟前"
+msgstr "%dm ago"
+
+msgid "%d 天前"
+msgstr "%dd ago"
+
+msgid "%d 小时前"
+msgstr "%dh ago"
+
+msgid "%d 项需要关注"
+msgstr "%d need attention"
+
+msgid "%s 信号 %sdBm 已持续偏弱，预计掉线"
+msgstr "%s signal %sdBm has been weak and may drop"
+
+msgid "%s 协商从 %s 降为 %s，检查网线/对端设备"
+msgstr "%s negotiated down from %s to %s; check cable or peer device"
+
+msgid "%s 由全双工降为半双工，检查网线/对端设备"
+msgstr "%s dropped from full duplex to half duplex; check cable or peer device"
+
+msgid "AP 接入"
+msgstr "AP uplink"
+
+msgid "CGNAT 状态提示"
+msgstr "CGNAT status notice"
+
+msgid "CPU 温度 %s°C 偏高，注意散热"
+msgstr "CPU temperature %s°C is high; check cooling"
+
+msgid "CPU 温度 %s°C 过高，可能触发降频或关机"
+msgstr "CPU temperature %s°C is critical; may throttle or shut down"
+
+msgid "DNS 解析失败，网址无法打开"
+msgstr "DNS resolution failed; websites cannot be opened"
+
+msgid "IPv6 未就绪提示"
+msgstr "IPv6 not ready notice"
+
+msgid "IPv6 未就绪，部分站点可能仅走 IPv4"
+msgstr "IPv6 is not ready; some sites may fall back to IPv4"
+
+msgid "WAN 已断线，设备无法访问外网"
+msgstr "WAN is down; the device cannot reach the internet"
+
+msgid "一台无线设备"
+msgstr "1 wireless client"
+
+msgid "一般"
+msgstr "Fair"
+
+msgid "严重"
+msgstr "Critical"
+
+msgid "优秀"
+msgstr "Excellent"
+
+msgid "信号未知"
+msgstr "Signal unknown"
+
+msgid "健康提醒"
+msgstr "Health alerts"
+
+msgid "全部标为已读"
+msgstr "Mark all as read"
+
+msgid "全部正常 · 网关延迟 %sms · CPU %s°C"
+msgstr "All normal · Gateway latency %sms · CPU %s°C"
+
+msgid "刚刚"
+msgstr "Just now"
+
+msgid "外部 AP · 无射频数据"
+msgstr "External AP · no radio data"
+
+msgid "存储已用 %s%，可能影响日志与配置保存"
+msgstr "Storage %s% full; log and config saving may be affected"
+
+msgid "已忽略的提醒"
+msgstr "Ignored alerts"
+
+msgid "异常时在顶栏铃铛显示角标与浏览器标题提示"
+msgstr "Show a bell badge in the top bar and browser title on issues"
+
+msgid "弱信号提醒"
+msgstr "Weak signal alert"
+
+msgid "当前为 CGNAT 内网出口，端口映射与远程访问受限"
+msgstr "WAN is behind CGNAT; port forwarding and remote access are limited"
+
+msgid "忽略24小时"
+msgstr "Ignore for 24h"
+
+msgid "恢复"
+msgstr "Restore"
+
+msgid "提示"
+msgstr "Notice"
+
+msgid "无线设备"
+msgstr "Wireless client"
+
+msgid "暂无已忽略的提醒"
+msgstr "No ignored alerts"
+
+msgid "有线 %sM"
+msgstr "Wired %sM"
+
+msgid "未知速率"
+msgstr "Unknown rate"
+
+msgid "查看"
+msgstr "View"
+
+msgid "知道了"
+msgstr "Got it"
+
+msgid "离线设备不评分"
+msgstr "Offline devices are not scored"
+
+msgid "网关延迟持续 %sms，游戏和视频通话可能卡顿"
+msgstr "Gateway latency persists at %sms; gaming and calls may stutter"
+
+msgid "网口协商异动提醒"
+msgstr "Port negotiation change"
+
+msgid "网口降为 %sM"
+msgstr "Port downgraded to %sM"
+
+msgid "良好"
+msgstr "Good"
+
+msgid "警告"
+msgstr "Warning"
+
+msgid "较差"
+msgstr "Poor"
+
+msgid "连接数已达上限的 %s%，新连接可能变慢"
+msgstr "Connection count is at %s% of the limit; new connections may slow down"
+
+msgid "通知"
+msgstr "Notifications"
+
+msgid "链路质量"
+msgstr "Link quality"

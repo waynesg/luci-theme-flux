@@ -1216,6 +1216,50 @@
       }));
     fxField.classList.add('fl-set-loginfx-field');
     s2.appendChild(fxField);
+
+    /* Health alerts master switch + acknowledged / snoozed list (restore one
+       by one).  Persisted via F.HealthAlerts -> localStorage, never reset by
+       re-login or theme changes. */
+    if (F.HealthAlerts) {
+      var healthRow = fieldRow(F._('健康提醒'), F._('异常时在顶栏铃铛显示角标与浏览器标题提示'),
+        switchCtl('health', F.HealthAlerts.enabled, function (on) {
+          F.HealthAlerts.setEnabled(on);
+          renderHealthAck();
+        }));
+      s2.appendChild(healthRow);
+
+      var ackList = el('div', 'fl-set-health-list');
+      var ackField = stacked(F._('已忽略的提醒'), null, ackList);
+      s2.appendChild(ackField);
+
+      var renderHealthAck = function () {
+        ackList.textContent = '';
+        var items = F.HealthAlerts.dismissedList();
+        if (!items.length) {
+          ackList.appendChild(el('div', 'fl-set-health-empty', F._('暂无已忽略的提醒')));
+          return;
+        }
+        var active = F.HealthAlerts.all || [];
+        items.forEach(function (it) {
+          var found = active.filter(function (a) { return a.id === it.id; })[0];
+          var desc = found ? F.HealthAlerts.messageOf(found)
+            : (it.id.indexOf('port-') === 0 ? F._('网口协商异动提醒')
+              : (it.id.indexOf('weak-signal:') === 0 ? F._('弱信号提醒')
+                : (it.id === 'cgnat' ? F._('CGNAT 状态提示')
+                  : (it.id === 'ipv6-missing' ? F._('IPv6 未就绪提示') : it.id))));
+          var rowEl = el('div', 'fl-set-health-row');
+          var label = el('span', '', desc + (it.kind === 'snooze' ? ' · ' + F._('忽略24小时') : ''));
+          label.title = desc;
+          var btn = el('button', 'fl-set-health-restore', F._('恢复'));
+          btn.type = 'button';
+          btn.onclick = function () { F.HealthAlerts.restore(it.id); };
+          F.add(rowEl, [label, btn]);
+          ackList.appendChild(rowEl);
+        });
+      };
+      F.HealthAlerts.onDismissListChange(renderHealthAck);
+      renderHealthAck();
+    }
     scrollEl.appendChild(s2);
 
     /* ---- 03 字体与全局密度 -------------------------------------------- */
@@ -1362,6 +1406,7 @@
     if (!wrap) return;
     var w = wrap;
     wrap = null; scrollEl = null; cardsHost = null;
+    if (F.HealthAlerts) F.HealthAlerts.onDismissListChange(null);
     w.classList.remove('is-open');
     document.removeEventListener('keydown', onKey);
     setTimeout(function () { if (w.parentNode) w.remove(); }, 320);
@@ -1422,3 +1467,4 @@
   F.setPrimary = function (h) { setCustomColor('primary', h); };
   F.setSecondary = function (h) { setCustomColor('secondary', h); };
 })(window.Flux);
+

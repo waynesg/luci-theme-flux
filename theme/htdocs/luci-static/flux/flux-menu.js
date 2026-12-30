@@ -479,6 +479,11 @@
     lo.setAttribute('aria-label', '退出');
     lo.appendChild(icon('logout'));
     tools.appendChild(lo);
+
+    /* Notification bell: singleton inserted between the mode switch and
+       logout on every LuCI page; badge count comes from F.HealthAlerts. */
+    if (F.HealthAlerts && F.HealthAlerts.attachToTools)
+      F.HealthAlerts.attachToTools(tools);
   }
 
   /* Third-level pages keep LuCI's segmented tab bar. */

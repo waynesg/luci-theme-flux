@@ -94,7 +94,7 @@
         const d = new Date(now.getTime() - (6 - i) * 86400000);
         rx.push(Number(row.rxBytes != null ? row.rxBytes : row.rx) || 0);
         tx.push(Number(row.txBytes != null ? row.txBytes : row.tx) || 0);
-        labels.push(WD[d.getDay()]);
+        labels.push(F._(WD[d.getDay()]));
         dates.push(String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
       });
     } else {
@@ -109,7 +109,7 @@
         rx.push(avgRx * 1048576 * 86400 * 0.32 * shape * jitter);
         tx.push(avgTx * 1048576 * 86400 * 0.32 * shape *
           (0.8 + 0.25 * Math.abs(Math.sin(i * 1.7))));
-        labels.push(WD[d.getDay()]);
+        labels.push(F._(WD[d.getDay()]));
         dates.push(String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
       }
     }
@@ -972,3 +972,4 @@
     document.addEventListener('click', () => setTimeout(syncPrivacyViews, 0));
   };
 })(window.Flux);
+
