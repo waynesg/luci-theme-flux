@@ -13,7 +13,7 @@
 --   favicon.ico          16/32/48/64 PNG-compressed ICO
 --   favicon-16x16.png    small PNG fallback
 --   favicon-32x32.png    standard PNG fallback
---   apple-touch-icon.png 180x180 opaque PNG with safe-area inset
+--   apple-touch-icon.png 180x180 opaque PNG
 --   icon-rev             short hex token for cache busting
 --
 -- Pure Lua 5.1, zero dependencies (PNG uses stored DEFLATE blocks
@@ -305,7 +305,10 @@ local svg = string.format([[
 write_file(OUT .. "/flux-logo.svg", svg)
 write_file(OUT .. "/favicon-16x16.png", render_rgba(16, false, 0))
 write_file(OUT .. "/favicon-32x32.png", render_rgba(32, false, 0))
-write_file(OUT .. "/apple-touch-icon.png", render_rgba(180, true, 0.4))
+-- Keep the exact same 24x24 crosshair scale as favicon.ico so iOS Chrome's
+-- recent-tab tiles show the same mark size as desktop / legacy ICO icons.
+-- The 8% margin already built into the geometry stays inside iOS's rounded mask.
+write_file(OUT .. "/apple-touch-icon.png", render_rgba(180, true, 0))
 
 local ico_sizes = { 16, 32, 48, 64 }
 local pngs = {}
@@ -323,9 +326,11 @@ end
 write_file(OUT .. "/favicon.ico", u16(0) .. u16(1) .. u16(#ico_sizes)
 	.. table.concat(ico_dir) .. table.concat(ico_blobs))
 
--- Cache-busting token: changes whenever the effective colour pair changes,
--- so iOS Safari / Chrome for iOS refetch apple-touch-icon.png immediately.
-local rev = string.format("%08x", crc32(primary .. ":" .. secondary) % 0x7FFFFFFF)
+-- Cache-busting token: changes whenever the colour pair OR rendering geometry
+-- changes, so iOS Safari / Chrome for iOS refetch apple-touch-icon.png.
+-- Bump GEN_REV whenever the rasterisation code changes.
+local GEN_REV = "2"
+local rev = string.format("%08x", crc32(GEN_REV .. ":" .. primary .. ":" .. secondary) % 0x7FFFFFFF)
 write_file(OUT .. "/icon-rev", rev .. "\n")
 
 print("flux icons: " .. primary .. " -> " .. secondary .. " (rev " .. rev .. ")")
