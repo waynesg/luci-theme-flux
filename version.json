@@ -1,6 +1,6 @@
 {
-  "version": "1.2.3",
-  "notes": "初装默认设置统一为聚合布局、自动外观、青蓝+靛紫配色、登录页特效与光纤数据流、Orbitron 航天字体、标准字号与 1s 刷新；加固 /etc/config/flux 持久化：conffiles 保护、uci-defaults 逐项缺省补全不覆盖用户值、sysupgrade.conf 幂等注册、服务端注入 UCI 为唯一事实来源。\nFirst-install defaults are now Aggregate layout, Auto appearance, cyan-blue + indigo preset, login pulse with fiber stream, Orbitron typography, standard 1.0x scale and 1s refresh; /etc/config/flux persistence is hardened with conffiles, fill-only uci-defaults, idempotent sysupgrade.conf registration and server-injected UCI as the single source of truth.",
-  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.3/luci-theme-flux_1.2.3-r1_all.ipk",
-  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.3/luci-theme-flux-1.2.3-r1.apk"
+  "version": "1.2.4",
+  "notes": "状态带去重补位为 6 项均衡指标并优化间距与垂直对齐（不改字体字号）；顶部实时流量卡改用 1 分钟均值、中段改为「流量趋势 / 历史遥测与周期统计」；锁定图表舞台高度与 1:1 动态 viewBox，消除周期切换抖动；优化品牌图标与中英文案。\nStatus band rebalanced to six unique metrics with even spacing and vertical centering (typography untouched); live traffic card now shows a 60-second average while peaks live exclusively in the \"Traffic Trends\" panel; fixed-height chart stage with 1:1 dynamic viewBox eliminates layout shift across time ranges; brand icons refined and bilingual strings updated.",
+  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.4/luci-theme-flux_1.2.4-r1_all.ipk",
+  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.4/luci-theme-flux-1.2.4-r1.apk"
 }

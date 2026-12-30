@@ -410,10 +410,10 @@ msgstr ""
 msgid "实时流量刷新频率"
 msgstr ""
 
-msgid "实时流量监控"
+msgid "流量趋势"
 msgstr ""
 
-msgid "实时流量遥测"
+msgid "历史遥测与周期统计"
 msgstr ""
 
 msgid "实时温度"
@@ -444,6 +444,9 @@ msgid "峰值上传："
 msgstr ""
 
 msgid "峰值下载："
+msgstr ""
+
+msgid "1 分钟均值 %s"
 msgstr ""
 
 msgid "已为 %s 绑定静态地址 %s"
@@ -1294,4 +1297,7 @@ msgid "外观模式"
 msgstr ""
 
 msgid "今日流量合计"
+msgstr ""
+
+msgid "固件"
 msgstr ""

@@ -119,7 +119,10 @@ if [ -r /etc/config/flux_telemetry ]; then
 	case "$_tw" in ''|*[!0-9]*) ;; *) [ "$_tw" -gt 0 ] && TEMP_WARN=$_tw ;; esac
 fi
 
-printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS" --arg lanip "$LAN_IP" --argjson tempwarn "$TEMP_WARN" '
+# Real running kernel release for the status band's firmware/kernel summary.
+KERNEL=$(cat /proc/sys/kernel/osrelease 2>/dev/null || uname -r 2>/dev/null || true)
+
+printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS" --arg lanip "$LAN_IP" --argjson tempwarn "$TEMP_WARN" --arg kernel "$KERNEL" '
   def num: if . == null then 0 elif (type=="number") then . elif (type=="string") then (tonumber? // 0) else 0 end;
   def ver_of: (. // "") | split(" ") | (.[1] // "") | split("-") | .[0];
   . as $s
@@ -150,6 +153,7 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
         hostname: $host,
         model: ($board.model // "OpenWrt Device"),
         version: $ver,
+        kernel: ($kernel // ""),
         arch: (if (($board.model // "") | contains("x86")) then "Intel x86_64" else ($board.model // "Unknown") end),
         cores: $cores
       },

@@ -4,6 +4,7 @@
 
   let areaChart, todayChart, weekChart, elRxPeak, elTxPeak, elSummary, trafficSec;
   let txMiniEl, txScaleArea, txScaleLine, elTxMiniVal;
+  let txSvgEl, chartWrapEl, txMiniSeries = [], chartResizeRO = null;
   let range = '15m', filter = 'both', refresh = true;
   let infoEls = {}, ifaceBody, ifacePill, ifacePillCount, ifaceSec;
   let ifaceDrawer = null, ifaceMask = null, ifaceDrawerBadge = null, ifaceDrawerBody = null;
@@ -124,6 +125,33 @@
     return F.rate(Math.max.apply(null, series) * 1048576);
   }
 
+  /* Keep the SVG viewBox 1:1 with the live CSS pixel box after every stage
+     or viewport resize.  No preserveAspectRatio="none" stretching anywhere. */
+  function drawTxMini(w) {
+    if (!txScaleLine || !txScaleArea || !txMiniSeries) return;
+    const G = F.ChartGeom;
+    const txMax = Math.max(0.01, Math.max.apply(null, txMiniSeries.concat([0])) * 1.05);
+    const pts = G.buildSeries(txMiniSeries, txMax, Math.round(w), 26, { l: 66, r: 8, t: 4, b: 4 });
+    const d = pts.length ? G.smoothPath(pts) : '';
+    txScaleLine.setAttribute('d', d);
+    txScaleArea.setAttribute('d', d && pts.length > 1
+      ? `${d}L${pts[pts.length - 1][0]} 26L${pts[0][0]} 26Z` : '');
+  }
+
+  function syncChartSize() {
+    if (!chartWrapEl || !areaChart || !todayChart || !weekChart) return;
+    const w = chartWrapEl.clientWidth, h = chartWrapEl.clientHeight;
+    if (w < 40 || h < 40) return;
+    areaChart.resize(w, h); todayChart.resize(w, h); weekChart.resize(w, h);
+    if (txMiniEl && !txMiniEl.hidden && txSvgEl) {
+      const tw = txSvgEl.clientWidth || w;
+      if (tw < 40) return;
+      txSvgEl.setAttribute('viewBox', '0 0 ' + Math.round(tw) + ' 26');
+      txSvgEl.removeAttribute('preserveAspectRatio');
+      drawTxMini(tw);
+    }
+  }
+
   function trafficPanel() {
     const sec = F.el('section', 'fl-panel fl-traffic');
     const head = F.el('div', 'fl-panel-head');
@@ -131,8 +159,8 @@
       F.add(F.el('div', 'fl-panel-title'), [
         F.icon('activity', 'fl-title-ico'),
         F.add(F.el('div', 'fl-panel-title-stack'), [
-          F.el('strong', '', F._('实时流量监控')),
-          F.el('span', 'fl-panel-sub', F._('实时流量遥测'))
+          F.el('strong', '', F._('流量趋势')),
+          F.el('span', 'fl-panel-sub', F._('历史遥测与周期统计'))
         ])
       ])
     ]);
@@ -178,20 +206,21 @@
     /* 15 分钟 -> live dual area waves (untouched);
        今天 -> smooth 24h area + peak envelope; 7 天 -> stacked capsule bars. */
     trafficSec = sec;
+    const stage = F.el('div', 'fl-chart-stage');
     const wrap = F.el('div', 'fl-chart-wrap');
+    chartWrapEl = wrap;
     /* Render-layer softening + eased axis + live endpoint dot; raw snapshot
        rates and the 1s refresh cadence stay untouched. */
-    /* 264-unit viewBox + 176px CSS height keeps the exact 0.667 axis-text
-       scale while removing 24px of vertical dead space from the row. */
+    /* 1:1 pixel viewBox synced to the stage by ResizeObserver on every switch. */
     areaChart = F.AreaChart({
-      width: 1000, height: 264, max: 128,
+      width: 716, height: 178, max: 128,
       easeMax: true, soften: true, liveDot: true
     });
-    todayChart = F.TodayChart({ width: 1000, height: 264, max: 128, wrap: wrap });
-    weekChart = F.WeekChart({ width: 1000, height: 264, max: 1, wrap: wrap });
+    todayChart = F.TodayChart({ width: 716, height: 220, max: 128, wrap: wrap });
+    weekChart = F.WeekChart({ width: 716, height: 220, max: 1, wrap: wrap });
     areaChart.el.classList.add('is-active');
     F.add(wrap, [areaChart.el, todayChart.el, weekChart.el]);
-    sec.appendChild(wrap);
+    stage.appendChild(wrap);
 
     /* Upload-only subordinate strip directly beneath the main chart: full
        width and the exact same [92, 990] x-axis window so its timestamps
@@ -203,9 +232,10 @@
     elTxMiniVal = F.el('span', 'mono fl-tx-scale-val');
     txHead.appendChild(elTxMiniVal);
     const txSvg = G.node('svg', {
-      viewBox: '0 0 1000 44', preserveAspectRatio: 'none',
+      viewBox: '0 0 716 26',
       class: 'fl-tx-scale-svg', 'aria-hidden': 'true'
     });
+    txSvgEl = txSvg;
     const defs = G.node('defs', {});
     const grad = G.node('linearGradient', {
       id: 'fl-tx-scale-grad', x1: 0, y1: 0, x2: 0, y2: 1
@@ -220,7 +250,8 @@
     });
     txSvg.appendChild(txScaleArea); txSvg.appendChild(txScaleLine);
     F.add(txMiniEl, [txHead, txSvg]);
-    sec.appendChild(txMiniEl);
+    stage.appendChild(txMiniEl);
+    sec.appendChild(stage);
 
     /* Legend + peaks share one compact row below the charts. */
     const foot = F.el('div', 'fl-chart-foot');
@@ -245,6 +276,13 @@
     sec.appendChild(foot);
     elSummary = F.el('div', 'fl-week-summary', '');
     sec.appendChild(elSummary);
+    if (typeof ResizeObserver === 'function') {
+      chartResizeRO = new ResizeObserver(() => syncChartSize());
+      chartResizeRO.observe(wrap);
+      chartResizeRO.observe(txMiniEl);
+    }
+    window.addEventListener('resize', syncChartSize, { passive: true });
+    requestAnimationFrame(syncChartSize);
     return sec;
   }
 
@@ -302,14 +340,9 @@
     elSummary.textContent = '';
     /* Upload-only scale strip, aligned to the main chart's [92, 990] window. */
     if (txScaleLine) {
-      const G = F.ChartGeom;
-      const txSeries = G.renderSmooth((s.traffic.tx || []).slice());
-      const txMax = Math.max(0.01, Math.max.apply(null, txSeries.concat([0])) * 1.05);
-      const pts = G.buildSeries(txSeries, txMax, 1000, 44, { l: 92, r: 10, t: 5, b: 5 });
-      const d = pts.length ? G.smoothPath(pts) : '';
-      txScaleLine.setAttribute('d', d);
-      txScaleArea.setAttribute('d', d && pts.length > 1
-        ? `${d}L${pts[pts.length - 1][0]} 44L${pts[0][0]} 44Z` : '');
+      txMiniSeries = F.ChartGeom.renderSmooth((s.traffic.tx || []).slice());
+      const tw = txSvgEl ? (txSvgEl.clientWidth || chartWrapEl.clientWidth || 716) : 716;
+      drawTxMini(tw);
       elTxMiniVal.textContent = F.rate(s.tx);
     }
   }

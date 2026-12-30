@@ -337,6 +337,10 @@ window.Flux.accentContrast = function (hex) {
     'kpi-gwlat': '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5M12 2.5v3.5M18.2 7.3l1.6-1.6"/>',
     /* Compact daily-volume bars for the status band's "Today" segment. */
     'kpi-today': '<path d="M4 19V9M9 19V5M14 19v-7M19 19V7"/>',
+    /* Storage platter + activity dot for the status band's disk segment. */
+    'kpi-disk': '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/><circle cx="16" cy="16.5" r="1" fill="currentColor" stroke="none"/>',
+    /* Firmware / kernel terminal glyph for the status band's unique summary. */
+    'kpi-fw': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12.5 15H17"/>',
     /* Docker container / whale — minimal 24x24 outline matching the 1.6
        stroke device set: stacked shipping containers over a whale hull with
        a small tail fin and eye dot.  Auto-selected for 02:42:* MACs. */

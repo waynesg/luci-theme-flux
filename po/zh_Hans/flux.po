@@ -411,11 +411,11 @@ msgstr "实时下载"
 msgid "实时流量刷新频率"
 msgstr "实时流量刷新频率"
 
-msgid "实时流量监控"
-msgstr "实时流量监控"
+msgid "流量趋势"
+msgstr "流量趋势"
 
-msgid "实时流量遥测"
-msgstr "实时流量遥测"
+msgid "历史遥测与周期统计"
+msgstr "历史遥测与周期统计"
 
 msgid "实时温度"
 msgstr "实时温度"
@@ -1531,11 +1531,8 @@ msgstr "上传独立刻度"
 msgid "实时刷新 · 1 秒"
 msgstr "实时刷新 · 1 秒"
 
-msgid "峰值下载 %s"
-msgstr "峰值下载 %s"
-
-msgid "峰值上传 %s"
-msgstr "峰值上传 %s"
+msgid "1 分钟均值 %s"
+msgstr "1 分钟均值 %s"
 
 msgid "CPU 核心数"
 msgstr "CPU 核心数"
@@ -1641,3 +1638,6 @@ msgstr "外观模式"
 
 msgid "今日流量合计"
 msgstr "今日流量"
+
+msgid "固件"
+msgstr "固件"

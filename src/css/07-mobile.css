@@ -342,14 +342,16 @@
   /* ---- 3. Chart: relaxable head + 180–200px plot --------------------- */
   .fl-panel-head .fl-tools,
   .fl-panel-head .fl-time-seg { flex-wrap: wrap !important; }
+  .fl-chart-stage { flex: 0 0 220px; height: 220px; }
   .fl-chart-wrap,
-  .fl-panel .fl-chart-wrap { min-height: 0 !important; height: auto !important; }
+  .fl-panel .fl-chart-wrap { height: auto !important; }
+  .fl-week-summary { right: 14px; max-width: calc(100% - 28px); }
 
   /* Traffic head: fold the three desktop rows into two on phones.
      Row 1 = title ............ 1-second refresh capsule
      Row 2 = download/upload filter .... 15m / today / 7d segment
      .fl-tools uses display:contents so its three children become grid items
-     of the head; the redundant "实时流量遥测" subtitle is dropped. */
+     of the head; the redundant "历史遥测与周期统计" subtitle is dropped. */
   .fl-traffic .fl-panel-head {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) auto !important;
@@ -370,14 +372,15 @@
   .fl-traffic .fl-chip { height: auto !important; min-height: 0 !important; }
   .fl-traffic .fl-segment { gap: 6px !important; padding: 2px !important; }
 
-  /* Axis ticks: 10–11px on screen, ink colour already follows --chart-tick
-     (#64748B day / #94A3B8 night).  JS counter-scales X glyphs so the
-     non-uniform viewBox squash no longer makes them hairline-thin. */
+  /* Axis ticks stay 10.5px in the 1:1 viewBox; ink colour follows
+     --chart-tick (#64748B day / #94A3B8 night). */
   .fl-chart-xaxis text,
-  .fl-grid-label { font-size: 14px !important; font-variant-numeric: tabular-nums !important; }
+  .fl-grid-label { font-size: 10.5px !important; font-variant-numeric: tabular-nums !important; }
 
   /* Peaks: one compact row, 4–6px between label and value. */
-  .fl-peaks { gap: 6px !important; flex-wrap: nowrap !important; justify-content: space-between !important; }
+  /* Peaks always occupy their own second line so shorter 7-day labels cannot
+     reflow the foot row to one line and shift the panel height. */
+  .fl-peaks { flex: 1 1 100% !important; gap: 6px !important; flex-wrap: nowrap !important; justify-content: space-between !important; }
   .fl-peaks .fl-peak-label { margin-right: 4px !important; }
   .fl-peaks .fl-peak-sep { display: none !important; }
 

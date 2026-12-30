@@ -344,6 +344,11 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
   display: inline-block; max-width: 260px; vertical-align: top;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
+/* Trend-panel descriptor is longer than the 1280px tools row leaves room
+   for: cap it to its own flex stack so it ellipsises inside the title
+   instead of painting underneath the tool buttons. */
+.fl-traffic .fl-panel-title-stack { align-items: stretch; }
+.fl-traffic .fl-panel-sub { max-width: 100%; }
 /* The inline wrapper holding strong + .fl-panel-sub is an anonymous flex item;
    give it a shrinkable floor so the subtitle can actually ellipsise. */
 .fl-panel-title > span:not([class]) { min-width: 0; overflow: hidden; }

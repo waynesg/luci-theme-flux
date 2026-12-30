@@ -928,6 +928,11 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
   display: inline-block; max-width: 260px; vertical-align: top;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
+/* Trend-panel descriptor is longer than the 1280px tools row leaves room
+   for: cap it to its own flex stack so it ellipsises inside the title
+   instead of painting underneath the tool buttons. */
+.fl-traffic .fl-panel-title-stack { align-items: stretch; }
+.fl-traffic .fl-panel-sub { max-width: 100%; }
 /* The inline wrapper holding strong + .fl-panel-sub is an anonymous flex item;
    give it a shrinkable floor so the subtitle can actually ellipsise. */
 .fl-panel-title > span:not([class]) { min-width: 0; overflow: hidden; }
@@ -3156,36 +3161,42 @@ html[data-mode="dark"] {
 .fl-agg-stack-kv[hidden] { display: none; }
 
 /* ---- Row 2: single-line slim status band -----------------------------
-   Segments flex by content (never equal-width): a long English pair like
-   "Conn. 12,345 / 65,536" claims the room it needs while "WAN PPPOE" stays
-   compact.  Every segment has min-width:0 so it can shrink instead of
-   pushing text through the hairline dividers; fitStatusBand() drops the
-   value one size step only when the natural content still exceeds it. */
+   Content-sized segments distributed with space-between; each hairline
+   divider is its own flex item so it lands exactly midway between two
+   neighbouring segments.  Typography (font-family / size / weight) lives
+   in 06-font-typography.css and is never altered here. */
 .fl-agg-status-band {
   display: flex;
   flex-wrap: nowrap;
-  align-items: stretch;
+  align-items: center;
+  justify-content: space-between;
   background: var(--card-bg);
   border: 1px solid var(--card-line);
   border-radius: var(--radius);
   box-shadow: var(--kpi-card-shadow);
-  padding: 7px 0;
+  padding: 7px 20px;
   min-width: 0;
   overflow: hidden;
 }
 .fl-agg-seg {
-  /* Flex by content with a shared grow factor: long English labels and large
-     values claim the room they need while the band still fills its width. */
-  flex: 1 1 auto;
-  padding: 0 12px;
-  min-width: 0;
-  border-right: 1px solid var(--border-subtle);
-}
-.fl-agg-seg:last-child { border-right: none; }
-.fl-agg-seg-row {
-  display: flex;
+  flex: 0 1 auto;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
+  white-space: nowrap;
+  min-width: 0;
+}
+.fl-agg-sep {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 14px;
+  align-self: center;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+.fl-agg-seg-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-wrap: nowrap;
   gap: 6px;
   min-height: 20px;
@@ -3218,8 +3229,9 @@ html[data-mode="dark"] {
 .fl-agg-seg-val.is-fit-sm { font-size: 11.5px; }
 .fl-agg-seg-val.is-fit-xs { font-size: 10.5px; }
 .fl-agg-seg-lab.is-fit-sm { font-size: 9.5px; }
-.fl-agg-seg-txt { white-space: nowrap; }
+.fl-agg-seg-txt { display: inline-flex; align-items: center; white-space: nowrap; }
 .fl-agg-seg-txt.mono, .fl-agg-seg-core { font-variant-numeric: tabular-nums; }
+.fl-agg-today-arrow { display: inline-flex; align-items: center; }
 /* Split today's traffic into the same download / upload tones as the live
    traffic card, on a single nowrap line. */
 .fl-agg-today { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
@@ -3236,7 +3248,7 @@ html[data-mode="dark"] {
 .fl-agg-seg-txt.fl-agg-alert,
 .fl-agg-seg-txt.load-alert,
 .fl-agg-seg-txt.nat-sym { color: var(--flux-danger); }
-.fl-agg-seg-badge { font-size: 9.5px; padding: 1px 6px; }
+.fl-agg-seg-badge { display: inline-flex; align-items: center; justify-content: center; font-size: 9.5px; padding: 1px 6px; }
 
 /* ---- Breakpoints: no horizontal overflow at 1440 / 1920 ---------- */
 @media (min-width: 1200px) and (max-width: 1499px) {
@@ -3246,13 +3258,15 @@ html[data-mode="dark"] {
   }
   .fl-agg-core { padding: 8px 10px; }
   .fl-agg-traffic-head-right .fl-agg-live-pill { display: none; }
+  .fl-agg-status-band { padding: 7px 14px; }
 }
 @media (max-width: 1199px) {
   .fl-agg-main-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fl-agg-traffic { grid-column: 1 / -1; }
-  .fl-agg-status-band { flex-wrap: wrap; }
-  .fl-agg-seg { flex: 1 1 30%; }
-  .fl-agg-seg:nth-child(3n) { border-right: none; }
+  .fl-agg-status-band { flex-wrap: wrap; padding: 7px 14px; }
+  .fl-agg-sep { display: none; }
+  .fl-agg-seg { flex: 1 1 30%; padding: 0 12px; border-right: 1px solid var(--border-subtle); }
+  .fl-agg-seg:nth-of-type(3n) { border-right: none; }
 }
 
 
@@ -3261,16 +3275,22 @@ html[data-mode="dark"] {
    luci-theme-flux — Charts: area telemetry + sparklines
    ============================================================ */
 
-/* Tightened 176px canvas (paired with the 264-unit SVG viewBox so axis text
-   keeps its exact 0.667 vertical scale) so the telemetry row closes flush
-   under the peak labels with no dead band at the bottom. */
-.fl-area-svg  { width: 100%; height: 176px; display: block; overflow: visible; }
-.fl-today-svg { width: 100%; height: 176px; display: block; overflow: visible; }
-.fl-week-svg  { width: 100%; height: 176px; display: block; overflow: visible; }
+/* Traffic panel: fixed-height chart stage locks the entire telemetry row.
+   Main chart flexes to fill the space freed when the upload strip hides, so
+   15m / today / 7d never shift the legend row or the physical ports below. */
+.fl-panel.fl-traffic { position: relative; display: flex; flex-direction: column; }
+.fl-chart-stage {
+  display: flex; flex-direction: column;
+  flex: 0 0 220px; height: 220px; min-height: 0;
+}
+/* SVG viewBox is synced 1:1 to this box by ResizeObserver — no stretching. */
+.fl-area-svg,
+.fl-today-svg,
+.fl-week-svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
-/* Only the chart matching the active range is displayed; all three share
-   the same geometry so switching never jumps. */
-.fl-chart-wrap { position: relative; height: auto; min-height: 0; }
+/* Only the chart matching the active range is displayed; the main plot fills
+   whatever height remains after the fixed upload strip. */
+.fl-chart-wrap { position: relative; flex: 1 1 auto; min-height: 0; }
 .fl-chart-wrap > svg { display: none; }
 .fl-chart-wrap > svg.is-active { display: block; }
 /* NOTE: do not reuse .fl-bar — that class is the 4px progress strip.
@@ -3331,25 +3351,22 @@ html[data-mode="dark"] {
 .fl-chart-tip-lab { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); }
 .fl-chart-tip-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 .fl-chart-tip-val { color: var(--text-primary); font-variant-numeric: tabular-nums; }
-/* Only occupies space in 7-day mode; hidden ranges add ZERO blank height
-   below the peak row (no reserved invisible line). */
+/* 7-day summary sits in the panel's bottom padding so it adds ZERO height
+   to the row; 15m / today keep the exact same legend and row position. */
 .fl-week-summary {
-  display: none;
-  height: 18px; line-height: 18px; margin-top: 6px; font-size: 11px;
+  display: none; position: absolute; right: 16px; bottom: 1px;
+  max-width: calc(100% - 32px);
+  height: 14px; line-height: 14px; font-size: 10.5px;
   color: var(--text-muted); font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fl-traffic.is-week .fl-week-summary { display: block; }
-/* Axis ticks: authored at 13px in the squashed SVG viewBox so they paint as
-   a true ~11px on screen.  JS (styleTick) re-asserts this inline + fill from
-   --chart-tick (#64748B day / #94A3B8 night) at draw time; these rules keep
-   the very first paint consistent before the chart script runs. */
-.fl-chart-xaxis text { fill: var(--chart-tick); font-size: 13px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-/* Four equidistant guides — dashed 5px on / 3px off to match the design ref.
-   non-scaling-stroke keeps the dash pattern at true screen pixels instead of
-   being squashed by the chart's 1000-wide viewBox scaled into a narrow card. */
+/* Axis ticks: 10.5px in the 1:1 pixel viewBox, matching JS styleTick and
+   --chart-tick (#64748B day / #94A3B8 night) on the very first paint. */
+.fl-chart-xaxis text { fill: var(--chart-tick); font-size: 10.5px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+/* Four equidistant guides — dashed 5px on / 3px off to match the design ref. */
 .fl-grid-line { stroke: var(--chart-grid-line); stroke-width: 1; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
-.fl-grid-label { fill: var(--chart-tick); font-size: 13px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.fl-grid-label { fill: var(--chart-tick); font-size: 10.5px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .fl-line { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 /* Night mode: each telemetry curve carries a soft same-hue halo, turning the
    two traces into lit instrument filaments on the slate panel. Day mode stays
@@ -3384,10 +3401,10 @@ html[data-mode="dark"] .fl-area-svg .fl-line.tx {
 .fl-peak-label { color: var(--text-muted); }
 .fl-peak-sep { color: var(--grid-line-strong); }
 
-/* Upload-only subordinate strip: full chart width and the exact same
-   [92, 990] plot window as the 15m area chart above it, so timestamps line
-   up vertically instead of a 120px patch stuck in the corner. */
-.fl-tx-scale { margin-top: 2px; }
+/* Upload-only subordinate strip: fixed height inside the stage, full chart
+   width and the exact same left/right padding as the main chart so its
+   timestamps align vertically with the live dual area wave above it. */
+.fl-tx-scale { flex: 0 0 40px; height: 40px; margin-top: 2px; }
 .fl-tx-scale[hidden] { display: none; }
 .fl-tx-scale-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -3412,6 +3429,13 @@ html[data-mode="dark"] .fl-area-svg .fl-line.tx {
   width: 14px; height: 3px; border-radius: 2px; flex: 0 0 auto;
 }
 .fl-chart-foot .fl-peaks { margin-top: 0; }
+/* At 1280px, longer English peak labels otherwise push the legend/peaks row
+   onto two lines in 15m/today but not in 7d, shifting the row by 30px.
+   Tighten only the horizontal gaps so every range keeps ONE fixed foot line. */
+@media (min-width: 769px) and (max-width: 1400px) {
+  .fl-traffic .fl-chart-foot { gap: 6px; flex-wrap: nowrap; }
+  .fl-traffic .fl-peaks { gap: 3px; flex-wrap: nowrap; justify-content: flex-end; }
+}
 
 
 /* ---- 04-overlays.css ---- */
@@ -5548,14 +5572,16 @@ html[data-mode="dark"] .flux-sysload-panel {
   /* ---- 3. Chart: relaxable head + 180–200px plot --------------------- */
   .fl-panel-head .fl-tools,
   .fl-panel-head .fl-time-seg { flex-wrap: wrap !important; }
+  .fl-chart-stage { flex: 0 0 220px; height: 220px; }
   .fl-chart-wrap,
-  .fl-panel .fl-chart-wrap { min-height: 0 !important; height: auto !important; }
+  .fl-panel .fl-chart-wrap { height: auto !important; }
+  .fl-week-summary { right: 14px; max-width: calc(100% - 28px); }
 
   /* Traffic head: fold the three desktop rows into two on phones.
      Row 1 = title ............ 1-second refresh capsule
      Row 2 = download/upload filter .... 15m / today / 7d segment
      .fl-tools uses display:contents so its three children become grid items
-     of the head; the redundant "实时流量遥测" subtitle is dropped. */
+     of the head; the redundant "历史遥测与周期统计" subtitle is dropped. */
   .fl-traffic .fl-panel-head {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) auto !important;
@@ -5576,14 +5602,15 @@ html[data-mode="dark"] .flux-sysload-panel {
   .fl-traffic .fl-chip { height: auto !important; min-height: 0 !important; }
   .fl-traffic .fl-segment { gap: 6px !important; padding: 2px !important; }
 
-  /* Axis ticks: 10–11px on screen, ink colour already follows --chart-tick
-     (#64748B day / #94A3B8 night).  JS counter-scales X glyphs so the
-     non-uniform viewBox squash no longer makes them hairline-thin. */
+  /* Axis ticks stay 10.5px in the 1:1 viewBox; ink colour follows
+     --chart-tick (#64748B day / #94A3B8 night). */
   .fl-chart-xaxis text,
-  .fl-grid-label { font-size: 14px !important; font-variant-numeric: tabular-nums !important; }
+  .fl-grid-label { font-size: 10.5px !important; font-variant-numeric: tabular-nums !important; }
 
   /* Peaks: one compact row, 4–6px between label and value. */
-  .fl-peaks { gap: 6px !important; flex-wrap: nowrap !important; justify-content: space-between !important; }
+  /* Peaks always occupy their own second line so shorter 7-day labels cannot
+     reflow the foot row to one line and shift the panel height. */
+  .fl-peaks { flex: 1 1 100% !important; gap: 6px !important; flex-wrap: nowrap !important; justify-content: space-between !important; }
   .fl-peaks .fl-peak-label { margin-right: 4px !important; }
   .fl-peaks .fl-peak-sep { display: none !important; }
 

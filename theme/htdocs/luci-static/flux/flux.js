@@ -338,6 +338,10 @@ window.Flux.accentContrast = function (hex) {
     'kpi-gwlat': '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5M12 2.5v3.5M18.2 7.3l1.6-1.6"/>',
     /* Compact daily-volume bars for the status band's "Today" segment. */
     'kpi-today': '<path d="M4 19V9M9 19V5M14 19v-7M19 19V7"/>',
+    /* Storage platter + activity dot for the status band's disk segment. */
+    'kpi-disk': '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/><circle cx="16" cy="16.5" r="1" fill="currentColor" stroke="none"/>',
+    /* Firmware / kernel terminal glyph for the status band's unique summary. */
+    'kpi-fw': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12.5 15H17"/>',
     /* Docker container / whale — minimal 24x24 outline matching the 1.6
        stroke device set: stacked shipping containers over a whale hull with
        a small tail fin and eye dot.  Auto-selected for 02:42:* MACs. */
@@ -1968,21 +1972,14 @@ window.Flux.accentContrast = function (hex) {
     ]);
   }
 
-  /* Axis ticks are authored in the 1000×300 viewBox but the SVG is squashed
-     into a ~336×200 phone canvas with preserveAspectRatio="none" (scaleX
-     ~0.34, scaleY ~0.67).  A plain <text> therefore renders ~10px TALL but
-     only ~2.6px WIDE per glyph — the "faint / too small" look on mobile.
-     Fix: counter-scale each label horizontally by scaleY/scaleX so glyphs
-     keep their natural aspect, and anchor the transform at the label's own
-     position (translate + scale) so X/Y placement stays exact.  Desktop
-     (viewBox ≈ CSS size) is left untouched.
-
-     Vertical ink: authored 14px * 0.67 squash * 1.17 bbox ratio ≈ 11px on a
-     phone; 13px on desktop where there is no squash.  Colour follows
-     --chart-tick (#64748B day / #94A3B8 night), set inline so the drawn value
-     is the single source of truth on preview and router alike. */
+  /* Every chart SVG keeps its viewBox 1:1 with its real CSS pixel box,
+     refreshed by ResizeObserver whenever the stage changes size.  A 10.5px
+     tick therefore paints as a crisp 10.5px glyph on desktop and phone alike,
+     with no non-uniform squash, no counter-scaling and no distorted text.
+     Colour follows --chart-tick (#64748B day / #94A3B8 night), set inline so
+     the drawn value is the single source of truth on preview and router. */
   function isMobileChart() { return window.innerWidth <= 768; }
-  function tickFont() { return isMobileChart() ? 14 : 13; }
+  function tickFont() { return 10.5; }
   function styleTick(t) {
     t.style.setProperty('font-size', tickFont() + 'px', 'important');
     t.style.setProperty('fill', 'var(--chart-tick)', 'important');
@@ -1990,25 +1987,29 @@ window.Flux.accentContrast = function (hex) {
     t.style.setProperty('font-variant-numeric', 'tabular-nums', 'important');
     return t;
   }
-  /* Position a tick at viewBox coords (x,y).  For the X (time) axis on a
-     phone we counter the viewBox squash (k = scaleY/scaleX) so the glyphs
-     draw at ~1:1 aspect instead of 3× too narrow.  Y labels stay unscaled:
-     right-anchored against the plot edge, counter-scaling them would push
-     them off the left of the card.  `counter` opts in per call. */
-  function placeTick(t, x, y, anchor, svg, counter) {
+  /* Pixel-space chart padding for the 1:1 viewBox.  The left gutter fits
+     "1.7 Mbps" / "21 GB" at 10.5px mono on both wide cards and 390px phones. */
+  function chartPad(top) {
+    return isMobileChart()
+      ? { l: 64, r: 6, t: top, b: 20 }
+      : { l: 66, r: 8, t: top, b: 20 };
+  }
+  /* Keep viewBox === CSS box so no axis label, stroke or capsule is stretched. */
+  function applyViewBox(svg, w, h) {
+    svg.setAttribute('viewBox', '0 0 ' + Math.round(w) + ' ' + Math.round(h));
+    svg.removeAttribute('preserveAspectRatio');
+  }
+  function removeGridGroups(svg) {
+    const grid = svg.querySelector('.fl-chart-grid');
+    if (grid) grid.parentNode.removeChild(grid);
+    const labels = svg.querySelector('.fl-chart-labels');
+    if (labels) labels.parentNode.removeChild(labels);
+  }
+  function placeTick(t, x, y, anchor) {
     t.setAttribute('x', x);
     t.setAttribute('y', y);
     t.setAttribute('text-anchor', anchor);
     t.removeAttribute('transform');
-    if (counter && isMobileChart()) {
-      const r = svg.getBoundingClientRect();
-      const sx = r.width ? r.width / 1000 : 0.336;
-      const sy = r.height ? r.height / 300 : 0.667;
-      const k = Math.max(1, (sy / sx));
-      t.setAttribute('transform', 'translate(' + x + ',' + y + ') scale(' + k.toFixed(3) + ',1)');
-      t.setAttribute('x', 0);
-      t.setAttribute('y', 0);
-    }
     return t;
   }
 
@@ -2031,7 +2032,7 @@ window.Flux.accentContrast = function (hex) {
     return out.filter((v, i, a) => a.indexOf(v) === i);
   }
 
-  function gridAndLabels(svg, W, H, pad, max, ticks, allGridLines, fmt) {
+  function gridAndLabels(svg, W, H, pad, max, ticks, allGridLines, fmt, before) {
     const segments = ticks || 4;
     const format = fmt || axisLabel;
     const grid = node('g', { class: 'fl-chart-grid' });
@@ -2043,14 +2044,18 @@ window.Flux.accentContrast = function (hex) {
          design no longer allows a label-only top row. */
       grid.appendChild(node('line', { x1: pad.l, y1: y, x2: W - pad.r, y2: y, class: 'fl-grid-line' }));
       const t = styleTick(node('text', { class: 'fl-grid-label' }));
-      /* Keep the right-anchored Y tick inside the card: a 10px inset in
-         viewBox units plus a wider left gutter leaves room for "12 Mbps". */
-      placeTick(t, pad.l - 10, y + 4, 'end', svg, false);
+      /* Right-anchored Y tick inside the card: 8px inset + 64px+ gutter. */
+      placeTick(t, pad.l - 8, y + 3.5, 'end');
       t.textContent = format(max - i * max / segments, max);
       labels.appendChild(t);
     }
-    svg.appendChild(grid);
-    svg.appendChild(labels);
+    if (before && before.parentNode === svg) {
+      svg.insertBefore(grid, before);
+      svg.insertBefore(labels, before);
+    } else {
+      svg.appendChild(grid);
+      svg.appendChild(labels);
+    }
     return labels;
   }
 
@@ -2062,22 +2067,21 @@ window.Flux.accentContrast = function (hex) {
     return F.bytes(v);
   }
 
-  /* Actual screen-space scale of the squashed 1000x300 viewBox.  Used to keep
-     capsule corners circular and axis glyphs un-squashed on every card width. */
-  function chartScale(svg, W, H) {
-    const host = svg && svg.parentElement;
-    const r = host ? host.getBoundingClientRect() : null;
-    const sx = r && r.width ? r.width / W : 0.35;
-    const sy = r && r.height ? r.height / H : 0.667;
-    return { sx: sx || 0.35, sy: sy || 0.667 };
+  /* Screen-space scale of the 1:1 viewBox (normally 1,1).  Keeps capsule
+     corners circular and the live endpoint dot round on every card width. */
+  function chartScale(svg) {
+    const vb = svg && svg.viewBox && svg.viewBox.baseVal;
+    const r = svg ? svg.getBoundingClientRect() : null;
+    const sx = r && r.width && vb && vb.width ? r.width / vb.width : 1;
+    const sy = r && r.height && vb && vb.height ? r.height / vb.height : 1;
+    return { sx: sx || 1, sy: sy || 1 };
   }
   /* Place a text label centred on x with true 1:1 glyph aspect. */
-  function placeCenteredTick(t, x, y, svg, W, H) {
-    const s = chartScale(svg, W, H);
-    const k = F.clamp(s.sy / s.sx, 0.3, 3.5);
-    t.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y + ') scale(' + k.toFixed(3) + ',1)');
-    t.setAttribute('x', 0); t.setAttribute('y', 0);
+  function placeCenteredTick(t, x, y) {
+    t.setAttribute('x', x.toFixed(1));
+    t.setAttribute('y', y);
     t.setAttribute('text-anchor', 'middle');
+    t.removeAttribute('transform');
     return t;
   }
   /* ViewBox rx/ry that render as a circular radius on screen, even though the
@@ -2144,14 +2148,10 @@ window.Flux.accentContrast = function (hex) {
 
   /* ---------- 15-minute view: dual smoothed area curves ----------------- */
   F.AreaChart = function (opts) {
-    const W = opts.width || 1000, H = opts.height || 300;
-    /* Wider left gutter guarantees Y labels like "12 Mbps" stay inside the
-       panel on both desktop cards and narrow phone screens. */
-    const pad = opts.pad || (isMobileChart()
-      ? { l: 96, r: 6, t: 18, b: 30 }
-      : { l: 92, r: 10, t: 18, b: 30 });
+    let W = opts.width || 716, H = opts.height || 178;
+    let pad = opts.pad || chartPad(12);
     const ticks = opts.ticks || 4;
-    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fl-area-svg' });
+    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fl-area-svg' });
     const defs = node('defs', {});
     /* Translucent instrument fill: bright 0.26 at the curve, fading to a
        near-clear 0.02 at the baseline. --rate-rx/--rate-tx follow the live
@@ -2165,18 +2165,19 @@ window.Flux.accentContrast = function (hex) {
     defs.appendChild(g1); defs.appendChild(g2); svg.appendChild(defs);
 
     const initMax = opts.max || 128;
-    let shownMax = initMax, easedInit = false;
-    const yLabels = gridAndLabels(svg, W, H, pad, initMax, ticks, opts.allGridLines);
+    let shownMax = initMax, easedInit = false, lastArgs = null;
     const areaGroup = node('g', {});
     const lineGroup = node('g', {});
     const dotGroup = node('g', { class: 'fl-live-dots' });
     svg.appendChild(areaGroup); svg.appendChild(lineGroup); svg.appendChild(dotGroup);
     const xAxis = node('g', { class: 'fl-chart-xaxis' });
     svg.appendChild(xAxis);
+    let yLabels = gridAndLabels(svg, W, H, pad, initMax, ticks, opts.allGridLines, null, areaGroup);
 
     const api = {
       el: svg,
       update(rx, tx, maxV, times) {
+        lastArgs = [rx, tx, maxV, times];
         const target = maxV || initMax;
         let m = target;
         if (opts.easeMax) {
@@ -2204,10 +2205,10 @@ window.Flux.accentContrast = function (hex) {
           const line = smoothPath(pts, opts.soften ? .12 : undefined);
           const area = line + `L${pts[pts.length - 1][0]} ${H - pad.b}L${pts[0][0]} ${H - pad.b}Z`;
           areaGroup.appendChild(node('path', { d: area, fill: fill, class: 'fl-area' }));
-          lineGroup.appendChild(node('path', { d: line, stroke: color, 'stroke-width': 2, fill: 'none', class: 'fl-line ' + cls }));
+          lineGroup.appendChild(node('path', { d: line, stroke: color, 'stroke-width': 1.6, fill: 'none', class: 'fl-line ' + cls }));
           if (opts.liveDot) {
             const last = pts[pts.length - 1];
-            const sc = chartScale(svg, W, H);
+            const sc = chartScale(svg);
             dotGroup.appendChild(node('ellipse', {
               cx: last[0], cy: last[1],
               rx: Math.min(6 / sc.sx, 16), ry: Math.min(6 / sc.sy, 16),
@@ -2229,10 +2230,18 @@ window.Flux.accentContrast = function (hex) {
           axisIndices(n).forEach(i => {
             const x = pad.l + i * (W - pad.l - pad.r) / Math.max(1, n - 1);
             const t = styleTick(node('text', { class: 'fl-grid-label' }));
-            placeCenteredTick(t, x, H - 8, svg, W, H);
+            placeCenteredTick(t, x, H - 6);
             t.textContent = times[i]; xAxis.appendChild(t);
           });
         }
+      },
+      resize(w, h) {
+        if (w < 40 || h < 40) return;
+        W = Math.round(w); H = Math.round(h); pad = opts.pad || chartPad(12);
+        applyViewBox(svg, W, H);
+        removeGridGroups(svg);
+        yLabels = gridAndLabels(svg, W, H, pad, initMax, ticks, opts.allGridLines, null, areaGroup);
+        if (lastArgs) api.update.apply(api, lastArgs);
       }
     };
     return api;
@@ -2243,12 +2252,10 @@ window.Flux.accentContrast = function (hex) {
      translucent gradient wash, dashed Y grid), extended with a hairline peak
      envelope and a compact hover tooltip showing both average and peak. */
   F.TodayChart = function (opts) {
-    const W = opts.width || 1000, H = opts.height || 300;
-    const pad = isMobileChart()
-      ? { l: 96, r: 6, t: 26, b: 30 }
-      : { l: 92, r: 10, t: 26, b: 32 };
-    const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
-    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fl-today-svg' });
+    let W = opts.width || 716, H = opts.height || 220;
+    let pad = chartPad(18);
+    let plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fl-today-svg' });
     const defs = node('defs', {});
     const grad = (id, v) => {
       const g = node('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
@@ -2261,7 +2268,6 @@ window.Flux.accentContrast = function (hex) {
     svg.appendChild(defs);
 
     const initMax = opts.max || 128;
-    const yLabels = gridAndLabels(svg, W, H, pad, initMax, 4);
     const areaGroup = node('g', {}), lineGroup = node('g', {}),
           peakGroup = node('g', {}), hoverGroup = node('g', { class: 'fl-chart-hover' });
     const xAxis = node('g', { class: 'fl-chart-xaxis' });
@@ -2270,9 +2276,10 @@ window.Flux.accentContrast = function (hex) {
       fill: 'transparent', class: 'fl-chart-hit'
     });
     F.add(svg, [areaGroup, lineGroup, peakGroup, xAxis, hoverGroup, hit]);
+    let yLabels = gridAndLabels(svg, W, H, pad, initMax, 4, false, null, areaGroup);
 
     const tip = chartTip(opts.wrap || svg.parentElement);
-    let last = null, hoveredIndex = -1;
+    let last = null, lastPayload = null, hoveredIndex = -1;
 
     function renderHover() {
       if (!last || hoveredIndex < 0) return;
@@ -2280,7 +2287,7 @@ window.Flux.accentContrast = function (hex) {
       if (!r.width) return;
       const i = hoveredIndex;
       const x = pad.l + i * plotW / Math.max(1, Math.max(1, last.rx.length || last.tx.length) - 1);
-      const scale = chartScale(svg, W, H);
+      const scale = chartScale(svg);
       hoverGroup.innerHTML = '';
       hoverGroup.appendChild(node('line', {
         x1: x, y1: pad.t, x2: x, y2: H - pad.b, class: 'fl-chart-hover-line'
@@ -2323,6 +2330,7 @@ window.Flux.accentContrast = function (hex) {
       el: svg,
       hideTip: clearHover,
       update(payload) {
+        lastPayload = payload;
         const m = payload.max || initMax;
         const rx = payload.rx || [], tx = payload.tx || [];
         last = Object.assign({}, payload, { max: m });
@@ -2336,7 +2344,7 @@ window.Flux.accentContrast = function (hex) {
           const line = smoothPath(pts);
           const area = line + `L${pts[pts.length - 1][0]} ${H - pad.b}L${pts[0][0]} ${H - pad.b}Z`;
           areaGroup.appendChild(node('path', { d: area, fill: fill, class: 'fl-area' }));
-          lineGroup.appendChild(node('path', { d: line, stroke: color, 'stroke-width': 2, fill: 'none', class: 'fl-line ' + cls }));
+          lineGroup.appendChild(node('path', { d: line, stroke: color, 'stroke-width': 1.6, fill: 'none', class: 'fl-line ' + cls }));
         };
         draw(tx, 'var(--rate-tx)', 'url(#flux-today-tx-grad)', 'tx');
         draw(rx, 'var(--rate-rx)', 'url(#flux-today-rx-grad)', 'rx');
@@ -2360,11 +2368,22 @@ window.Flux.accentContrast = function (hex) {
           if (i < 0 || i >= n) return;
           const x = pad.l + i * plotW / Math.max(1, n - 1);
           const t = styleTick(node('text', { class: 'fl-grid-label' }));
-          placeCenteredTick(t, x, H - 8, svg, W, H);
+          placeCenteredTick(t, x, H - 6);
           t.textContent = (payload.labels && payload.labels[i]) || '';
           xAxis.appendChild(t);
         });
         if (hoveredIndex >= 0) renderHover();
+      },
+      resize(w, h) {
+        if (w < 40 || h < 40) return;
+        W = Math.round(w); H = Math.round(h); pad = chartPad(18);
+        plotW = W - pad.l - pad.r; plotH = H - pad.t - pad.b;
+        applyViewBox(svg, W, H);
+        hit.setAttribute('x', pad.l); hit.setAttribute('y', pad.t);
+        hit.setAttribute('width', plotW); hit.setAttribute('height', plotH);
+        removeGridGroups(svg);
+        yLabels = gridAndLabels(svg, W, H, pad, initMax, 4, false, null, areaGroup);
+        if (lastPayload) api.update(lastPayload);
       }
     };
     return api;
@@ -2375,12 +2394,10 @@ window.Flux.accentContrast = function (hex) {
      (--rate-tx), separated by a true 2px screen-space gap.  The total volume
      sits directly above each column; the busiest day gets a soft capsule. */
   F.WeekChart = function (opts) {
-    const W = opts.width || 1000, H = opts.height || 300;
-    const pad = isMobileChart()
-      ? { l: 96, r: 4, t: 34, b: 30 }
-      : { l: 92, r: 8, t: 34, b: 32 };
-    const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
-    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'fl-week-svg' });
+    let W = opts.width || 716, H = opts.height || 220;
+    let pad = chartPad(22);
+    let plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+    const svg = node('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fl-week-svg' });
     const defs = node('defs', {});
     const grad = (id, v) => {
       const g = node('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 });
@@ -2393,7 +2410,6 @@ window.Flux.accentContrast = function (hex) {
     svg.appendChild(defs);
 
     const initMax = opts.max || 1;
-    const yLabels = gridAndLabels(svg, W, H, pad, initMax, 4, true, axisVolume);
     const barGroup = node('g', {}), labelGroup = node('g', {}),
           hoverGroup = node('g', { class: 'fl-chart-hover' });
     const xAxis = node('g', { class: 'fl-chart-xaxis' });
@@ -2402,9 +2418,10 @@ window.Flux.accentContrast = function (hex) {
       fill: 'transparent', class: 'fl-chart-hit'
     });
     F.add(svg, [barGroup, labelGroup, xAxis, hoverGroup, hit]);
+    let yLabels = gridAndLabels(svg, W, H, pad, initMax, 4, true, axisVolume, barGroup);
 
     const tip = chartTip(opts.wrap || svg.parentElement);
-    let last = null;
+    let last = null, lastPayload = null;
     /* Hover state lives outside update() so the 1s telemetry tick can never
        clear it.  The hit rect is created once and never rebuilt; refresh only
        patches bar geometry / total text in place and re-renders the hover
@@ -2431,14 +2448,14 @@ window.Flux.accentContrast = function (hex) {
         F.add(col, [rxRect, txRect]);
         barGroup.appendChild(col);
         const pill = node('rect', {
-          width: 66, height: 20, class: 'fl-week-peak-pill'
+          width: 48, height: 14, class: 'fl-week-peak-pill'
         });
         labelGroup.appendChild(pill);
         const total = styleTick(node('text', { class: 'fl-week-total' }));
-        total.style.setProperty('font-size', '15px', 'important');
+        total.style.setProperty('font-size', '11px', 'important');
         labelGroup.appendChild(total);
         const xl = styleTick(node('text', { class: 'fl-grid-label' }));
-        placeCenteredTick(xl, cx, H - 8, svg, W, H);
+        placeCenteredTick(xl, cx, H - 6);
         xl.textContent = labels[i] || '';
         xAxis.appendChild(xl);
         cols.push({ col, rxRect, txRect, pill, total, xl });
@@ -2461,7 +2478,7 @@ window.Flux.accentContrast = function (hex) {
       if (!r.width) return;
       const groupW = plotW / n;
       const cx = pad.l + groupW * (i + .5);
-      const bw = Math.max(8, Math.min(44, groupW * .36));
+      const bw = Math.max(8, Math.min(34, groupW * .36));
       hoverGroup.innerHTML = '';
       hoverGroup.appendChild(node('rect', {
         x: pad.l + i * groupW + 2, y: pad.t, width: Math.max(4, groupW - 4), height: plotH,
@@ -2498,9 +2515,10 @@ window.Flux.accentContrast = function (hex) {
       el: svg,
       hideTip: clearHover,
       update(payload) {
+        lastPayload = payload;
         const m = payload.max || initMax;
         const rx = payload.rx || [], tx = payload.tx || [], labels = payload.labels || [];
-        const sig = JSON.stringify([rx, tx, labels, payload.dates, payload.peakIndex, m]);
+        const sig = JSON.stringify([rx, tx, labels, payload.dates, payload.peakIndex, m, W, H]);
         if (sig === dataSig) return;
         dataSig = sig;
         last = { rx, tx, labels, dates: payload.dates, max: m };
@@ -2508,9 +2526,9 @@ window.Flux.accentContrast = function (hex) {
 
         const n = Math.max(1, labels.length);
         const groupW = plotW / n;
-        const bw = Math.max(8, Math.min(44, groupW * .36));
+        const bw = Math.max(8, Math.min(34, groupW * .36));
         const base = H - pad.b;
-        const scale = chartScale(svg, W, H);
+        const scale = chartScale(svg);
         /* True 2px visual gap regardless of card width. */
         const gap = Math.min(plotH * .08, 2 / scale.sy);
         const nextShape = n + '|' + labels.join('|');
@@ -2531,11 +2549,11 @@ window.Flux.accentContrast = function (hex) {
           setRect(c.txRect, x, base - hRx - gap - hTx, bw, hTx, scale);
 
           const top = base - hRx - (hTx > 0 ? gap + hTx : 0);
-          const yTotal = Math.max(pad.t - 6, top - 7 / scale.sy);
+          const yTotal = Math.max(pad.t - 4, top - 5 / scale.sy);
           const isPeak = i === payload.peakIndex;
           if (isPeak) {
             /* Soft capsule behind the busiest day's total. */
-            const pw = 66, ph = 20;
+            const pw = 48, ph = 14;
             const rad = capsuleRadius(pw, ph, scale.sx, scale.sy);
             c.pill.style.display = '';
             c.pill.setAttribute('x', (cx - pw / 2).toFixed(1));
@@ -2547,10 +2565,22 @@ window.Flux.accentContrast = function (hex) {
             c.pill.style.display = 'none';
             c.total.classList.remove('is-peak');
           }
-          placeCenteredTick(c.total, cx, yTotal, svg, W, H);
+          placeCenteredTick(c.total, cx, yTotal);
           c.total.textContent = F.bytes(total);
         }
         if (hoveredIndex >= 0) renderHover();
+      },
+      resize(w, h) {
+        if (w < 40 || h < 40) return;
+        W = Math.round(w); H = Math.round(h); pad = chartPad(22);
+        plotW = W - pad.l - pad.r; plotH = H - pad.t - pad.b;
+        applyViewBox(svg, W, H);
+        hit.setAttribute('x', pad.l); hit.setAttribute('y', pad.t);
+        hit.setAttribute('width', plotW); hit.setAttribute('height', plotH);
+        removeGridGroups(svg);
+        yLabels = gridAndLabels(svg, W, H, pad, initMax, 4, true, axisVolume, barGroup);
+        shapeSig = ''; dataSig = '';
+        if (lastPayload) api.update(lastPayload);
       }
     };
     return api;
@@ -3930,8 +3960,8 @@ window.Flux.accentContrast = function (hex) {
     });
     layoutEl.appendChild(row1);
 
-    /* Row 2: single-line status band — label + value per segment, badge
-       reserved for NAT only.  Core count folds into the load segment. */
+    /* Row 2: single-line status band — six balanced, page-unique segments:
+       NAT / connections / today / load / disk / firmware+kernel. */
     function seg(id, title, iconId) {
       const el = F.el('div', 'fl-agg-seg');
       el.dataset.id = id;
@@ -3957,10 +3987,6 @@ window.Flux.accentContrast = function (hex) {
        shows "Conn." / "Today" / "Load" so the single-line band has room
        for large values, while zh_Hans.po maps them back to full Chinese. */
     if (on(c, 'conns')) seg('conns', F._('Conn.'), 'network');
-    if (on(c, 'wan')) {
-      seg('wan', F._('WAN'), 'wan');
-      seg('ipv6', 'IPv6', 'ipv6');
-    }
     if (on(c, 'clients')) {
       const x = seg('today', F._('今日流量合计'), 'today');
       x.txt.className = 'fl-agg-seg-txt mono fl-agg-today';
@@ -3971,10 +3997,15 @@ window.Flux.accentContrast = function (hex) {
       F.add(x.tx, [F.el('span', 'fl-agg-today-arrow', '↑'), x.txVal = F.el('span', 'fl-agg-today-val')]);
       F.add(x.txt, [x.rx, x.sep, x.tx]);
     }
-    if (on(c, 'load')) {
-      const x = seg('load', F._('Load'), 'load');
-      x.cores = F.el('span', 'fl-agg-seg-core mono');
-      x.val.appendChild(x.cores);
+    if (on(c, 'load')) seg('load', F._('Load'), 'load');
+    /* Two unique system metrics replacing the duplicated WAN / IPv6 segments. */
+    seg('disk', F._('磁盘'), 'disk');
+    seg('fw', F._('固件'), 'fw');
+    /* Standalone hairline items let space-between center each divider in
+       the gap between adjacent content-sized segments. */
+    const bandSegs = Array.prototype.slice.call(band.querySelectorAll('.fl-agg-seg'));
+    for (let i = 1; i < bandSegs.length; i++) {
+      band.insertBefore(F.el('i', 'fl-agg-sep'), bandSegs[i]);
     }
     layoutEl.appendChild(band);
 
@@ -3985,6 +4016,45 @@ window.Flux.accentContrast = function (hex) {
     return layoutEl;
   }
 
+  /* ---- 60s sliding window for the "1 分钟均值" footer ------------------
+   * Reuses the same real-time sample stream that feeds the traffic hero's
+   * mini waveforms (s.traffic.rx / s.traffic.tx in Mbps, fed from s.rx / s.tx
+   * once per poll by 02b-live.js).  Wall-clock stamps keep the window exact
+   * at 1s / 2s / 5s refresh cadences; only samples from the last 60 seconds
+   * are averaged, startup uses the samples already collected, and with no
+   * samples at all the footer renders "--".  No backend API or new dependency. */
+  const AVG_WINDOW_MS = 60000;
+  let avgQueue = [];   // [{ t, rx, tx }] in bps, oldest -> newest
+
+  function minuteAvg(s, rxArr, txArr, now) {
+    if (!avgQueue.length) {
+      const n = Math.min(rxArr.length, txArr.length);
+      const gap = (F.Settings && F.Settings.refreshMs) ? F.Settings.refreshMs() : 1000;
+      for (let i = 0; i < n; i++) {
+        const rx = rxArr[i] == null ? NaN : Number(rxArr[i]) * 1048576;
+        const tx = txArr[i] == null ? NaN : Number(txArr[i]) * 1048576;
+        if (isFinite(rx) && isFinite(tx))
+          avgQueue.push({ t: now - (n - 1 - i) * gap, rx: rx, tx: tx });
+      }
+    }
+    const last = avgQueue[avgQueue.length - 1];
+    const rx = s.rx == null ? NaN : Number(s.rx);
+    const tx = s.tx == null ? NaN : Number(s.tx);
+    if (isFinite(rx) && isFinite(tx)) {
+      if (last && now === last.t) { last.rx = rx; last.tx = tx; }
+      else if (!last || now > last.t || last.rx !== rx || last.tx !== tx)
+        avgQueue.push({ t: now, rx: rx, tx: tx });
+    }
+    const cut = now - AVG_WINDOW_MS;
+    while (avgQueue.length && avgQueue[0].t < cut) avgQueue.shift();
+    if (!avgQueue.length) return null;
+    let sumRx = 0, sumTx = 0;
+    for (let i = 0; i < avgQueue.length; i++) {
+      sumRx += avgQueue[i].rx; sumTx += avgQueue[i].tx;
+    }
+    return { rx: sumRx / avgQueue.length, tx: sumTx / avgQueue.length };
+  }
+
   /* ---- 1s incremental patch ----------------------------------------- */
   function update(s, c) {
     const U = F.KpiUtil;
@@ -3992,20 +4062,20 @@ window.Flux.accentContrast = function (hex) {
     const traffic = s.traffic || {};
     const down = !!(F.Health && !F.Health.online);
     const rxArr = traffic.rx || [], txArr = traffic.tx || [];
-    const peakRx = Math.max(Number(traffic.peakRx) || 0, Math.max.apply(null, rxArr.concat([0])) * 1024);
-    const peakTx = Math.max(Number(traffic.peakTx) || 0, Math.max.apply(null, txArr.concat([0])) * 1024);
+    const avg = minuteAvg(s, rxArr, txArr, Date.now());
     /* traffic hero — each sparkline reuses the exact main-chart Mbps series
-       and self-scales to the visible 24-sample window. */
+       and self-scales to the visible 24-sample window.  Footers show the
+       60-second mean so peaks remain unique to the trend panel below. */
     if (refs.slots.rx) {
       const x = refs.slots.rx;
       patchRate(x.val, s.rx);
-      setText(x.foot, F.fmt(F._('峰值下载 %s'), F.rate(peakRx)));
+      setText(x.foot, F.fmt(F._('1 分钟均值 %s'), avg ? F.rate(avg.rx) : '--'));
       patchSpark(x.spark, rxArr);
     }
     if (refs.slots.tx) {
       const x = refs.slots.tx;
       patchRate(x.val, s.tx);
-      setText(x.foot, F.fmt(F._('峰值上传 %s'), F.rate(peakTx)));
+      setText(x.foot, F.fmt(F._('1 分钟均值 %s'), avg ? F.rate(avg.tx) : '--'));
       patchSpark(x.spark, txArr);
     }
 
@@ -4183,19 +4253,6 @@ window.Flux.accentContrast = function (hex) {
       setText(x.txt, `${F.num(s.conns)} / ${F.num(s.connsMax)}`);
       x.txt.className = 'fl-agg-seg-txt mono';
     }
-    if (rBand('wan')) {
-      const x = rBand('wan');
-      /* flux-api's wan object has no `up` flag — deriving it from wan.up used
-         to be always false and paint a healthy PPPOE link danger red. */
-      const up = !!(wan.ip || wan.proto || wan.dev);
-      setText(x.txt, wan.proto || (up ? F._('已连接') : F._('未连接')));
-      x.txt.className = 'fl-agg-seg-txt mono' + (up ? ' fl-agg-ok' : ' fl-agg-alert');
-    }
-    if (rBand('ipv6')) {
-      const x = rBand('ipv6'), has6 = !!(wan.ipv6 && String(wan.ipv6).trim());
-      setText(x.txt, has6 ? F._('已就绪') : F._('未配置'));
-      x.txt.className = 'fl-agg-seg-txt' + (has6 ? ' fl-agg-ok' : '');
-    }
     if (rBand('today')) {
       /* Same accounting as the client list's "today" column and the device
          card's "今日合计": the two components of each online client's today
@@ -4217,7 +4274,20 @@ window.Flux.accentContrast = function (hex) {
       const x = rBand('load'), g = U.loadGrade(s);
       setText(x.txt, g.v.toFixed(2));
       x.txt.className = 'fl-agg-seg-txt mono load-' + g.cls;
-      setText(x.cores, ' · ' + F.fmt(F._('%d 核'), cores));
+    }
+    if (rBand('disk')) {
+      const x = rBand('disk'), used = Number(hw.diskUsed) || 0, total = Number(hw.diskTotal) || 0;
+      const pct = total > 0 ? Math.round(used / total * 100) : 0;
+      setText(x.txt, total > 0
+        ? pct + '% · ' + used.toFixed(1) + '/' + total.toFixed(1) + ' GB' : '—');
+      x.txt.className = 'fl-agg-seg-txt mono'
+        + (pct >= 85 ? ' load-alert' : pct >= 70 ? ' load-warn' : '');
+    }
+    if (rBand('fw')) {
+      const x = rBand('fw'), b = s.board || {};
+      const parts = [b.version, b.kernel].filter(v => v && String(v).trim());
+      setText(x.txt, parts.length ? parts.join(' · ') : '—');
+      x.txt.className = 'fl-agg-seg-txt mono';
     }
     fitStatusBand();
   }
@@ -4278,6 +4348,7 @@ window.Flux.accentContrast = function (hex) {
 
   let areaChart, todayChart, weekChart, elRxPeak, elTxPeak, elSummary, trafficSec;
   let txMiniEl, txScaleArea, txScaleLine, elTxMiniVal;
+  let txSvgEl, chartWrapEl, txMiniSeries = [], chartResizeRO = null;
   let range = '15m', filter = 'both', refresh = true;
   let infoEls = {}, ifaceBody, ifacePill, ifacePillCount, ifaceSec;
   let ifaceDrawer = null, ifaceMask = null, ifaceDrawerBadge = null, ifaceDrawerBody = null;
@@ -4398,6 +4469,33 @@ window.Flux.accentContrast = function (hex) {
     return F.rate(Math.max.apply(null, series) * 1048576);
   }
 
+  /* Keep the SVG viewBox 1:1 with the live CSS pixel box after every stage
+     or viewport resize.  No preserveAspectRatio="none" stretching anywhere. */
+  function drawTxMini(w) {
+    if (!txScaleLine || !txScaleArea || !txMiniSeries) return;
+    const G = F.ChartGeom;
+    const txMax = Math.max(0.01, Math.max.apply(null, txMiniSeries.concat([0])) * 1.05);
+    const pts = G.buildSeries(txMiniSeries, txMax, Math.round(w), 26, { l: 66, r: 8, t: 4, b: 4 });
+    const d = pts.length ? G.smoothPath(pts) : '';
+    txScaleLine.setAttribute('d', d);
+    txScaleArea.setAttribute('d', d && pts.length > 1
+      ? `${d}L${pts[pts.length - 1][0]} 26L${pts[0][0]} 26Z` : '');
+  }
+
+  function syncChartSize() {
+    if (!chartWrapEl || !areaChart || !todayChart || !weekChart) return;
+    const w = chartWrapEl.clientWidth, h = chartWrapEl.clientHeight;
+    if (w < 40 || h < 40) return;
+    areaChart.resize(w, h); todayChart.resize(w, h); weekChart.resize(w, h);
+    if (txMiniEl && !txMiniEl.hidden && txSvgEl) {
+      const tw = txSvgEl.clientWidth || w;
+      if (tw < 40) return;
+      txSvgEl.setAttribute('viewBox', '0 0 ' + Math.round(tw) + ' 26');
+      txSvgEl.removeAttribute('preserveAspectRatio');
+      drawTxMini(tw);
+    }
+  }
+
   function trafficPanel() {
     const sec = F.el('section', 'fl-panel fl-traffic');
     const head = F.el('div', 'fl-panel-head');
@@ -4405,8 +4503,8 @@ window.Flux.accentContrast = function (hex) {
       F.add(F.el('div', 'fl-panel-title'), [
         F.icon('activity', 'fl-title-ico'),
         F.add(F.el('div', 'fl-panel-title-stack'), [
-          F.el('strong', '', F._('实时流量监控')),
-          F.el('span', 'fl-panel-sub', F._('实时流量遥测'))
+          F.el('strong', '', F._('流量趋势')),
+          F.el('span', 'fl-panel-sub', F._('历史遥测与周期统计'))
         ])
       ])
     ]);
@@ -4452,20 +4550,21 @@ window.Flux.accentContrast = function (hex) {
     /* 15 分钟 -> live dual area waves (untouched);
        今天 -> smooth 24h area + peak envelope; 7 天 -> stacked capsule bars. */
     trafficSec = sec;
+    const stage = F.el('div', 'fl-chart-stage');
     const wrap = F.el('div', 'fl-chart-wrap');
+    chartWrapEl = wrap;
     /* Render-layer softening + eased axis + live endpoint dot; raw snapshot
        rates and the 1s refresh cadence stay untouched. */
-    /* 264-unit viewBox + 176px CSS height keeps the exact 0.667 axis-text
-       scale while removing 24px of vertical dead space from the row. */
+    /* 1:1 pixel viewBox synced to the stage by ResizeObserver on every switch. */
     areaChart = F.AreaChart({
-      width: 1000, height: 264, max: 128,
+      width: 716, height: 178, max: 128,
       easeMax: true, soften: true, liveDot: true
     });
-    todayChart = F.TodayChart({ width: 1000, height: 264, max: 128, wrap: wrap });
-    weekChart = F.WeekChart({ width: 1000, height: 264, max: 1, wrap: wrap });
+    todayChart = F.TodayChart({ width: 716, height: 220, max: 128, wrap: wrap });
+    weekChart = F.WeekChart({ width: 716, height: 220, max: 1, wrap: wrap });
     areaChart.el.classList.add('is-active');
     F.add(wrap, [areaChart.el, todayChart.el, weekChart.el]);
-    sec.appendChild(wrap);
+    stage.appendChild(wrap);
 
     /* Upload-only subordinate strip directly beneath the main chart: full
        width and the exact same [92, 990] x-axis window so its timestamps
@@ -4477,9 +4576,10 @@ window.Flux.accentContrast = function (hex) {
     elTxMiniVal = F.el('span', 'mono fl-tx-scale-val');
     txHead.appendChild(elTxMiniVal);
     const txSvg = G.node('svg', {
-      viewBox: '0 0 1000 44', preserveAspectRatio: 'none',
+      viewBox: '0 0 716 26',
       class: 'fl-tx-scale-svg', 'aria-hidden': 'true'
     });
+    txSvgEl = txSvg;
     const defs = G.node('defs', {});
     const grad = G.node('linearGradient', {
       id: 'fl-tx-scale-grad', x1: 0, y1: 0, x2: 0, y2: 1
@@ -4494,7 +4594,8 @@ window.Flux.accentContrast = function (hex) {
     });
     txSvg.appendChild(txScaleArea); txSvg.appendChild(txScaleLine);
     F.add(txMiniEl, [txHead, txSvg]);
-    sec.appendChild(txMiniEl);
+    stage.appendChild(txMiniEl);
+    sec.appendChild(stage);
 
     /* Legend + peaks share one compact row below the charts. */
     const foot = F.el('div', 'fl-chart-foot');
@@ -4519,6 +4620,13 @@ window.Flux.accentContrast = function (hex) {
     sec.appendChild(foot);
     elSummary = F.el('div', 'fl-week-summary', '');
     sec.appendChild(elSummary);
+    if (typeof ResizeObserver === 'function') {
+      chartResizeRO = new ResizeObserver(() => syncChartSize());
+      chartResizeRO.observe(wrap);
+      chartResizeRO.observe(txMiniEl);
+    }
+    window.addEventListener('resize', syncChartSize, { passive: true });
+    requestAnimationFrame(syncChartSize);
     return sec;
   }
 
@@ -4576,14 +4684,9 @@ window.Flux.accentContrast = function (hex) {
     elSummary.textContent = '';
     /* Upload-only scale strip, aligned to the main chart's [92, 990] window. */
     if (txScaleLine) {
-      const G = F.ChartGeom;
-      const txSeries = G.renderSmooth((s.traffic.tx || []).slice());
-      const txMax = Math.max(0.01, Math.max.apply(null, txSeries.concat([0])) * 1.05);
-      const pts = G.buildSeries(txSeries, txMax, 1000, 44, { l: 92, r: 10, t: 5, b: 5 });
-      const d = pts.length ? G.smoothPath(pts) : '';
-      txScaleLine.setAttribute('d', d);
-      txScaleArea.setAttribute('d', d && pts.length > 1
-        ? `${d}L${pts[pts.length - 1][0]} 44L${pts[0][0]} 44Z` : '');
+      txMiniSeries = F.ChartGeom.renderSmooth((s.traffic.tx || []).slice());
+      const tw = txSvgEl ? (txSvgEl.clientWidth || chartWrapEl.clientWidth || 716) : 716;
+      drawTxMini(tw);
       elTxMiniVal.textContent = F.rate(s.tx);
     }
   }

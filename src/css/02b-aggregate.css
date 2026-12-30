@@ -378,36 +378,42 @@ html[data-mode="dark"] {
 .fl-agg-stack-kv[hidden] { display: none; }
 
 /* ---- Row 2: single-line slim status band -----------------------------
-   Segments flex by content (never equal-width): a long English pair like
-   "Conn. 12,345 / 65,536" claims the room it needs while "WAN PPPOE" stays
-   compact.  Every segment has min-width:0 so it can shrink instead of
-   pushing text through the hairline dividers; fitStatusBand() drops the
-   value one size step only when the natural content still exceeds it. */
+   Content-sized segments distributed with space-between; each hairline
+   divider is its own flex item so it lands exactly midway between two
+   neighbouring segments.  Typography (font-family / size / weight) lives
+   in 06-font-typography.css and is never altered here. */
 .fl-agg-status-band {
   display: flex;
   flex-wrap: nowrap;
-  align-items: stretch;
+  align-items: center;
+  justify-content: space-between;
   background: var(--card-bg);
   border: 1px solid var(--card-line);
   border-radius: var(--radius);
   box-shadow: var(--kpi-card-shadow);
-  padding: 7px 0;
+  padding: 7px 20px;
   min-width: 0;
   overflow: hidden;
 }
 .fl-agg-seg {
-  /* Flex by content with a shared grow factor: long English labels and large
-     values claim the room they need while the band still fills its width. */
-  flex: 1 1 auto;
-  padding: 0 12px;
-  min-width: 0;
-  border-right: 1px solid var(--border-subtle);
-}
-.fl-agg-seg:last-child { border-right: none; }
-.fl-agg-seg-row {
-  display: flex;
+  flex: 0 1 auto;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
+  white-space: nowrap;
+  min-width: 0;
+}
+.fl-agg-sep {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 14px;
+  align-self: center;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+.fl-agg-seg-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-wrap: nowrap;
   gap: 6px;
   min-height: 20px;
@@ -440,8 +446,9 @@ html[data-mode="dark"] {
 .fl-agg-seg-val.is-fit-sm { font-size: 11.5px; }
 .fl-agg-seg-val.is-fit-xs { font-size: 10.5px; }
 .fl-agg-seg-lab.is-fit-sm { font-size: 9.5px; }
-.fl-agg-seg-txt { white-space: nowrap; }
+.fl-agg-seg-txt { display: inline-flex; align-items: center; white-space: nowrap; }
 .fl-agg-seg-txt.mono, .fl-agg-seg-core { font-variant-numeric: tabular-nums; }
+.fl-agg-today-arrow { display: inline-flex; align-items: center; }
 /* Split today's traffic into the same download / upload tones as the live
    traffic card, on a single nowrap line. */
 .fl-agg-today { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
@@ -458,7 +465,7 @@ html[data-mode="dark"] {
 .fl-agg-seg-txt.fl-agg-alert,
 .fl-agg-seg-txt.load-alert,
 .fl-agg-seg-txt.nat-sym { color: var(--flux-danger); }
-.fl-agg-seg-badge { font-size: 9.5px; padding: 1px 6px; }
+.fl-agg-seg-badge { display: inline-flex; align-items: center; justify-content: center; font-size: 9.5px; padding: 1px 6px; }
 
 /* ---- Breakpoints: no horizontal overflow at 1440 / 1920 ---------- */
 @media (min-width: 1200px) and (max-width: 1499px) {
@@ -468,11 +475,13 @@ html[data-mode="dark"] {
   }
   .fl-agg-core { padding: 8px 10px; }
   .fl-agg-traffic-head-right .fl-agg-live-pill { display: none; }
+  .fl-agg-status-band { padding: 7px 14px; }
 }
 @media (max-width: 1199px) {
   .fl-agg-main-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fl-agg-traffic { grid-column: 1 / -1; }
-  .fl-agg-status-band { flex-wrap: wrap; }
-  .fl-agg-seg { flex: 1 1 30%; }
-  .fl-agg-seg:nth-child(3n) { border-right: none; }
+  .fl-agg-status-band { flex-wrap: wrap; padding: 7px 14px; }
+  .fl-agg-sep { display: none; }
+  .fl-agg-seg { flex: 1 1 30%; padding: 0 12px; border-right: 1px solid var(--border-subtle); }
+  .fl-agg-seg:nth-of-type(3n) { border-right: none; }
 }

@@ -413,11 +413,11 @@ msgstr "Live Download"
 msgid "实时流量刷新频率"
 msgstr "Real-time traffic refresh rate"
 
-msgid "实时流量监控"
-msgstr "Traffic"
+msgid "流量趋势"
+msgstr "Traffic Trends"
 
-msgid "实时流量遥测"
-msgstr "Live telemetry"
+msgid "历史遥测与周期统计"
+msgstr "Historical Telemetry & Period Stats"
 
 msgid "实时温度"
 msgstr "Live Temperature"
@@ -1533,11 +1533,8 @@ msgstr "Upload (own scale)"
 msgid "实时刷新 · 1 秒"
 msgstr "Live · 1s"
 
-msgid "峰值下载 %s"
-msgstr "Peak down %s"
-
-msgid "峰值上传 %s"
-msgstr "Peak up %s"
+msgid "1 分钟均值 %s"
+msgstr "1-min avg %s"
 
 msgid "CPU 核心数"
 msgstr "CPU cores"
@@ -1637,3 +1634,6 @@ msgstr "Appearance"
 
 msgid "今日流量合计"
 msgstr "Today"
+
+msgid "固件"
+msgstr "Firmware"

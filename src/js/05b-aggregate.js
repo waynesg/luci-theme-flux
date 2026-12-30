@@ -382,8 +382,8 @@
     });
     layoutEl.appendChild(row1);
 
-    /* Row 2: single-line status band — label + value per segment, badge
-       reserved for NAT only.  Core count folds into the load segment. */
+    /* Row 2: single-line status band — six balanced, page-unique segments:
+       NAT / connections / today / load / disk / firmware+kernel. */
     function seg(id, title, iconId) {
       const el = F.el('div', 'fl-agg-seg');
       el.dataset.id = id;
@@ -409,10 +409,6 @@
        shows "Conn." / "Today" / "Load" so the single-line band has room
        for large values, while zh_Hans.po maps them back to full Chinese. */
     if (on(c, 'conns')) seg('conns', F._('Conn.'), 'network');
-    if (on(c, 'wan')) {
-      seg('wan', F._('WAN'), 'wan');
-      seg('ipv6', 'IPv6', 'ipv6');
-    }
     if (on(c, 'clients')) {
       const x = seg('today', F._('今日流量合计'), 'today');
       x.txt.className = 'fl-agg-seg-txt mono fl-agg-today';
@@ -423,10 +419,15 @@
       F.add(x.tx, [F.el('span', 'fl-agg-today-arrow', '↑'), x.txVal = F.el('span', 'fl-agg-today-val')]);
       F.add(x.txt, [x.rx, x.sep, x.tx]);
     }
-    if (on(c, 'load')) {
-      const x = seg('load', F._('Load'), 'load');
-      x.cores = F.el('span', 'fl-agg-seg-core mono');
-      x.val.appendChild(x.cores);
+    if (on(c, 'load')) seg('load', F._('Load'), 'load');
+    /* Two unique system metrics replacing the duplicated WAN / IPv6 segments. */
+    seg('disk', F._('磁盘'), 'disk');
+    seg('fw', F._('固件'), 'fw');
+    /* Standalone hairline items let space-between center each divider in
+       the gap between adjacent content-sized segments. */
+    const bandSegs = Array.prototype.slice.call(band.querySelectorAll('.fl-agg-seg'));
+    for (let i = 1; i < bandSegs.length; i++) {
+      band.insertBefore(F.el('i', 'fl-agg-sep'), bandSegs[i]);
     }
     layoutEl.appendChild(band);
 
@@ -437,6 +438,45 @@
     return layoutEl;
   }
 
+  /* ---- 60s sliding window for the "1 分钟均值" footer ------------------
+   * Reuses the same real-time sample stream that feeds the traffic hero's
+   * mini waveforms (s.traffic.rx / s.traffic.tx in Mbps, fed from s.rx / s.tx
+   * once per poll by 02b-live.js).  Wall-clock stamps keep the window exact
+   * at 1s / 2s / 5s refresh cadences; only samples from the last 60 seconds
+   * are averaged, startup uses the samples already collected, and with no
+   * samples at all the footer renders "--".  No backend API or new dependency. */
+  const AVG_WINDOW_MS = 60000;
+  let avgQueue = [];   // [{ t, rx, tx }] in bps, oldest -> newest
+
+  function minuteAvg(s, rxArr, txArr, now) {
+    if (!avgQueue.length) {
+      const n = Math.min(rxArr.length, txArr.length);
+      const gap = (F.Settings && F.Settings.refreshMs) ? F.Settings.refreshMs() : 1000;
+      for (let i = 0; i < n; i++) {
+        const rx = rxArr[i] == null ? NaN : Number(rxArr[i]) * 1048576;
+        const tx = txArr[i] == null ? NaN : Number(txArr[i]) * 1048576;
+        if (isFinite(rx) && isFinite(tx))
+          avgQueue.push({ t: now - (n - 1 - i) * gap, rx: rx, tx: tx });
+      }
+    }
+    const last = avgQueue[avgQueue.length - 1];
+    const rx = s.rx == null ? NaN : Number(s.rx);
+    const tx = s.tx == null ? NaN : Number(s.tx);
+    if (isFinite(rx) && isFinite(tx)) {
+      if (last && now === last.t) { last.rx = rx; last.tx = tx; }
+      else if (!last || now > last.t || last.rx !== rx || last.tx !== tx)
+        avgQueue.push({ t: now, rx: rx, tx: tx });
+    }
+    const cut = now - AVG_WINDOW_MS;
+    while (avgQueue.length && avgQueue[0].t < cut) avgQueue.shift();
+    if (!avgQueue.length) return null;
+    let sumRx = 0, sumTx = 0;
+    for (let i = 0; i < avgQueue.length; i++) {
+      sumRx += avgQueue[i].rx; sumTx += avgQueue[i].tx;
+    }
+    return { rx: sumRx / avgQueue.length, tx: sumTx / avgQueue.length };
+  }
+
   /* ---- 1s incremental patch ----------------------------------------- */
   function update(s, c) {
     const U = F.KpiUtil;
@@ -444,20 +484,20 @@
     const traffic = s.traffic || {};
     const down = !!(F.Health && !F.Health.online);
     const rxArr = traffic.rx || [], txArr = traffic.tx || [];
-    const peakRx = Math.max(Number(traffic.peakRx) || 0, Math.max.apply(null, rxArr.concat([0])) * 1024);
-    const peakTx = Math.max(Number(traffic.peakTx) || 0, Math.max.apply(null, txArr.concat([0])) * 1024);
+    const avg = minuteAvg(s, rxArr, txArr, Date.now());
     /* traffic hero — each sparkline reuses the exact main-chart Mbps series
-       and self-scales to the visible 24-sample window. */
+       and self-scales to the visible 24-sample window.  Footers show the
+       60-second mean so peaks remain unique to the trend panel below. */
     if (refs.slots.rx) {
       const x = refs.slots.rx;
       patchRate(x.val, s.rx);
-      setText(x.foot, F.fmt(F._('峰值下载 %s'), F.rate(peakRx)));
+      setText(x.foot, F.fmt(F._('1 分钟均值 %s'), avg ? F.rate(avg.rx) : '--'));
       patchSpark(x.spark, rxArr);
     }
     if (refs.slots.tx) {
       const x = refs.slots.tx;
       patchRate(x.val, s.tx);
-      setText(x.foot, F.fmt(F._('峰值上传 %s'), F.rate(peakTx)));
+      setText(x.foot, F.fmt(F._('1 分钟均值 %s'), avg ? F.rate(avg.tx) : '--'));
       patchSpark(x.spark, txArr);
     }
 
@@ -635,19 +675,6 @@
       setText(x.txt, `${F.num(s.conns)} / ${F.num(s.connsMax)}`);
       x.txt.className = 'fl-agg-seg-txt mono';
     }
-    if (rBand('wan')) {
-      const x = rBand('wan');
-      /* flux-api's wan object has no `up` flag — deriving it from wan.up used
-         to be always false and paint a healthy PPPOE link danger red. */
-      const up = !!(wan.ip || wan.proto || wan.dev);
-      setText(x.txt, wan.proto || (up ? F._('已连接') : F._('未连接')));
-      x.txt.className = 'fl-agg-seg-txt mono' + (up ? ' fl-agg-ok' : ' fl-agg-alert');
-    }
-    if (rBand('ipv6')) {
-      const x = rBand('ipv6'), has6 = !!(wan.ipv6 && String(wan.ipv6).trim());
-      setText(x.txt, has6 ? F._('已就绪') : F._('未配置'));
-      x.txt.className = 'fl-agg-seg-txt' + (has6 ? ' fl-agg-ok' : '');
-    }
     if (rBand('today')) {
       /* Same accounting as the client list's "today" column and the device
          card's "今日合计": the two components of each online client's today
@@ -669,7 +696,20 @@
       const x = rBand('load'), g = U.loadGrade(s);
       setText(x.txt, g.v.toFixed(2));
       x.txt.className = 'fl-agg-seg-txt mono load-' + g.cls;
-      setText(x.cores, ' · ' + F.fmt(F._('%d 核'), cores));
+    }
+    if (rBand('disk')) {
+      const x = rBand('disk'), used = Number(hw.diskUsed) || 0, total = Number(hw.diskTotal) || 0;
+      const pct = total > 0 ? Math.round(used / total * 100) : 0;
+      setText(x.txt, total > 0
+        ? pct + '% · ' + used.toFixed(1) + '/' + total.toFixed(1) + ' GB' : '—');
+      x.txt.className = 'fl-agg-seg-txt mono'
+        + (pct >= 85 ? ' load-alert' : pct >= 70 ? ' load-warn' : '');
+    }
+    if (rBand('fw')) {
+      const x = rBand('fw'), b = s.board || {};
+      const parts = [b.version, b.kernel].filter(v => v && String(v).trim());
+      setText(x.txt, parts.length ? parts.join(' · ') : '—');
+      x.txt.className = 'fl-agg-seg-txt mono';
     }
     fitStatusBand();
   }
