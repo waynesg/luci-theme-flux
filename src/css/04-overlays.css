@@ -130,9 +130,11 @@
   cursor: pointer; transition: all .2s ease;
 }
 .fl-big-icon svg { width: 26px; height: 26px; display: block; }
-.fl-big-icon svg.flux-brand-solid { width: 20px; height: 20px; }
+/* Solid brand marks: ~13.5% smaller than the 26px line glyph + softened ink. */
+.fl-big-icon svg.flux-icon-brand:not(.flux-brand-wide) { width: 22.5px; height: 22.5px; }
 /* Wide wordmarks keep their horizontal ratio (viewBox cropped to glyph bounds). */
 .fl-big-icon svg.flux-brand-wide { width: 34px; height: 18px; }
+.fl-big-icon:hover svg.flux-icon-brand { opacity: .95; }
 .fl-big-icon:hover, .fl-big-icon[aria-expanded="true"] {
   border-style: solid; border-color: var(--theme-primary);
   background: color-mix(in srgb, var(--theme-primary) 14%, transparent);
@@ -194,10 +196,12 @@ html[data-mode="dark"] .fl-icon-picker {
   cursor: pointer; transition: all .18s ease;
 }
 /* Unified icon weight: generic Lucide/Tabler line glyphs render at 22px,
-   solid Simple Icons trademarks at 18px so their filled mass matches. */
+   solid Simple Icons trademarks at 19px (~14% smaller) with softened ink. */
 .fl-icon-opt svg { width: 22px; height: 22px; display: block; flex: none; }
-.fl-icon-opt svg.flux-brand-solid { width: 20px; height: 20px; }
+.fl-icon-opt svg.flux-icon-brand:not(.flux-brand-wide) { width: 19px; height: 19px; }
 .fl-icon-opt svg.flux-brand-wide { width: 38px; height: 19px; }
+.fl-icon-opt:hover svg.flux-icon-brand,
+.fl-icon-opt.is-active svg.flux-icon-brand { opacity: .95; }
 .fl-icon-opt span {
   display: block; max-width: 100%; line-height: 1.15;
   white-space: nowrap; word-break: keep-all;
@@ -477,11 +481,13 @@ html[data-mode="dark"] .custom-tab-item.active:hover { color: var(--theme-primar
 }
 html[data-mode="dark"] .fl-profile-icon { background: var(--bg-inset); }
 .fl-profile-icon svg { width: 22px; height: 22px; display: block; flex: none; }
-.fl-profile-icon svg.flux-brand-solid { width: 20px; height: 20px; }
+.fl-profile-icon svg.flux-icon-brand:not(.flux-brand-wide) { width: 19px; height: 19px; }
 /* Wide wordmarks (Samsung / Sony): 44x22 double-width container so
-   the lettering stays legible — never squeezed into the 20px square badge.
-   UGREEN is a square four-petal glyph and uses the 20px badge size above. */
+   the lettering stays legible — never squeezed into the square badge.
+   UGREEN is a square four-petal glyph and uses the 19px badge size above. */
 .fl-profile-icon svg.flux-brand-wide { width: 44px; height: 22px; }
+.fl-profile-icon:hover svg.flux-icon-brand,
+.fl-profile-icon.is-active svg.flux-icon-brand { opacity: .95; }
 .fl-profile-icon > span {
   display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -502,6 +508,10 @@ html[data-mode="dark"] .fl-profile-icon:not(.is-active) {
 /* Icons: Slate-200 at full opacity when idle; pure white on hover.  Brand
    solids use currentColor too, so this paints both line and filled glyphs. */
 html[data-mode="dark"] .fl-profile-icon:not(.is-active) svg { color: #E2E8F0; opacity: 1; }
+/* Keep solid brand marks soft in the dark picker too, while line glyphs stay
+   full-opacity; hover restores them to .95 alongside their label. */
+html[data-mode="dark"] .fl-profile-icon:not(.is-active) svg.flux-icon-brand { opacity: .78; }
+html[data-mode="dark"] .fl-profile-icon:not(.is-active):hover svg.flux-icon-brand { opacity: .95; }
 /* Labels: Slate-300 idle → white on hover, in lockstep with the glyph. */
 html[data-mode="dark"] .fl-profile-icon:not(.is-active) > span { color: #CBD5E1; }
 html[data-mode="dark"] .fl-profile-icon:not(.is-active):hover {

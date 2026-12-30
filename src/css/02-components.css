@@ -1005,6 +1005,13 @@ html[data-mode="dark"] .fl-mac-copy:hover { background: rgba(255, 255, 255, .07)
   display: inline-flex; align-items: center; justify-content: center; color: var(--muted);
 }
 .fl-dev-icon svg { width: 18px; height: 18px; display: block; }
+/* Optical balance for solid Simple Icons brand marks: drawn ~14% smaller than
+   the adjacent 18px Lucide outline and softened so filled mass matches a
+   1.6px stroke.  The theme's rounded container is the only frame. */
+.flux-icon-brand { opacity: .78; transition: opacity .18s ease; }
+.fl-dev-icon svg.flux-icon-brand:not(.flux-brand-wide) { width: 15.5px; height: 15.5px; }
+.fl-dev-icon:hover svg.flux-icon-brand,
+.fl-client-row:hover .fl-dev-icon svg.flux-icon-brand { opacity: .95; }
 .fl-dev-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .fl-dev-meta strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Subtitle = hostname/IP only (the full MAC has its own permanent column);
