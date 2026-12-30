@@ -62,10 +62,23 @@ jobs:
             exit 1
           fi
           echo "SDK tarball: $tarball"
-          # downloads.openwrt.org occasionally drops HTTP/2 streams mid-
-          # transfer (curl 92 PROTOCOL_ERROR); force HTTP/1.1 with retries.
-          curl --http1.1 -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
-            --connect-timeout 30 -o sdk.tar.zst "$url$tarball"
+          # downloads.openwrt.org frequently drops the ~520MB snapshot SDK
+          # mid-stream from GitHub runners (curl 18/92). Resume via HTTP range
+          # requests rather than restarting from zero on each disconnect.
+          ok=0
+          for attempt in $(seq 1 80); do
+            rc=0
+            curl --http1.1 -fL -C - --connect-timeout 30 --max-time 180 \
+              -o sdk.tar.zst "$url$tarball" || rc=$?
+            size=$(stat -c%s sdk.tar.zst 2>/dev/null || echo 0)
+            if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ]; then
+              ok=1
+              break
+            fi
+            echo "SDK download interrupted (attempt $attempt, rc=$rc, $size bytes); resuming..."
+            sleep 1
+          done
+          [ "$ok" -eq 1 ] || { echo "::error::SDK download failed after 80 attempts"; exit 1; }
           mkdir -p /tmp/sdk
           tar --zstd -xf sdk.tar.zst -C /tmp/sdk --strip-components=1
           echo "SDK unpacked to /tmp/sdk"
