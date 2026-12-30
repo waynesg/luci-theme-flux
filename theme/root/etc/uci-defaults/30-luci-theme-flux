@@ -71,4 +71,8 @@ if [ -f /usr/share/flux/dispatcher.uc.patched ] && \
 	rm -f /tmp/luci-indexcache* 2>/dev/null
 	rm -rf /tmp/luci-modulecache/ 2>/dev/null
 fi
+
+# Generate theme-coloured static icons from the seeded UCI palette (also runs
+# from postinst on live package installs; here it covers embedded images).
+[ -x /usr/share/flux/gen-icons ] && /usr/share/flux/gen-icons >/dev/null 2>&1 || true
 exit 0

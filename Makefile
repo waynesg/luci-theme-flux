@@ -21,7 +21,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-flux
-PKG_VERSION:=1.2.5
+PKG_VERSION:=1.2.6
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_LICENSE_FILE:=LICENSE
@@ -102,6 +102,7 @@ define Package/luci-theme-flux/install
 
 	$(INSTALL_DIR) $(1)/usr/share/flux
 	$(CP) $(PKG_BUILD_DIR)/root/usr/share/flux/version $(1)/usr/share/flux/
+	$(CP) $(PKG_BUILD_DIR)/root/usr/share/flux/gen-icons $(1)/usr/share/flux/
 	$(CP) $(PKG_BUILD_DIR)/dispatcher.uc.patched $(1)/usr/share/flux/
 endef
 
@@ -114,6 +115,7 @@ define Package/luci-theme-flux/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
 chmod 755 /www/cgi-bin/flux-* 2>/dev/null
+[ -x /usr/share/flux/gen-icons ] && /usr/share/flux/gen-icons >/dev/null 2>&1 || true
 if [ -f /usr/share/flux/dispatcher.uc.patched ] && \
    [ -f /usr/share/ucode/luci/dispatcher.uc ] && \
    ! grep -q FLUX_COOKIE_MIGRATE_V1 /usr/share/ucode/luci/dispatcher.uc 2>/dev/null; then

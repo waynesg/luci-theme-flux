@@ -667,31 +667,37 @@ window.Flux.accentContrast = function (hex) {
   /* Dynamic Favicon — global, theme-aware tab icon.
      A data: URI SVG is its own document and cannot read host CSS variables,
      so we bake the CURRENT primary/secondary hex into the crosshair geometry
-     and push the result into EVERY icon link in <head>.  Static favicon.ico
-     declarations are removed because they otherwise win the icon race and
-     keep serving a stale cyan-blue icon after an accent change.  Exposed on
-     window so the settings drawer / any caller can drive it explicitly. */
+     and update the SVG icon link in <head>.  The ICO/PNG/apple-touch-icon
+     links MUST stay: WebKit (iOS Chrome & Safari, macOS Safari) prefers
+     bitmaps and ignores SVG data URIs, and /usr/share/flux/gen-icons keeps
+     those bitmaps in sync with the UCI palette.  Exposed on window so the
+     settings drawer / any caller can drive it explicitly. */
   window.updateDynamicFavicon = function (primaryHex, secondaryHex) {
     var cs = window.getComputedStyle(document.documentElement);
     var p = primaryHex || (cs.getPropertyValue('--theme-primary') || '').trim() || '#0891B2';
     var s = secondaryHex || (cs.getPropertyValue('--theme-secondary') || '').trim() || '#4F46E5';
     var svg = F.brandSvg(p, s);                                  /* full hex baked in */
-    var href = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    var href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     var head = document.head || document.getElementsByTagName('head')[0];
     if (!head) return href;
-    var links = head.querySelectorAll('link[rel~="icon"], link[rel*="icon"]');
+    var svgLink = document.getElementById('flux-favicon');
     var updated = false;
+    if (svgLink) {
+      svgLink.setAttribute('rel', 'icon');
+      svgLink.setAttribute('type', 'image/svg+xml');
+      svgLink.setAttribute('href', href);
+      svgLink.href = href;
+      updated = true;
+    }
+    var links = head.querySelectorAll('link[rel~="icon"], link[rel*="icon"]');
     Array.prototype.forEach.call(links, function (link) {
+      if (link.id === 'flux-favicon') return;
       var rel = (link.getAttribute('rel') || '').toLowerCase();
       var oldHref = link.getAttribute('href') || '';
-      /* apple-touch-icon is the iOS home-screen icon (needs PNG), not the tab
-         icon — leave it alone.  A static .ico competes with / caches over our
-         live SVG, so remove it. */
+      /* apple-touch-icon (iOS home screen) and ICO/PNG fallbacks are
+         generated on-device from UCI colours — never strip them. */
       if (rel.indexOf('apple') >= 0) return;
-      if (/\.ico(\?|$)/i.test(oldHref)) {
-        if (link.parentNode) link.parentNode.removeChild(link);
-        return;
-      }
+      if (/\.(ico|png)(\?|$)/i.test(oldHref)) return;
       link.setAttribute('rel', 'icon');
       link.setAttribute('type', 'image/svg+xml');
       link.setAttribute('href', href);

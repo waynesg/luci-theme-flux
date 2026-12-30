@@ -1,6 +1,6 @@
 {
-  "version": "1.2.5",
-  "notes": "健康提醒入口改为顶栏铃铛 + 数字角标 + 360px 通知面板，全 LuCI 页面一致；客户端列表新增链路质量列（无线按信号与协商速率加权、有线满速 98 基线、外部 AP 中性胶囊）；均衡 8 列间距并移除表尾重复今日合计；补齐中英文案。\nHealth alerts move to a topbar bell with numeric badge and 360px notification panel across all LuCI pages; new client link-quality column (wireless signal/rate weighted, wired 98 baseline, neutral external AP capsule); balanced 8-column client table without the redundant footer total; bilingual catalogs updated.",
-  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.5/luci-theme-flux_1.2.5-r1_all.ipk",
-  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.5/luci-theme-flux-1.2.5-r1.apk"
+  "version": "1.2.6",
+  "notes": "修复 iPhone（iOS Chrome / Safari）favicon 与主题配色不一致：新增按 UCI 配色生成 SVG/ICO/PNG/apple-touch-icon 的设备端生成器，安装与保存配色时自动重绘并附带 icon-rev 缓存令牌；补全 ICO/PNG/SVG/ apple-touch-icon 声明栈与标准 charset=utf-8 动态图标。\nFix iPhone (iOS Chrome / Safari) favicon colour mismatch with non-default themes: on-device generator renders the UCI-coloured SVG/ICO/PNG/apple-touch-icon on install and settings save with an icon-rev cache token; complete ICO/PNG/SVG/apple-touch-icon declaration stack and standards-compliant dynamic favicon URI.",
+  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.6/luci-theme-flux_1.2.6-r1_all.ipk",
+  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.6/luci-theme-flux-1.2.6-r1.apk"
 }

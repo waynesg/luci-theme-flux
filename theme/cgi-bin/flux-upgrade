@@ -2,7 +2,7 @@
 # ============================================================
 # luci-theme-flux — authenticated one-click theme upgrade bridge
 # ------------------------------------------------------------
-# GET  -> {"ok":true,"manager":"opkg|apk","version":"1.2.5"}
+# GET  -> {"ok":true,"manager":"opkg|apk","version":"1.2.6"}
 # POST {"url":"https://github.com/waynesg/luci-theme-flux/releases/download/...",
 #       "mirror":"https://ghproxy.net/"}
 #      -> {"ok":true,"manager":"...","log":"..."} or {"ok":false,"error":"..."}

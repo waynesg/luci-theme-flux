@@ -14,7 +14,7 @@ const OUT = path.join(ROOT, 'dist', 'luci-theme-flux');
 
 /* Bumped whenever the bundled frontend changes, so preview.html and the
  * LuCI iframe both request a fresh URL (defeats browser/proxy caching). */
-const ASSET_VER = '1.2.5';
+const ASSET_VER = '1.2.6';
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
 function write(p, s) {
@@ -194,7 +194,14 @@ local hostname = tostring(sys.hostname() or "OpenWrt"):gsub("<[^>]*>", "")
 local ver = ""
 local vf = io.open("/usr/share/flux/version")
 if vf then ver = vf:read("*l") or ""; vf:close() end
-if not ver:match("^[0-9A-Za-z._-]+$") then ver = "1.2.5" end
+if not ver:match("^[0-9A-Za-z._-]+$") then ver = "1.2.6" end
+local icon_rev = ver
+local rf = io.open("/www" .. tostring(media or "/luci-static/flux") .. "/icon-rev", "r")
+if rf then
+	local r = rf:read("*l") or ""
+	rf:close()
+	if r:match("^[0-9A-Za-z._-]+$") then icon_rev = r end
+end
 local lang = disp.lang or "en"
 local ctx = disp.context or {}
 local rp = ctx.requestpath or {}
@@ -235,8 +242,11 @@ http:prepare_content("text/html; charset=UTF-8")
 <link rel="stylesheet" href="<%=media%>/flux-widgets.css?v=<%=ver%>">
 <link rel="stylesheet" href="<%=media%>/flux.css?v=<%=ver%>">
 <link rel="stylesheet" href="<%=media%>/flux-luci.css?v=<%=ver%>">
-<link rel="icon" href="<%=media%>/favicon.ico" sizes="any">
-<link id="flux-favicon" rel="icon" type="image/svg+xml" href="<%=media%>/flux-logo.svg">
+<link rel="icon" href="<%=media%>/favicon.ico?v=<%=icon_rev%>" sizes="any">
+<link rel="icon" type="image/png" sizes="16x16" href="<%=media%>/favicon-16x16.png?v=<%=icon_rev%>">
+<link rel="icon" type="image/png" sizes="32x32" href="<%=media%>/favicon-32x32.png?v=<%=icon_rev%>">
+<link id="flux-favicon" rel="icon" type="image/svg+xml" href="<%=media%>/flux-logo.svg?v=<%=icon_rev%>">
+<link rel="apple-touch-icon" sizes="180x180" href="<%=media%>/apple-touch-icon.png?v=<%=icon_rev%>">
 <script>window.FLUX_UCI_SETTINGS = <%=flux_uci_json%>;</script>
 <script src="<%=media%>/flux.js?v=<%=ver%>"></script>
 <script defer src="<%=media%>/flux-menu.js?v=<%=ver%>"></script>
@@ -356,6 +366,15 @@ if (!/^[0-9A-Za-z._-]+$/.test(themeVersion)) {
 }
 write(path.join(OUT, 'root', 'usr', 'share', 'flux', 'version'), themeVersion + '\n');
 
+/* On-device icon generator — regenerates SVG/ICO/PNG/apple-touch-icon
+   from the live UCI accent colours on install and on every settings save. */
+const genIconsSrc = path.join(ROOT, 'theme', 'root', 'usr', 'share', 'flux', 'gen-icons');
+if (!fs.existsSync(genIconsSrc)) throw new Error('Missing gen-icons script');
+const genIconsDst = path.join(OUT, 'root', 'usr', 'share', 'flux', 'gen-icons');
+write(genIconsDst, read(genIconsSrc));
+fs.chmodSync(genIconsDst, 0o755);
+fs.chmodSync(genIconsSrc, 0o755);
+
 /* ---- i18n: ship sources (.po/.pot) AND compiled catalogs (.lmo) ----------
  * OpenWrt Buildroot recompiles the .po files itself (see `PO = flux` in the
  * Makefile below) into /usr/lib/lua/luci/i18n/flux.<lang>.lmo.  We ALSO emit
@@ -430,7 +449,7 @@ if (fs.existsSync(PO_SRC)) {
 const makefile = `include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-flux
-PKG_VERSION:=1.2.5
+PKG_VERSION:=1.2.6
 PKG_RELEASE:=1
 LUCI_TITLE:=Modern geek telemetry dashboard theme
 LUCI_DEPENDS:=+luci-base
@@ -479,6 +498,9 @@ define Package/luci-theme-flux/postinst
 # root/www/cgi-bin/ (so luci.mk's cp -pR root/* installs them), but a few
 # fork luci.mk variants drop mode bits; chmod defensively on every install.
 chmod 755 /www/cgi-bin/flux-* 2>/dev/null
+# Regenerate static favicon / touch icons from the saved UCI accent colours
+# so WebKit / iOS Chrome & Safari match the desktop SVG favicon.
+[ -x /usr/share/flux/gen-icons ] && /usr/share/flux/gen-icons >/dev/null 2>&1 || true
 # Apply the bundled cookie-path dispatcher patch (idempotent).  Stock LuCI
 # issues the sysauth cookie with path=/cgi-bin/luci, so the browser never
 # sends it to the sibling /cgi-bin/flux-api bridge -> every telemetry poll

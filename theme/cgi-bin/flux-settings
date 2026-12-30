@@ -101,6 +101,12 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
 	done
 	uci -q commit "$PKG"
 
+	# Keep static favicon / PNG / apple-touch-icon in sync with the UCI accent
+	# palette so iOS Chrome & Safari show the same mark as desktop browsers.
+	if printf '%s' "$BODY" | grep -Eq '"(preset|palette|primary_color|secondary_color|primary|secondary|custom|custom_primary|custom_secondary|customprimary|customsecondary)"'; then
+		[ -x /usr/share/flux/gen-icons ] && /usr/share/flux/gen-icons >/dev/null 2>&1 || true
+	fi
+
 	printf '{"ok":true,"saved":true}'
 	exit 0
 fi
