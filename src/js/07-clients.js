@@ -166,15 +166,17 @@
   }
   let activeTab = 'online', clientRange = 'today';
 
-  /* wlan* interfaces are wireless.  The live bridge often flattens every
-     client to br-lan, so well-known portable names (iPhone / Watch / phone)
-     take priority over that generic bridge interface and still read Wi-Fi. */
+  /* Backend verdict is authoritative: on routers with external AP(s) the
+     bridge flattens wired and wireless clients onto the same ethX uplink, so
+     the snapshot resolves access from hostapd assoclist > UCI override >
+     locally-administered MAC > portable-name hint.  A name keyword must never
+     override an explicit wired verdict (e.g. a wired iPhone or Mac mini). */
   function isWirelessClient(c) {
     const iface = String(c.iface || '').toLowerCase();
     if (/^wlan/.test(iface)) return true;
+    if (typeof c.wireless === 'boolean') return c.wireless;
     if (/iphone|phone|watch|手环|手机|android|galaxy/i.test(String(c.name || ''))) return true;
-    if (/^(br-lan|br[0-9]|eth[0-9]|lan[0-9])/.test(iface)) return false;
-    return c.wireless === true;
+    return false;
   }
   F.isWirelessClient = isWirelessClient;
 
@@ -260,15 +262,14 @@
 
     const table = F.el('div', 'fl-table');
     const th = F.el('div', 'fl-tr fl-th');
-    /* 8 columns: device · MAC (desktop/laptop) · access · link quality ·
-       download · upload · today total · uptime (last).  Uptime hides below
-       1600px; MAC + uptime hide on phone cards (<=768px), so header and rows
-       always collapse to the same visible tracks. */
+    /* 7 columns: device · MAC (desktop/laptop) · access (fused Wi-Fi/wired
+       + micro pill) · download · upload · today total · uptime (last).
+       Uptime hides on narrow laptops (<1280px); MAC + uptime hide on phone
+       cards (<=768px), so header and rows always share the same tracks. */
     const heads = [
       { label: F._('设备') },
       { label: F._('MAC 地址'), cls: 'fl-mac-cell' },
       { label: F._('接入方式') },
-      { label: F._('链路质量'), cls: 'fl-lq-cell' },
       { label: F._('下载') },
       { label: F._('上传') },
       { label: clientRange === '7d' ? F._('近 7 天流量') : F._('今日流量'), right: true, flow: true },
@@ -404,26 +405,70 @@
   /* v3.9.141 — compact wireless access badge.  Only used when hasWireless is
      true AND the client MAC is found in the live assoc table; wired-only and
      unmatched clients keep the exact legacy capsule. RSSI is tabular-nums. */
-  function wirelessAccessBadge(c, w) {
-    const a = F.wirelessAssoc(w, c.mac);
-    if (!a) return null;
-    const band = F.bandShort ? F.bandShort(a.band) : String(a.band || '');
-    const is24 = /2\.4/.test(String(a.band || ''));
-    const is6 = /6/.test(String(a.band || ''));
-    const rssi = Number(a.rssi);
-    const rssiText = isFinite(rssi) && rssi !== 0 ? (rssi + ' dBm') : '—';
-    const wrap = F.el('span', 'fl-access-wifi' + (is24 ? ' is-2g4' : (is6 ? ' is-6g' : ' is-5g')));
-    wrap.appendChild(F.icon('wifi', 'fl-access-ico'));
-    wrap.appendChild(F.el('span', 'fl-access-band', band));
-    wrap.appendChild(F.el('span', 'fl-access-rssi mono', rssiText));
-    return wrap;
+  /* Short negotiated-rate label for the wired micro pill. */
+  function speedShort(mb) {
+    if (mb >= 10000) return '10G';
+    if (mb >= 5000) return '5G';
+    if (mb >= 2500) return '2.5G';
+    if (mb >= 1000) return '1G';
+    if (mb >= 100) return '100M';
+    return mb > 0 ? mb + 'M' : '';
   }
-  function assocTitle(c, w) {
-    const a = F.wirelessAssoc(w, c.mac);
-    if (!a) return accessText(c);
-    const rate = Math.max(Number(a.txRate) || 0, Number(a.rxRate) || 0);
-    const ssid = a.ssid || (F.Profiles ? F.Profiles.displayName(c) : (c.name || c.mac));
-    return ssid + ' · ' + (rate ? rate + ' Mbps' : F._('无线接入'));
+  function portSourceSuffix(port, raw) {
+    return raw && raw !== port ? ' · ' + F.fmt(F._('来源接口 %s'), raw) : '';
+  }
+  /* One-line fused "接入方式" cell: icon + Wi-Fi/有线 + at most one micro
+     pill (physical port / negotiated speed / local RSSI).  Never renders a
+     placeholder or guessed port when FDB resolution was inconclusive. */
+  function accessCell(c, w) {
+    const cell = F.el('div', 'fl-td fl-access-cell');
+    const wireless = isWirelessClient(c);
+    const port = String(c.port || '').trim().toLowerCase();
+    const raw = String(c.portRaw || '').trim().toLowerCase();
+    const a = (w && wireless) ? F.wirelessAssoc(w, c.mac) : null;
+    const sigRaw = Number(c.signal) || (a ? Number(a.rssi) : 0) || 0;
+    const hasSig = sigRaw < -20 && sigRaw >= -120;
+
+    cell.appendChild(F.icon(wireless ? 'wifi' : 'network', 'fl-access-ico'));
+    cell.appendChild(F.el('span', 'fl-access-tag', wireless ? 'Wi-Fi' : F._('有线')));
+
+    if (!wireless) {
+      const spd = Number(c.portSpeed) || 0;
+      const label = speedShort(spd);
+      if (label) {
+        cell.appendChild(F.el('span', 'fl-access-pill is-speed', label));
+        cell.title = F.fmt(F._('有线 · %s Mbps'), spd)
+          + (port ? ' · ' + port : '') + portSourceSuffix(port, raw);
+      } else if (port) {
+        cell.appendChild(F.el('span', 'fl-access-pill is-port', port));
+        cell.title = F._('有线') + ' · ' + port + portSourceSuffix(port, raw);
+      } else {
+        cell.title = F._('有线');
+      }
+    } else if (hasSig) {
+      const sig = Math.round(sigRaw);
+      const tone = sig >= -60 ? 'is-strong' : (sig >= -75 ? 'is-mid' : 'is-weak');
+      cell.appendChild(F.el('span', 'fl-access-pill ' + tone, sig + ' dBm'));
+      const band = String(c.band || (a && a.band) || '').trim();
+      const radio = (a && a.iface) || '';
+      const radioRec = radio && w && w.radios
+        ? (w.radios.filter(r => r.iface === radio)[0] || null) : null;
+      const channel = radioRec ? radioRec.channel : '';
+      const rate = Math.max(Number(c.linkRate) || 0,
+        a ? (Number(a.txRate) || Number(a.rxRate) || 0) : 0);
+      cell.title = 'Wi-Fi'
+        + (band ? ' · ' + band : '')
+        + (channel ? ' · ' + F.fmt(F._('信道 %s'), channel) : '')
+        + ' · ' + sig + ' dBm'
+        + (rate ? ' · ' + F.fmt(F._('协商 %s Mbps'), rate) : '');
+    } else if (port) {
+      cell.appendChild(F.el('span', 'fl-access-pill is-port', port));
+      cell.title = F.fmt(F._('经外部 AP 接入 · 物理网口 %s'), port)
+        + portSourceSuffix(port, raw);
+    } else {
+      cell.title = F._('经外部 AP 接入');
+    }
+    return cell;
   }
 
   function switchTab(v) {
@@ -831,7 +876,11 @@
          no hostname) is redacted in privacy mode; named devices stay legible. */
       const bareMac = F.Profiles && typeof F.Profiles.isMacLike === 'function'
         ? F.Profiles.isMacLike(primary) : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
-      nameLine.appendChild(F.el('strong', bareMac ? 'fl-private-mac' : '', primary));
+      const nameStrong = F.el('strong', bareMac ? 'fl-private-mac' : '', primary);
+      /* Native tooltip for extreme hostnames; skip MAC-like names so privacy
+         mode never leaks a redacted identifier through the title attribute. */
+      if (!bareMac) nameStrong.title = primary;
+      nameLine.appendChild(nameStrong);
       /* Docker containers with a DHCP lease or user alias keep that name; a
          restrained neutral capsule makes their virtual origin unmistakable.
          Skip when the title already reads "Docker 容器" to avoid duplication. */
@@ -872,28 +921,7 @@
         macCell.appendChild(F.el('span', 'fl-mac-none', '—'));
       }
 
-      const bandText = String(c.band || '').trim();
-      const wifiBadge = (w && wireless) ? wirelessAccessBadge(c, w) : null;
-      const access = F.el('div', 'fl-td fl-access-cell');
-      if (wifiBadge) {
-        /* Wireless + assoc match → signal/band/RSSI capsule with hover detail. */
-        access.appendChild(wifiBadge);
-        access.title = assocTitle(c, w);
-      } else {
-        /* Wired-only, or wireless without assoc truth → compact capsule.
-           With a band hint from the snapshot, say Wi-Fi 5G / Wi-Fi 2.4G so
-           the access column stays informative without the assoc table. */
-        let wifiTag = 'Wi-Fi';
-        if (wireless && bandText) {
-          const bs = F.bandShort ? F.bandShort(bandText) : '';
-          if (bs) wifiTag = 'Wi-Fi ' + bs;
-        }
-        F.add(access, [
-          F.icon(wireless ? 'wifi' : 'network', 'fl-access-ico'),
-          F.el('span', 'fl-access-tag', wireless ? wifiTag : F._('有线'))
-        ]);
-        access.title = accessText(c);
-      }
+      const access = accessCell(c, w);
 
       /* Final column — compact online duration, right-aligned tabular mono;
          '--' for offline devices or snapshots without a first-seen epoch. */
@@ -927,8 +955,7 @@
          multiple of today — an offline device keeps its historical total. */
       const weekTotal = Number(c.week) || 0;
       total.textContent = F.bytes(clientRange === '7d' ? weekTotal : (Number(c.today) || 0));
-      const lqCell = F.LinkQuality ? F.LinkQuality.cell(c, F.snapshot()) : F.el('div', 'fl-td fl-lq-cell');
-      F.add(row, [dev, macCell, access, lqCell, rxCell, txCell, total, uptimeCell]);
+      F.add(row, [dev, macCell, access, rxCell, txCell, total, uptimeCell]);
       return row;
   }
 
@@ -1136,12 +1163,15 @@
     return F.fmt(F._('有线接入 · %s'), (c.iface || c.device || 'br-lan'));
   }
   function linkText(c) {
+    const port = String(c.port || '').trim().toLowerCase();
     if (isWirelessClient(c)) {
       const sig = Number(c.signal || 0), rate = Number(c.linkRate || 0);
-      if (!sig && !rate) return F._('经外部 AP 接入 · 信号不可测');
+      if (!sig && !rate) {
+        return port ? F.fmt(F._('经外部 AP 接入 · 物理网口 %s'), port)
+          : F._('经外部 AP 接入');
+      }
       return F.fmt(F._('信号 %s dBm'), sig) + (rate ? ' · ' + F.fmt(F._('协商 %s Mbps'), rate) : '');
     }
-    const port = c.port || '';
     const spd = Number(c.portSpeed || 0);
     return F.fmt(F._('物理端口: %s'), (port || '—') + (spd > 0 ? ' (' + spd + 'M)' : ''));
   }

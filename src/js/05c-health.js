@@ -10,16 +10,23 @@
    (grey).  Transient spikes never alert: gateway latency must stay >50ms for
    60s, weak Wi-Fi signal <=-80dBm for 5 minutes, and port renegotiations are
    compared against a persisted per-port historical maximum baseline (first
-   sight records the baseline only).  Every alert carries a state signature;
-   "Got it" / "Ignore 24h" persist in localStorage and automatically expire
-   when the underlying state genuinely changes.
+   sight records the baseline only).  Every alert carries a STABLE semantic
+   ID (no relative time or polling timestamp), decoupled from the "3m ago"
+   display stamp.  "Got it" / "Mark all as read" write a primary localStorage
+   map for instant, flicker-free rendering plus one explicit POST to UCI
+   `/etc/config/flux` for cross-browser/device sync; telemetry polling never
+   writes Flash, and a dismissal is released only after consecutive explicit
+   recovery observations.
  */
 (function (F) {
   'use strict';
 
-  const CFG_KEY = 'health_alerts_v1';
+  const CFG_KEY = 'health_alerts_v1';            // master switch (legacy)
+  const DISMISS_KEY = 'dismissed_notices.v1';    // { "<stable:id>": { ts, kind, until } }
+  const RELEASE_KEY = 'dismissed_notices_v1_released';
   const BASE_KEY = 'health_port_baseline_v1';
   const DAY_MS = 86400000;
+  const RECOVERY_TICKS = 3;
 
   const TEMP_WARN = 70, TEMP_CRIT = 85;
   const LAT_MS = 50, LAT_HOLD_MS = 60000;
@@ -28,12 +35,69 @@
 
   function cfg() {
     const c = F.store.get(CFG_KEY, null) || {};
-    return {
-      enabled: c.enabled !== false,
-      dismissed: (c.dismissed && typeof c.dismissed === 'object') ? c.dismissed : {}
-    };
+    return { enabled: c.enabled !== false };
   }
   function saveConfig(c) { F.store.set(CFG_KEY, c); }
+
+  /* Primary local layer.  Migrates the legacy dismissal map (which mixed
+     timestamped signatures into IDs) once into stable semantic IDs. */
+  function dismissedOf() {
+    const cur = F.store.get(DISMISS_KEY, null);
+    if (cur && typeof cur === 'object' && !Array.isArray(cur)) return cur;
+    const legacy = (F.store.get(CFG_KEY, null) || {}).dismissed;
+    const out = {};
+    if (legacy && typeof legacy === 'object') {
+      Object.keys(legacy).forEach(k => {
+        const id = k === 'cgnat' ? 'wan:cgnat' : k.replace(/^weak-signal:/, 'weak:');
+        const r = legacy[k] || {};
+        out[id] = { ts: Math.floor(Date.now() / 1000), kind: r.kind || 'ack', until: r.until || 0 };
+      });
+    }
+    F.store.set(DISMISS_KEY, out);
+    return out;
+  }
+  function saveDismissed(d) { F.store.set(DISMISS_KEY, d); }
+  function releasedOf() { return F.store.get(RELEASE_KEY, {}) || {}; }
+  function setReleased(ids, on) {
+    const r = releasedOf();
+    ids.forEach(id => { if (on) r[id] = Date.now(); else delete r[id]; });
+    F.store.set(RELEASE_KEY, r);
+  }
+
+  /* Shared backend layer: one explicit POST per user action, keepalive so
+     fast LuCI menu navigation cannot abort the write.  Polling never calls
+     this.  Failures degrade silently to the localStorage primary layer. */
+  function syncDismissedToBackend(ids) {
+    if (!/^https?:/.test(location.protocol)) return;
+    try {
+      fetch('/cgi-bin/flux-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dismissed_notices: ids }),
+        keepalive: true,
+        cache: 'no-store'
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  let backendLoaded = false;
+  function initBackendDismissals() {
+    if (backendLoaded || !/^https?:/.test(location.protocol)) return;
+    backendLoaded = true;
+    fetch('/cgi-bin/flux-settings?t=' + Date.now(), { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        if (!j || !Array.isArray(j.dismissed_notices)) return;
+        const d = dismissedOf(), rel = releasedOf();
+        let changed = false;
+        j.dismissed_notices.forEach(id => {
+          if (typeof id !== 'string' || !id || rel[id] || (id in d)) return;
+          d[id] = { ts: Math.floor(Date.now() / 1000), kind: 'ack' };
+          changed = true;
+        });
+        if (changed) saveDismissed(d);
+        refresh();
+      }).catch(() => {});
+  }
 
   function baseKey(s) {
     const b = (s && s.board) || {};
@@ -57,8 +121,6 @@
   /* In-memory streak trackers (recomputed from live ticks only). */
   let latSince = 0;
   const weakSince = Object.create(null);   // mac -> first ms <= -80dBm
-  const downEvent = Object.create(null);   // portId -> epoch of current downgrade (cleared on recovery)
-  const halfEvent = Object.create(null);   // portId -> epoch of current half-duplex event
 
   function observe(s, now) {
     const wan = (s && s.wan) || {};
@@ -131,7 +193,7 @@
           /* Privacy mode never leaks a bare MAC in alert copy. */
           const safeName = (F.Privacy && !F.Privacy.get() && F.Profiles && F.Profiles.isMacLike
             && F.Profiles.isMacLike(name)) ? F._('一台无线设备') : name;
-          out.push(alert('weak-signal:' + k, 'weak:' + k + ':' + weakSince[k], 'warning',
+          out.push(alert('weak:' + k, 'weak:' + k, 'warning',
             '%s 信号 %sdBm 已持续偏弱，预计掉线', [safeName, num(sig)], 'clients'));
         }
       }
@@ -156,28 +218,21 @@
 
       const from = Math.max(Number(rec.speed) || 0, nextSpeed);
       if (cur > 0 && from > cur) {
-        if (!downEvent[id]) downEvent[id] = now;
         out.push(alert('port-down:' + p.name,
-          'port-down:' + p.name + ':' + from + '>' + cur + ':' + downEvent[id], 'warning',
+          'port-down:' + p.name + ':' + from + '>' + cur, 'warning',
           '%s 协商从 %s 降为 %s，检查网线/对端设备',
           [p.name, speedLabel(from), speedLabel(cur)], 'hardware'));
-      } else {
-        delete downEvent[id];
       }
       if (cur > 0 && rec.duplex === 'full' && curDuplex === 'half') {
-        if (!halfEvent[id]) halfEvent[id] = now;
-        out.push(alert('port-half:' + p.name,
-          'port-half:' + p.name + ':' + halfEvent[id], 'warning',
+        out.push(alert('port-half:' + p.name, 'port-half:' + p.name, 'warning',
           '%s 由全双工降为半双工，检查网线/对端设备', [p.name], 'hardware'));
-      } else {
-        delete halfEvent[id];
       }
     });
     if (Object.keys(changed).length) saveBaselines(b);
 
     /* ---- Info (grey, one-time until state flips) ---- */
     if (wan.publicIpCgnat === true || wan.natMethod === 'cgnat')
-      out.push(alert('cgnat', 'cgnat:on', 'info',
+      out.push(alert('wan:cgnat', 'cgnat:on', 'info',
         '当前为 CGNAT 内网出口，端口映射与远程访问受限', [], 'network'));
     if (!wan.ipv6)
       out.push(alert('ipv6-missing', 'ipv6:off', 'info',
@@ -186,50 +241,102 @@
     return out;
   }
 
-  /* Dismissal is keyed by id + state signature.  A changed signature (e.g.
-     CGNAT ↔ public IP, or a new downgrade event) clears the old dismissal so
-     the alert can reappear; an unchanged snooze expires after 24 hours. */
-  function activeOf(raw, now) {
+  /* Count consecutive ticks with an EXPLICIT non-CGNAT public IPv4.  Loading,
+     empty values, read errors and unknown states reset to zero, so a transient
+     telemetry gap can never silently re-arm a dismissed notice. */
+  let cgnatNormalStreak = 0;
+  function observeRecovery(s, now, d) {
+    const released = [];
+    const wan = (s && s.wan) || {};
+    const pub = String(wan.publicIp || '').trim();
+    const v4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(pub);
+    const cgnatRange = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(pub);
+    const explicitPublic = v4 && !cgnatRange && wan.publicIpCgnat === false
+      && wan.natMethod !== 'cgnat' && !wan.readError && !!wan.ip;
+    cgnatNormalStreak = explicitPublic ? cgnatNormalStreak + 1 : 0;
+    if (cgnatNormalStreak >= RECOVERY_TICKS && ('wan:cgnat' in d)) {
+      delete d['wan:cgnat'];
+      setReleased(['wan:cgnat'], true);
+      released.push('wan:cgnat');
+      cgnatNormalStreak = 0;
+    }
+    /* Other conditions: release only on unambiguous recovery truth. */
+    if (('ipv6:missing' in d) && wan.ipv6) { delete d['ipv6:missing']; released.push('ipv6:missing'); }
+    if (('wan:down' in d) && wan.ip && !wan.readError) { delete d['wan:down']; released.push('wan:down'); }
+    if (('dns:fail' in d) && Array.isArray(wan.dns) && wan.dns.length && wan.dnsOk !== false) {
+      delete d['dns:fail']; released.push('dns:fail');
+    }
+    const ports = (s && s.ports) || [];
+    Object.keys(d).forEach(id => {
+      if (id.indexOf('port-down:') === 0) {
+        const m = /:(\d+)>\d+$/.exec(String((d[id] || {}).sig || ''));
+        if (!m) return;
+        const from = Number(m[1]);
+        const p = ports.filter(x => x && x.name === id.slice(10))[0];
+        if (p && speedMbps(p.speed) >= from) { delete d[id]; released.push(id); }
+      } else if (id.indexOf('port-half:') === 0) {
+        const p = ports.filter(x => x && x.name === id.slice(10))[0];
+        if (p && String(p.duplex || '').toLowerCase() !== 'half') {
+          delete d[id]; released.push(id);
+        }
+      }
+    });
+    return released;
+  }
+
+  /* Single active list drives badge, count, title and panel rows.  Dismissals
+     are NEVER dropped merely because an alert is absent from the current raw
+     list (LuCI sub-pages and transient telemetry gaps both produce empty or
+     partial lists); only explicit sustained recovery retires a dismissal. */
+  function activeOf(raw, s, now) {
     now = now || Date.now();
-    const c = cfg(), d = c.dismissed, out = [], drop = [];
-    const present = Object.create(null);
+    const d = dismissedOf(), out = [], changed = [];
     raw.forEach(a => {
-      present[a.id] = true;
       const rec = d[a.id];
-      if (rec && rec.sig === a.sig) {
+      if (rec && (!rec.sig || rec.sig === a.sig)) {
         if (rec.kind === 'ack' || (rec.until && now < rec.until)) return;
       }
-      if (rec) drop.push(a.id);
+      if (rec && rec.sig && rec.sig !== a.sig) { delete d[a.id]; changed.push(a.id); }
       out.push(a);
     });
-    /* A dismissal whose condition has cleared is retired: when the state
-       genuinely returns (CGNAT ↔ public IP, port re-downgrade), the alert
-       appears again instead of staying silently acknowledged forever. */
-    Object.keys(d).forEach(id => { if (!present[id]) drop.push(id); });
-    if (drop.length) {
-      drop.forEach(id => { delete d[id]; });
-      saveConfig(c);
-    }
+    Object.keys(d).forEach(id => {
+      const rec = d[id];
+      if (rec.until && now >= rec.until) { delete d[id]; changed.push(id); }
+    });
+    observeRecovery(s, now, d).forEach(id => { if (changed.indexOf(id) < 0) changed.push(id); });
+    if (changed.length) saveDismissed(d);
     return out;
   }
 
-  function dismiss(alerts, id, kind) {
-    const a = alerts.filter(x => x.id === id)[0];
-    if (!a) return;
-    const c = cfg();
-    c.dismissed[id] = {
-      sig: a.sig, kind: kind === 'snooze' && a.level === 'warning' ? 'snooze' : 'ack',
-      until: kind === 'snooze' && a.level === 'warning' ? Date.now() + DAY_MS : 0
-    };
-    saveConfig(c);
+  function persistDismissals(alerts, ids, kind) {
+    const d = dismissedOf(), now = Date.now();
+    let any = false;
+    ids.forEach(id => {
+      const a = alerts.filter(x => x.id === id)[0];
+      if (!a) return;
+      const snooze = kind === 'snooze' && a.level === 'warning';
+      d[id] = {
+        ts: Math.floor(now / 1000), sig: a.sig,
+        kind: snooze ? 'snooze' : 'ack',
+        until: snooze ? now + DAY_MS : 0
+      };
+      any = true;
+    });
+    if (!any) return;
+    saveDismissed(d);
+    setReleased(ids, false);
+    syncDismissedToBackend(Object.keys(d));
     refresh();
+    if (typeof onDismissListChange === 'function') onDismissListChange();
   }
+  function dismiss(alerts, id, kind) { persistDismissals(alerts, [id], kind); }
 
   function restore(id) {
-    const c = cfg();
-    if (!(id in c.dismissed)) return;
-    delete c.dismissed[id];
-    saveConfig(c);
+    const d = dismissedOf();
+    if (!(id in d)) return;
+    delete d[id];
+    saveDismissed(d);
+    syncDismissedToBackend(Object.keys(d));
     refresh();
     if (typeof onDismissListChange === 'function') onDismissListChange();
   }
@@ -393,7 +500,9 @@
     if (readAllBtn) readAllBtn.hidden = !n;
     popBody.textContent = '';
     if (!n) {
-      popBody.appendChild(F.el('div', 'fl-health-pop-ok', statusText()));
+      const ok = F.el('div', 'fl-health-pop-ok', F._('暂无需要关注的事项'));
+      ok.title = statusText();
+      popBody.appendChild(ok);
       return;
     }
     popBody.appendChild(F.el('div', 'fl-health-pop-count', F.fmt(F._('%d 项需要关注'), n)));
@@ -428,7 +537,8 @@
     readAllBtn.onclick = e => {
       e.stopPropagation();
       closePop();
-      currentActive.slice().forEach(a => dismiss(currentAll, a.id, 'ack'));
+      /* One persistence transaction for all currently visible notices. */
+      persistDismissals(currentAll, currentActive.map(a => a.id), 'ack');
     };
     popHead.appendChild(readAllBtn);
     popBody = F.el('div', 'fl-health-pop-body');
@@ -514,7 +624,7 @@
     if (!isLuCI() || isDashboard()) {
       if (!s) return;
       currentAll = evaluate(s, Date.now());
-      currentActive = cfg().enabled ? activeOf(currentAll, Date.now()) : [];
+      currentActive = cfg().enabled ? activeOf(currentAll, s, Date.now()) : [];
       stampTimes();
       saveLive();
     } else {
@@ -523,7 +633,7 @@
          the live snapshot when no tab cache exists yet. */
       const cached = loadLive();
       currentAll = cached || (s ? evaluate(s, Date.now()) : []);
-      currentActive = cfg().enabled ? activeOf(currentAll, Date.now()) : [];
+      currentActive = cfg().enabled ? activeOf(currentAll, s, Date.now()) : [];
       stampTimes();
       if (!cached && !s) { ensureData(); return; }
     }
@@ -531,10 +641,10 @@
   }
 
   function dismissedList() {
-    const c = cfg();
-    return Object.keys(c.dismissed).map(id => ({
-      id: id, kind: c.dismissed[id].kind || 'ack',
-      until: c.dismissed[id].until || 0
+    const d = dismissedOf();
+    return Object.keys(d).map(id => ({
+      id: id, kind: d[id].kind || 'ack',
+      until: d[id].until || 0
     }));
   }
 
@@ -562,5 +672,8 @@
 
   document.addEventListener('flux:tick', refresh);
   document.addEventListener('flux:health', refresh);
+  /* Merge router-side acknowledgements once on boot (read-only); polling
+     never touches UCI/Flash. */
+  initBackendDismissals();
 })(window.Flux);
 

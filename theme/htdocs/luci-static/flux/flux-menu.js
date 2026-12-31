@@ -258,7 +258,10 @@
     var pill = document.getElementById('fl-brand-ver');
     if (pill) {
       var modelText = pill.getAttribute('data-model') || pill.textContent.trim() || 'OpenWrt';
-      /* Keep the badge compact: drop build suffixes like -SNAPSHOT / -rc1. */
+      /* Keep the badge compact: hardware model only — drop any duplicated
+         firmware version suffix (status band already shows it) and build
+         suffixes like -SNAPSHOT / -rc1. */
+      modelText = modelText.replace(/\s*·\s*v[0-9A-Za-z._-]+\s*$/, '');
       modelText = modelText.replace(/-(?:SNAPSHOT|rc\d+)\b.*$/i, '');
       pill.textContent = '';
       pill.appendChild(icon('activity', 'fl-ico-sm'));

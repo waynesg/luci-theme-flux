@@ -66,8 +66,7 @@
 .fl-clients .fl-table .fl-dev-offline-badge,
 .fl-clients .fl-table .fl-access-cell,
 .fl-clients .fl-table .fl-access-tag,
-.fl-clients .fl-table .fl-access-wifi,
-.fl-clients .fl-table .fl-access-wifi .fl-access-band,
+.fl-clients .fl-table .fl-access-pill,
 .fl-clients .fl-table .fl-client-divider-label,
 .fl-clients .fl-table .fl-client-divider-more,
 .fl-clients .fl-table .fl-client-tip {
@@ -85,8 +84,7 @@
 .fl-clients .fl-table .fl-rate-cell .tx,
 .fl-clients .fl-table .fl-rate-cell .mono,
 .fl-clients .fl-table .fl-today,
-.fl-clients .fl-table .fl-uptime-cell,
-.fl-clients .fl-table .fl-access-wifi .fl-access-rssi {
+.fl-clients .fl-table .fl-uptime-cell {
   font-family: var(--font-readable-mono) !important;
   font-variant-numeric: tabular-nums !important;
 }

@@ -499,7 +499,7 @@
       latEl.classList.add(latTier === 'cyan' ? 'flux-pill-cyan' : 'fl-pill-' + latTier);
       latEl.dataset.tier = latTier;
     }
-    latEl.textContent = (!isFinite(ms) || ms <= 0) ? F._('超时') : (s.wan.latency + ' ms');
+    latEl.textContent = F.fmtLatency(s.wan.latency);
     const dnsWrap = infoEls[F._('DNS 服务器')];
     const dns = s.wan.dns || [];
     const sig = dns.join('|');
@@ -710,6 +710,15 @@
     return row;
   }
 
+  /* Never hard-code " · " separators: every non-empty field goes through
+     filter(Boolean).join(' · ') so standby / missing-IP rows like VPN0
+     render "NONE · tun0" with no trailing dot or double separator. */
+  function ifacePrefix(i) {
+    return [i.proto, i.dev].filter(Boolean).join(' · ');
+  }
+  function ifaceMeta(i) {
+    return [i.proto, i.dev, i.addr].filter(Boolean).join(' · ');
+  }
   function ifaceRow(i) {
     const row = F.el('div', 'fl-iface-row');
     /* v3.9.155 — WAN / WAN6 public addresses are redacted in privacy mode.
@@ -717,10 +726,13 @@
        The full unabridged address remains in title for hover + copy. */
     const isWan = /^WAN/i.test(String(i.name || ''));
     const sub = F.el('span', 'fl-iface-sub mono');
-    sub.dataset.tpl = `${i.proto} · ${i.dev} · `;
-    sub.appendChild(document.createTextNode(sub.dataset.tpl));
-    sub.appendChild(F.el('span', isWan ? 'fl-private' : '', F.compactAddr(i.addr)));
-    sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+    const prefix = ifacePrefix(i);
+    const addr = F.compactAddr(i.addr);
+    const tpl = (prefix && addr) ? prefix + ' · ' : prefix;
+    sub.dataset.tpl = tpl;
+    if (tpl) sub.appendChild(document.createTextNode(tpl));
+    if (addr) sub.appendChild(F.el('span', isWan ? 'fl-private' : '', addr));
+    sub.title = ifaceMeta(i);
     const left = F.add(F.el('div', 'fl-iface-left'), [
       F.el('strong', '', i.name),
       sub
@@ -766,19 +778,28 @@
     } else {
       const i = e.data, isWan = /^WAN/i.test(String(i.name || ''));
       const sub = el.querySelector('.fl-iface-sub');
-      const tpl = `${i.proto} · ${i.dev} · `;
+      const prefix = ifacePrefix(i);
+      const tpl = (prefix && F.compactAddr(i.addr)) ? prefix + ' · ' : prefix;
       if (sub) {
         if (sub.dataset.tpl !== tpl) {
           sub.dataset.tpl = tpl;
-          if (sub.firstChild) sub.firstChild.nodeValue = tpl;
+          if (sub.firstChild && sub.firstChild.nodeType === 3) sub.firstChild.nodeValue = tpl;
           else sub.insertBefore(document.createTextNode(tpl), sub.firstChild);
+          if (!tpl && sub.firstChild && sub.firstChild.nodeType === 3 && !sub.firstChild.nodeValue) {
+            sub.removeChild(sub.firstChild);
+          }
         }
-        const addr = sub.querySelector('span');
         const txt = F.compactAddr(i.addr);
-        if (addr && addr.textContent !== txt) addr.textContent = txt;
-        if (!addr) sub.appendChild(F.el('span', isWan ? 'fl-private' : '', txt));
-        else addr.classList.toggle('fl-private', isWan);
-        sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+        const addr = sub.querySelector('span');
+        if (!txt) {
+          if (addr) addr.remove();
+        } else if (addr) {
+          if (addr.textContent !== txt) addr.textContent = txt;
+          addr.classList.toggle('fl-private', isWan);
+        } else {
+          sub.appendChild(F.el('span', isWan ? 'fl-private' : '', txt));
+        }
+        sub.title = ifaceMeta(i);
       }
       const strong = el.querySelector('.fl-iface-left strong');
       if (strong && strong.textContent !== String(i.name || '')) strong.textContent = i.name;

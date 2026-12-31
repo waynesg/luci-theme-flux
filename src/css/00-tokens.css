@@ -297,6 +297,7 @@
   --crystal-shadow: 0 1px 2px rgba(15, 23, 42, .03), 0 6px 18px rgba(15, 23, 42, .035);
   --crystal-head: #334155;
   --crystal-sub: #64748b;
+  --port-flow-ink: #475569;       /* live ↑/↓ port rate readout (deeper) */
   --rj-line: #cbd5e1;
   --rj-ink: #475569;       /* neutral slate RJ45 frame / socket / pins */
   --rj-slot-bg: #f1f5f9;   /* very light socket interior */
@@ -465,6 +466,7 @@ html[data-mode="dark"] {
   --crystal-shadow: 0 1px 2px rgba(2, 6, 23, .35), 0 8px 24px rgba(2, 6, 23, .28);
   --crystal-head: #e2e8f0;
   --crystal-sub: #94a3b8;
+  --port-flow-ink: #b6c6da;       /* live ↑/↓ port rate readout (brighter) */
   --rj-line: rgba(148, 163, 184, .32);
   --rj-ink: #94a3b8;       /* neutral slate RJ45 frame / socket / pins */
   --rj-slot-bg: rgba(255, 255, 255, .04);

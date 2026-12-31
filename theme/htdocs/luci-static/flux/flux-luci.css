@@ -2413,27 +2413,18 @@ body.flux-luci .fl-panel-title > span:not([class]) { min-width: 0; overflow: hid
   body.flux-luci .fl-client-row {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) auto auto !important;
-    grid-template-areas: "dev dev access" "rx tx total" "lq lq lq" !important;
+    grid-template-areas: "dev dev access" "rx tx total" !important;
     align-items: center !important; column-gap: 8px !important; row-gap: 5px !important; padding: 9px 8px !important;
   }
   body.flux-luci .fl-client-row > .fl-dev-cell { grid-area: dev !important; }
-  /* MAC + uptime are desktop-only and collapse on phone cards; link quality
-     takes its own full-width bottom row labelled 链路质量 / Link Quality. */
+  /* MAC + uptime are desktop-only and collapse on phone cards; the fused
+     access badge (Wi-Fi/有线 + micro pill) carries all link context. */
   body.flux-luci .fl-client-row > .fl-mac-cell,
   body.flux-luci .fl-client-row > .fl-uptime-cell { display: none !important; }
   body.flux-luci .fl-client-row > .fl-access-cell { grid-area: access !important; justify-self: end !important; }
   body.flux-luci .fl-client-row > .fl-rate-cell.fl-rx-cell { grid-area: rx !important; justify-self: end !important; }
   body.flux-luci .fl-client-row > .fl-rate-cell.fl-tx-cell { grid-area: tx !important; justify-self: end !important; }
   body.flux-luci .fl-client-row > .fl-today { grid-area: total !important; justify-self: end !important; }
-  body.flux-luci .fl-client-row > .fl-lq-cell {
-    grid-area: lq !important; justify-self: start !important; width: 100% !important;
-    padding-top: 3px !important; border-top: 1px dashed var(--grid-line) !important;
-  }
-  body.flux-luci .fl-client-row > .fl-lq-cell .fl-lq-top { justify-content: flex-start !important; }
-  body.flux-luci .fl-lq-mob-label {
-    display: inline !important; font-size: 10px !important;
-    font-weight: 500 !important; color: var(--faint) !important;
-  }
   body.flux-luci .fl-client-row .fl-rate-cell .fl-spark { display: none !important; }
   body.flux-luci .fl-client-row > .fl-rate-cell.fl-rx-cell::before { content: "↓ " !important; color: var(--rate-rx, #06b6d4) !important; }
   body.flux-luci .fl-client-row > .fl-rate-cell.fl-tx-cell::before { content: "↑ " !important; color: var(--rate-tx, #8b5cf6) !important; }
@@ -2662,17 +2653,13 @@ body.flux-luci .fl-load-row .fl-load-val[data-alert="true"]::after {
    slate; device identity + historical traffic stay dark and readable.
    This layer loads last on the router, so every rule is !important.
    ============================================================ */
-/* access column: icon + text + assoc badge -> neutral, no theme accent */
+/* access column: icon + text + micro pill -> neutral, no theme accent */
 body.flux-luci .fl-client-row.is-offline .fl-access-ico { color: var(--offline-ink) !important; }
 body.flux-luci .fl-client-row.is-offline .fl-access-tag { color: var(--offline-ink) !important; }
-body.flux-luci .fl-client-row.is-offline .fl-access-wifi,
-body.flux-luci .fl-client-row.is-offline .fl-access-wifi.is-5g,
-body.flux-luci .fl-client-row.is-offline .fl-access-wifi.is-6g,
-body.flux-luci .fl-client-row.is-offline .fl-access-wifi.is-2g4 {
+body.flux-luci .fl-client-row.is-offline .fl-access-pill {
   background: color-mix(in srgb, var(--offline-ink) 12%, transparent) !important;
   color: var(--offline-ink) !important;
 }
-body.flux-luci .fl-client-row.is-offline .fl-access-wifi .fl-access-ico { color: var(--offline-ink) !important; }
 /* live rate: 0 bps ink muted + sparkline flat track low-contrast.
    is-idle applies to ANY device whose direction rate is 0 bps (online tab
    included); only >0 bps keeps the download accent / upload blue. */
@@ -2898,25 +2885,47 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
    wide-screen layout must be mirrored here with equal-or-higher specificity.
    No outer gutter on the canvas or #flux-dashboard: the upper KPI band owns
    its 16px 20px inset and the lower console meets both shell edges flush. */
-/* Narrow desktop/laptop: MAC stays a dedicated column; scroll the table
-   horizontally rather than clipping when 7 tracks exceed the pane. */
-@media (min-width: 769px) and (max-width: 1180px) {
+/* Narrow desktop/laptop (769-1279px): 6 visible tracks with horizontal
+   scroll rather than clipping the full MAC; MAC collapses <=1023px. */
+@media (min-width: 769px) and (max-width: 1279px) {
   body.flux-luci .fl-clients .fl-table { overflow-x: auto !important; }
   body.flux-luci .fl-clients .fl-tr {
-    min-width: 980px !important;
+    min-width: 858px !important;
     grid-template-columns:
-      minmax(164px, 185px) minmax(146px, 152px) 100px minmax(152px, 1.15fr)
-      minmax(125px, 1.1fr) minmax(125px, 1.1fr) 88px !important;
+      minmax(190px, 2.1fr) minmax(142px, .95fr) minmax(122px, .95fr)
+      minmax(130px, 1fr) minmax(130px, 1fr) 88px !important;
     gap: 8px !important;
   }
+  body.flux-luci .fl-clients .fl-tr > .fl-uptime-cell { display: none !important; }
 }
 @media (min-width: 769px) and (max-width: 1023px) {
   body.flux-luci .fl-clients .fl-tr {
+    min-width: 680px !important;
     grid-template-columns:
-      minmax(140px, 185px) minmax(90px, 1fr) minmax(152px, 1.15fr)
-      minmax(96px, 1.1fr) minmax(96px, 1.1fr) minmax(68px, .75fr) !important;
+      minmax(170px, 2fr) minmax(122px, .95fr)
+      minmax(120px, 1fr) minmax(120px, 1fr) 82px !important;
   }
   body.flux-luci .fl-clients .fl-tr > .fl-mac-cell { display: none !important; }
+}
+
+/* 1280-1599px desktop: exact 7-track allocation matching the standalone
+   bundle, device (2.2fr) absorbing surplus, download/upload symmetric. */
+@media (min-width: 1280px) and (max-width: 1599px) {
+  body.flux-luci .fl-clients .fl-tr {
+    grid-template-columns:
+      minmax(260px, 2.2fr) minmax(142px, .95fr) minmax(122px, .95fr)
+      minmax(135px, 1fr) minmax(135px, 1fr) 88px 78px !important;
+    justify-content: stretch !important;
+    gap: 8px !important;
+  }
+  body.flux-luci .fl-clients .fl-tr > .fl-uptime-cell { display: block !important; }
+  body.flux-luci .fl-clients .fl-tr > .fl-td {
+    padding-left: 4px !important; padding-right: 4px !important;
+  }
+  body.flux-luci .fl-clients .fl-rate-cell { gap: 6px !important; }
+  body.flux-luci .fl-clients .fl-rate-cell .fl-spark {
+    width: 56px !important; flex: 0 1 56px !important; min-width: 40px !important; max-width: 56px !important;
+  }
 }
 
 @media (min-width: 1600px) {
@@ -2961,14 +2970,13 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
     grid-template-columns: 1fr !important;
     align-items: stretch !important;
   }
-  /* Client table — 8 tracks: device (164-185px) · MAC · access · link quality
-     · download · upload · today total · uptime.  The device column is capped
-     so no wide blank gutter opens before MAC; freed width is shared evenly by
-     the remaining flexible tracks. */
+  /* Client table — exact 7 tracks: device (2.2fr) absorbs wide-shell
+     surplus first, MAC/access stay compact, download/upload symmetric at
+     1fr each, today 88px / uptime 78px right-aligned. */
   body.flux-luci[data-page="admin-dashboard"] .fl-clients .fl-tr {
     grid-template-columns:
-      minmax(164px, 185px) minmax(146px, 152px) minmax(104px, 1fr) minmax(152px, 1.15fr)
-      minmax(128px, 1.1fr) minmax(128px, 1.1fr) minmax(88px, .75fr) minmax(76px, 82px) !important;
+      minmax(260px, 2.2fr) minmax(142px, .95fr) minmax(122px, .95fr)
+      minmax(135px, 1fr) minmax(135px, 1fr) 88px 78px !important;
     justify-content: stretch !important;
     gap: 10px !important;
   }
@@ -2980,8 +2988,8 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
   }
   body.flux-luci[data-page="admin-dashboard"] .fl-clients .fl-rate-cell { gap: 7px !important; }
   body.flux-luci[data-page="admin-dashboard"] .fl-clients .fl-rate-cell .fl-spark {
-    width: 78px !important; flex: 0 1 78px !important;
-    min-width: 44px !important; max-width: 78px !important;
+    width: 64px !important; flex: 0 1 64px !important;
+    min-width: 44px !important; max-width: 64px !important;
   }
   /* Open Grid hardware cells: left RJ45 face + right 4-row segmented bars.
      Equal height comes from .fl-hw-split grid stretch; 0 gap, 1px seam. */

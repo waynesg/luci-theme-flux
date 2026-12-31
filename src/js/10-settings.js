@@ -1244,8 +1244,8 @@
           var found = active.filter(function (a) { return a.id === it.id; })[0];
           var desc = found ? F.HealthAlerts.messageOf(found)
             : (it.id.indexOf('port-') === 0 ? F._('网口协商异动提醒')
-              : (it.id.indexOf('weak-signal:') === 0 ? F._('弱信号提醒')
-                : (it.id === 'cgnat' ? F._('CGNAT 状态提示')
+              : (it.id.indexOf('weak:') === 0 ? F._('弱信号提醒')
+                : (it.id === 'wan:cgnat' ? F._('CGNAT 状态提示')
                   : (it.id === 'ipv6-missing' ? F._('IPv6 未就绪提示') : it.id))));
           var rowEl = el('div', 'fl-set-health-row');
           var label = el('span', '', desc + (it.kind === 'snooze' ? ' · ' + F._('忽略24小时') : ''));

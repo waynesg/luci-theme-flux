@@ -298,6 +298,7 @@
   --crystal-shadow: 0 1px 2px rgba(15, 23, 42, .03), 0 6px 18px rgba(15, 23, 42, .035);
   --crystal-head: #334155;
   --crystal-sub: #64748b;
+  --port-flow-ink: #475569;       /* live ↑/↓ port rate readout (deeper) */
   --rj-line: #cbd5e1;
   --rj-ink: #475569;       /* neutral slate RJ45 frame / socket / pins */
   --rj-slot-bg: #f1f5f9;   /* very light socket interior */
@@ -466,6 +467,7 @@ html[data-mode="dark"] {
   --crystal-shadow: 0 1px 2px rgba(2, 6, 23, .35), 0 8px 24px rgba(2, 6, 23, .28);
   --crystal-head: #e2e8f0;
   --crystal-sub: #94a3b8;
+  --port-flow-ink: #b6c6da;       /* live ↑/↓ port rate readout (brighter) */
   --rj-line: rgba(148, 163, 184, .32);
   --rj-ink: #94a3b8;       /* neutral slate RJ45 frame / socket / pins */
   --rj-slot-bg: rgba(255, 255, 255, .04);
@@ -1963,20 +1965,31 @@ html[data-mode="dark"] .fl-dev-docker-tag { border-color: rgba(148, 163, 184, .2
 }
 .fl-clients .fl-tr {
   padding: 7px 8px;
-  /* 769-1599px: 7 tracks — device · MAC · access · link quality · dl · ul ·
-     today.  MAC is always a dedicated column on desktop/laptop; uptime joins
-     at >=1600px as the last column, and MAC + uptime collapse on phones. */
+  /* 769-1279px: 6 visible tracks — uptime joins at >=1280px once the
+     7-column minimum fits without horizontal scrolling. */
   grid-template-columns:
-    minmax(160px, 185px) minmax(146px, 152px) minmax(96px, 1fr) minmax(152px, 1.15fr)
-    minmax(112px, 1.1fr) minmax(112px, 1.1fr) minmax(78px, .75fr);
+    minmax(190px, 2.1fr) minmax(142px, .95fr) minmax(122px, .95fr)
+    minmax(130px, 1fr) minmax(130px, 1fr) 88px;
   justify-content: stretch;
   gap: 8px;
 }
-/* Tighten horizontal cell padding so 8 tracks stay balanced with the
-   dedicated link-quality column; row height and vertical rhythm unchanged. */
+/* Tight horizontal cell padding keeps the 7 tracks evenly spaced without
+   changing row height or vertical rhythm. */
 .fl-clients .fl-tr > .fl-td { padding-left: 4px; padding-right: 4px; }
 .fl-clients .fl-rate-cell { gap: 6px; }
 .fl-clients .fl-rate-cell .fl-spark { width: 56px; flex: 0 1 56px; min-width: 40px; }
+/* Desktop >=1280px: exact 7-column allocation — device is the primary
+   elastic track (2.2fr) absorbing wide-screen surplus first; download and
+   upload are symmetric 1fr; today / uptime are tight right-aligned columns. */
+@media (min-width: 1280px) {
+  .fl-clients .fl-tr {
+    grid-template-columns:
+      minmax(260px, 2.2fr) minmax(142px, .95fr) minmax(122px, .95fr)
+      minmax(135px, 1fr) minmax(135px, 1fr) 88px 78px;
+    justify-content: stretch;
+  }
+  .fl-clients .fl-tr > .fl-uptime-cell { display: block; }
+}
 .fl-clients .fl-th { flex: none; }
 .fl-clients .fl-dev-icon { width: 28px; height: 28px; }
 /* Header sits on the same obsidian canvas as the rows — no dark chip, no
@@ -1993,8 +2006,8 @@ html[data-mode="dark"] .fl-dev-docker-tag { border-color: rgba(148, 163, 184, .2
 html[data-mode="dark"] .fl-client-row:not(.is-selected):hover { background: rgba(255, 255, 255, .03); }
 .fl-client-row.is-selected { background: var(--primary-soft); }
 .fl-td { min-width: 0; font-size: 12.5px; }
-/* MAC address is a permanent column on every desktop/laptop layout; only
-   the final uptime column is deferred to >=1600px (both collapse on phones). */
+/* MAC address is a permanent column on every desktop/laptop layout; uptime
+   joins at >=1280px as the 7th column (both collapse on phones). */
 .fl-clients .fl-tr > .fl-mac-cell {
   display: block; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
@@ -2052,27 +2065,39 @@ html[data-mode="dark"] .fl-mac-copy:hover { background: rgba(255, 255, 255, .07)
   font-size: 10px; color: var(--faint); white-space: nowrap; overflow: hidden;
 }
 .fl-dev-sub-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fl-access-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fl-access-cell {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-width: 0; white-space: nowrap;
+}
 .fl-access-ico { width: 13px; height: 13px; flex: none; color: var(--theme-primary); }
 .fl-access-tag { color: var(--muted); font-size: 12px; white-space: nowrap; }
-/* v3.9.141 — wireless assoc badge: band + live RSSI, tabular-nums. */
-.fl-access-wifi {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 8px; border-radius: 999px;
-  font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap;
+/* Micro capsule fused into the access column: physical port / wired speed /
+   local Wi-Fi RSSI.  Dual-mode tints stay low-saturation so they never read
+   as error badges. */
+.fl-access-pill {
+  display: inline-flex; align-items: center; flex: none;
+  font-size: 11px; line-height: 1.2; padding: 1px 6px;
+  border-radius: 999px; font-variant-numeric: tabular-nums; font-weight: 500;
+  white-space: nowrap;
 }
-.fl-access-wifi .fl-access-ico { width: 12px; height: 12px; }
-.fl-access-wifi .fl-access-band { letter-spacing: .01em; }
-.fl-access-wifi .fl-access-rssi { font-size: 10.5px; font-variant-numeric: tabular-nums; opacity: .9; }
-.fl-access-wifi.is-5g,
-.fl-access-wifi.is-6g { background: rgba(6, 182, 212, .12); color: #0891b2; }
-.fl-access-wifi.is-5g .fl-access-ico,
-.fl-access-wifi.is-6g .fl-access-ico { color: #0891b2; }
-.fl-access-wifi.is-2g4 { background: rgba(245, 158, 11, .13); color: #b45309; }
-.fl-access-wifi.is-2g4 .fl-access-ico { color: #b45309; }
-html[data-mode="dark"] .fl-access-wifi.is-5g,
-html[data-mode="dark"] .fl-access-wifi.is-6g { background: rgba(34, 211, 238, .16); color: #22d3ee; }
-html[data-mode="dark"] .fl-access-wifi.is-2g4 { background: rgba(245, 158, 11, .18); color: #fbbf24; }
+.fl-access-pill.is-port { background: #f1f5f9; color: #64748b; }
+html[data-mode="dark"] .fl-access-pill.is-port {
+  background: rgba(148, 163, 184, .14); color: #94a3b8;
+}
+.fl-access-pill.is-speed,
+.fl-access-pill.is-strong { background: #ecfdf5; color: #047857; }
+html[data-mode="dark"] .fl-access-pill.is-speed,
+html[data-mode="dark"] .fl-access-pill.is-strong {
+  background: rgba(16, 185, 129, .16); color: #6ee7b7;
+}
+.fl-access-pill.is-mid { background: #eff6ff; color: #1d4ed8; }
+html[data-mode="dark"] .fl-access-pill.is-mid {
+  background: rgba(59, 130, 246, .16); color: #93c5fd;
+}
+.fl-access-pill.is-weak { background: #fffbeb; color: #b45309; }
+html[data-mode="dark"] .fl-access-pill.is-weak {
+  background: rgba(245, 158, 11, .16); color: #fcd34d;
+}
 .fl-spark.is-flat { opacity: .7; }
 .fl-rate-cell { display: flex; align-items: center; gap: 7px; }
 /* Download = bright cyan, upload = bright indigo — a fixed direction code in
@@ -2097,17 +2122,13 @@ html[data-mode="dark"] .fl-access-wifi.is-2g4 { background: rgba(245, 158, 11, .
    A disconnected device still has a Wi-Fi access capsule and a 0 bps rate;
    left in theme red/cyan they read as errors. De-noise ONLY those "live"
    signals to neutral slate, keep the identity + historical traffic legible. */
-/* 1) access column — icon + text + assoc badge -> neutral, no theme accent. */
+/* 1) access column — icon + text + micro pill -> neutral, no theme accent. */
 .fl-client-row.is-offline .fl-access-ico { color: var(--offline-ink); }
 .fl-client-row.is-offline .fl-access-tag { color: var(--offline-ink); }
-.fl-client-row.is-offline .fl-access-wifi,
-.fl-client-row.is-offline .fl-access-wifi.is-5g,
-.fl-client-row.is-offline .fl-access-wifi.is-6g,
-.fl-client-row.is-offline .fl-access-wifi.is-2g4 {
+.fl-client-row.is-offline .fl-access-pill {
   background: color-mix(in srgb, var(--offline-ink) 12%, transparent);
   color: var(--offline-ink);
 }
-.fl-client-row.is-offline .fl-access-wifi .fl-access-ico { color: var(--offline-ink); }
 /* 2) live rate column — 0 bps ink muted, flat sparkline track low-contrast. */
 .fl-client-row.is-offline .fl-rate-cell .rx,
 .fl-client-row.is-offline .fl-rate-cell .tx { color: var(--offline-ink); }
@@ -2577,10 +2598,12 @@ html[data-mode="dark"] .fl-bus-flow-h {
 }
 .fl-port-flow {
   margin-top: calc(3px * var(--port-icon-scale));
-  font-size: clamp(10px, calc(10px * var(--port-icon-scale)), 11px);
+  font-size: clamp(10.5px, calc(10.5px * var(--port-icon-scale)), 11.5px);
   font-weight: 400; line-height: 1.3;
-  color: var(--crystal-sub); white-space: nowrap;
-  font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+  color: var(--port-flow-ink, var(--crystal-sub));
+  white-space: nowrap; text-align: center;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums; letter-spacing: -.02em;
 }
 .fl-port-flow .fl-flow-up { color: var(--bus-color); font-style: normal; font-weight: 500; }
 .fl-port-flow .fl-flow-down { color: inherit; }
@@ -2735,36 +2758,43 @@ html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); co
 }
 .fl-toast.is-show { opacity: 1; transform: translate(-50%, 0); }
 
-/* Narrow desktop/laptop (769-1180px): MAC stays a dedicated column; when
-   the available pane is too tight for all 6 tracks, let the table scroll
-   horizontally instead of wrapping or clipping the full MAC. */
-@media (min-width: 769px) and (max-width: 1180px) {
+/* Narrow desktop/laptop (769-1279px): 6 tracks with horizontal scroll
+   rather than wrapping or clipping the full MAC; MAC collapses <=1023px. */
+@media (min-width: 769px) and (max-width: 1279px) {
   .fl-clients .fl-table { overflow-x: auto; }
   .fl-clients .fl-tr {
-    min-width: 980px;
+    min-width: 858px;
     grid-template-columns:
-      minmax(164px, 185px) minmax(146px, 152px) 100px minmax(152px, 1.15fr)
-      minmax(125px, 1.1fr) minmax(125px, 1.1fr) 88px;
+      minmax(190px, 2.1fr) minmax(142px, .95fr) minmax(122px, .95fr)
+      minmax(130px, 1fr) minmax(130px, 1fr) 88px;
   }
+  .fl-clients .fl-tr > .fl-uptime-cell { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1023px) {
+  .fl-clients .fl-tr {
+    min-width: 680px;
+    grid-template-columns:
+      minmax(170px, 2fr) minmax(122px, .95fr)
+      minmax(120px, 1fr) minmax(120px, 1fr) 82px;
+  }
+  .fl-clients .fl-tr > .fl-mac-cell { display: none; }
 }
 
 /* ---------- >=1600px: dense, balanced wide-screen dashboard ------------ */
 @media (min-width: 1600px) {
-  /* Client table — 8 columns: device (164-185px) · MAC · access · link
-     quality · download · upload · today total · uptime (last).  The device
-     track is capped so no wide blank gutter opens before MAC; freed width is
-     shared evenly by the remaining flexible tracks with a 10px gap. */
+  /* Same 7-track allocation as 1280-1599px with a 10px gutter; the 2.2fr
+     device track absorbs the extra wide-shell width first. */
   .fl-clients .fl-tr {
     grid-template-columns:
-      minmax(164px, 185px) minmax(146px, 152px) minmax(104px, 1fr) minmax(152px, 1.15fr)
-      minmax(128px, 1.1fr) minmax(128px, 1.1fr) minmax(88px, .75fr) minmax(76px, 82px);
+      minmax(260px, 2.2fr) minmax(142px, .95fr) minmax(122px, .95fr)
+      minmax(135px, 1fr) minmax(135px, 1fr) 88px 78px;
     justify-content: stretch;
     gap: 10px;
   }
   .fl-clients .fl-tr > .fl-uptime-cell { display: block; }
   .fl-clients .fl-rate-cell { gap: 7px; }
   .fl-clients .fl-rate-cell .fl-spark {
-    width: 78px; flex: 0 1 78px; min-width: 44px; max-width: 78px;
+    width: 64px; flex: 0 1 64px; min-width: 44px; max-width: 64px;
   }
   /* Open Grid split: left RJ45 topology + right 4-row segmented bars, equal
      height via grid stretch; only the vertical seam divides the two cells. */
@@ -2781,7 +2811,7 @@ html[data-mode="dark"] .fl-radio-state { background: rgba(16, 185, 129, .18); co
     height: max(20px, calc(21px * var(--port-icon-scale)));
     font-size: clamp(10px, calc(10.5px * var(--port-icon-scale)), 11px);
   }
-  .fl-port-flow { font-size: clamp(10px, calc(10.5px * var(--port-icon-scale)), 11px); }
+  .fl-port-flow { font-size: clamp(10.5px, calc(10.5px * var(--port-icon-scale)), 11px); }
   .flux-sl-bar-val { font-size: 14px; }
 }
 @media (max-width: 600px) {
@@ -3006,6 +3036,17 @@ html[data-mode="dark"] {
 .fl-agg-core-mid .kpi-d-main.sm { font-size: clamp(16px, 1.05vw, 18px); }
 .fl-agg-core-mid .kpi-d-main.is-hot { color: var(--flux-danger) !important; }
 .fl-agg-core .kpi-d-ring { width: 34px; height: 34px; flex: 0 0 34px; }
+/* CPU-load caption aligned under the ring in the existing caption row —
+   never adds height or shifts the card's fixed grid tracks. */
+.fl-agg-ring-cap {
+  flex: none; margin-left: auto; font-size: 9px; line-height: 14px; color: var(--faint);
+  white-space: nowrap; padding: 0 2px; border-radius: 3px;
+  background: color-mix(in srgb, var(--faint) 9%, transparent);
+}
+.fl-agg-card[data-id="temp"] .fl-agg-core-sub {
+  flex: 1 1 auto; min-width: 0; font-size: 9px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .fl-agg-core-sub {
   font-size: 10px;
   color: var(--faint);
@@ -3015,6 +3056,7 @@ html[data-mode="dark"] {
   text-wrap: balance;
 }
 .fl-agg-core .kpi-d-bottom.fl-agg-core-upper {
+  display: flex;
   align-items: center;
   gap: 4px;
   overflow: visible;
@@ -3430,68 +3472,6 @@ html[data-mode="dark"] .fl-health-pop {
 }
 .fl-set-health-restore:hover { background: color-mix(in srgb, var(--theme-primary) 10%, transparent); }
 
-/* ---- Client link-quality column -------------------------------------- */
-.fl-lq-cell {
-  display: flex; flex-direction: column; justify-content: center; gap: 1px;
-  min-width: 0;
-}
-.fl-lq-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.fl-lq-mob-label { display: none; }
-.fl-lq-score {
-  font-size: 13px; font-weight: 700; line-height: 16px;
-  font-variant-numeric: tabular-nums;
-}
-.fl-lq-grade {
-  font-size: 10px; font-weight: 600; line-height: 15px;
-  padding: 0 6px; border-radius: 4px; white-space: nowrap;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-.fl-lq-why {
-  font-size: 11px; line-height: 14px; color: var(--text-muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.fl-lq-none { color: var(--faint); font-size: 12px; }
-.fl-lq-cell.is-great .fl-lq-score, .fl-lq-cell.is-great .fl-lq-grade { color: var(--ok); }
-.fl-lq-cell.is-good .fl-lq-score, .fl-lq-cell.is-good .fl-lq-grade { color: var(--theme-primary); }
-.fl-lq-cell.is-fair .fl-lq-score, .fl-lq-cell.is-fair .fl-lq-grade { color: var(--flux-warning); }
-.fl-lq-cell.is-poor .fl-lq-score, .fl-lq-cell.is-poor .fl-lq-grade { color: var(--flux-danger); }
-/* External AP with no local radio data: neutral slate, never an orange warn,
-   and no numeric score -- only the "AP 接入" capsule renders. */
-.fl-lq-cell.is-ap .fl-lq-grade {
-  color: #475569; background: #edf2f7; border: 1px solid #dbe4ee;
-}
-html[data-mode="dark"] .fl-lq-cell.is-ap .fl-lq-grade {
-  color: #a8b8cc; background: #253244; border-color: #32435a;
-}
-.fl-client-row.is-offline .fl-lq-cell { opacity: .65; }
-
-/* 769-1599px: 7 tracks — link quality sits between access and download. */
-.fl-clients .fl-tr {
-  grid-template-columns:
-    minmax(160px, 185px) minmax(146px, 152px) minmax(96px, 1fr) minmax(152px, 1.15fr)
-    minmax(112px, 1.1fr) minmax(112px, 1.1fr) minmax(78px, .75fr);
-  justify-content: stretch;
-}
-@media (min-width: 769px) and (max-width: 1023px) {
-  /* Reclaim the MAC track on narrow laptops so no column overflows. */
-  .fl-clients .fl-tr {
-    grid-template-columns:
-      minmax(140px, 185px) minmax(90px, 1fr) minmax(152px, 1.15fr)
-      minmax(96px, 1.1fr) minmax(96px, 1.1fr) minmax(68px, .75fr);
-  }
-  .fl-clients .fl-tr > .fl-mac-cell { display: none; }
-}
-@media (min-width: 1600px) {
-  .fl-clients .fl-tr {
-    grid-template-columns:
-      minmax(164px, 185px) minmax(146px, 152px) minmax(104px, 1fr) minmax(152px, 1.15fr)
-      minmax(128px, 1.1fr) minmax(128px, 1.1fr) minmax(88px, .75fr) minmax(76px, 82px);
-    justify-content: stretch;
-    gap: 10px;
-  }
-  .fl-clients .fl-tr > .fl-lq-cell { display: flex; }
-}
-
 @media (max-width: 768px) {
   .fl-health-pop {
     left: 0 !important; right: 0 !important; width: 100% !important;
@@ -3499,20 +3479,7 @@ html[data-mode="dark"] .fl-lq-cell.is-ap .fl-lq-grade {
     border-left: 0; border-right: 0; border-radius: 0 0 12px 12px;
     max-height: 72vh;
   }
-  .fl-clients .fl-client-row {
-    grid-template-areas:
-      "dev dev access"
-      "rx  tx  total"
-      "lq  lq  lq" !important;
-  }
-  .fl-client-row > .fl-lq-cell {
-    grid-area: lq !important; justify-self: start !important;
-    width: 100%; padding-top: 3px; border-top: 1px dashed var(--grid-line);
-  }
-  .fl-client-row > .fl-lq-cell .fl-lq-top { justify-content: flex-start; }
-  .fl-lq-mob-label { display: inline; font-size: 10px; font-weight: 500; color: var(--faint); }
 }
-
 
 
 /* ---- 03-charts.css ---- */
@@ -5446,8 +5413,7 @@ html[data-mode="dark"] .flux-sysload-panel {
 .fl-clients .fl-table .fl-dev-offline-badge,
 .fl-clients .fl-table .fl-access-cell,
 .fl-clients .fl-table .fl-access-tag,
-.fl-clients .fl-table .fl-access-wifi,
-.fl-clients .fl-table .fl-access-wifi .fl-access-band,
+.fl-clients .fl-table .fl-access-pill,
 .fl-clients .fl-table .fl-client-divider-label,
 .fl-clients .fl-table .fl-client-divider-more,
 .fl-clients .fl-table .fl-client-tip {
@@ -5465,8 +5431,7 @@ html[data-mode="dark"] .flux-sysload-panel {
 .fl-clients .fl-table .fl-rate-cell .tx,
 .fl-clients .fl-table .fl-rate-cell .mono,
 .fl-clients .fl-table .fl-today,
-.fl-clients .fl-table .fl-uptime-cell,
-.fl-clients .fl-table .fl-access-wifi .fl-access-rssi {
+.fl-clients .fl-table .fl-uptime-cell {
   font-family: var(--font-readable-mono) !important;
   font-variant-numeric: tabular-nums !important;
 }

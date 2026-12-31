@@ -912,9 +912,6 @@ msgstr "终端接入与流量"
 msgid "终端详情"
 msgstr "终端详情"
 
-msgid "经外部 AP 接入 · 信号不可测"
-msgstr "经外部 AP 接入 · 信号不可测"
-
 msgid "绑定 IP 地址"
 msgstr "绑定 IP 地址"
 
@@ -1690,17 +1687,8 @@ msgstr "WAN 已断线，设备无法访问外网"
 msgid "一台无线设备"
 msgstr "一台无线设备"
 
-msgid "一般"
-msgstr "一般"
-
 msgid "严重"
 msgstr "严重"
-
-msgid "优秀"
-msgstr "优秀"
-
-msgid "信号未知"
-msgstr "信号未知"
 
 msgid "健康提醒"
 msgstr "健康提醒"
@@ -1713,9 +1701,6 @@ msgstr "全部正常 · 网关延迟 %sms · CPU %s°C"
 
 msgid "刚刚"
 msgstr "刚刚"
-
-msgid "外部 AP · 无射频数据"
-msgstr "外部 AP · 无射频数据"
 
 msgid "存储已用 %s%，可能影响日志与配置保存"
 msgstr "存储已用 %s%，可能影响日志与配置保存"
@@ -1747,20 +1732,11 @@ msgstr "无线设备"
 msgid "暂无已忽略的提醒"
 msgstr "暂无已忽略的提醒"
 
-msgid "有线 %sM"
-msgstr "有线 %sM"
-
-msgid "未知速率"
-msgstr "未知速率"
-
 msgid "查看"
 msgstr "查看"
 
 msgid "知道了"
 msgstr "知道了"
-
-msgid "离线设备不评分"
-msgstr "离线设备不评分"
 
 msgid "网关延迟持续 %sms，游戏和视频通话可能卡顿"
 msgstr "网关延迟持续 %sms，游戏和视频通话可能卡顿"
@@ -1768,17 +1744,8 @@ msgstr "网关延迟持续 %sms，游戏和视频通话可能卡顿"
 msgid "网口协商异动提醒"
 msgstr "网口协商异动提醒"
 
-msgid "网口降为 %sM"
-msgstr "网口降为 %sM"
-
-msgid "良好"
-msgstr "良好"
-
 msgid "警告"
 msgstr "警告"
-
-msgid "较差"
-msgstr "较差"
 
 msgid "连接数已达上限的 %s%，新连接可能变慢"
 msgstr "连接数已达上限的 %s%，新连接可能变慢"
@@ -1786,5 +1753,32 @@ msgstr "连接数已达上限的 %s%，新连接可能变慢"
 msgid "通知"
 msgstr "通知"
 
-msgid "链路质量"
-msgstr "链路质量"
+msgid "负载"
+msgstr "负载"
+
+msgid "CPU 负载 %s"
+msgstr "CPU 负载 %s"
+
+msgid "在线终端今日合计：下行 %s + 上行 %s（与状态带同源）"
+msgstr "在线终端今日合计：下行 %s + 上行 %s（与状态带同源）"
+
+msgid "在线终端今日合计（与状态带同源）"
+msgstr "在线终端今日合计（与状态带同源）"
+
+msgid "经外部 AP 接入 · 物理网口 %s"
+msgstr "经外部 AP 接入 · 物理网口 %s"
+
+msgid "经外部 AP 接入"
+msgstr "经外部 AP 接入"
+
+msgid "来源接口 %s"
+msgstr "来源接口 %s"
+
+msgid "有线 · %s Mbps"
+msgstr "有线 · %s Mbps"
+
+msgid "信道 %s"
+msgstr "信道 %s"
+
+msgid "暂无需要关注的事项"
+msgstr "暂无需要关注的事项"

@@ -1,6 +1,6 @@
 {
-  "version": "1.2.6",
-  "notes": "修复 iPhone（iOS Chrome / Safari）favicon 与主题配色不一致：新增按 UCI 配色生成 SVG/ICO/PNG/apple-touch-icon 的设备端生成器，安装与保存配色时自动重绘并附带 icon-rev 缓存令牌；补全 ICO/PNG/SVG/ apple-touch-icon 声明栈与标准 charset=utf-8 动态图标。\nFix iPhone (iOS Chrome / Safari) favicon colour mismatch with non-default themes: on-device generator renders the UCI-coloured SVG/ICO/PNG/apple-touch-icon on install and settings save with an icon-rev cache token; complete ICO/PNG/SVG/apple-touch-icon declaration stack and standards-compliant dynamic favicon URI.",
-  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.6/luci-theme-flux_1.2.6-r1_all.ipk",
-  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.6/luci-theme-flux-1.2.6-r1.apk"
+  "version": "1.2.7",
+  "notes": "以家里机基准合并健康提醒与客户端体验打磨：铃铛健康结论条（支持忽略/恢复、CGNAT 知道了、端口降速提醒）与客户端体验列；修复 VPN0 接口副标尾点、CPU 温度圆环语义（按 CPU 负载着色并标注「负载」）、网关延迟统一两位小数、设备在线卡「今日合计」显式上下行求和、顶栏设备徽章重复版本号、物理网口速率字可读性；中英文词条与英文 LMO 同步更新。\nHealth alerts and client experience polish based on the home-router baseline: bell notification conclusion bar with actionable/ignorable alerts and the client experience column; fixes trailing separator on VPN0 interface subtitle, CPU temperature ring semantics (now reflects CPU load with a Load badge), two-decimal gateway latency formatting across topbar and WAN info, explicit down+up today total on the online-clients card, duplicate firmware version in the topbar badge, and physical-port rate text legibility. Bilingual catalogs and compiled English LMO synchronised.",
+  "ipk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.7/luci-theme-flux_1.2.7-r1_all.ipk",
+  "apk_url": "https://github.com/waynesg/luci-theme-flux/releases/download/v1.2.7/luci-theme-flux-1.2.7-r1.apk"
 }

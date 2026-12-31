@@ -24,7 +24,14 @@ const FLUX_I18N_EN = {
   '%d 分钟前': '%dm ago',
   '%d 小时前': '%dh ago',
   '%d 天前': '%dd ago',
-  '异常时在顶栏铃铛显示角标与浏览器标题提示': 'Show a bell badge in the top bar and browser title on issues'
+  '异常时在顶栏铃铛显示角标与浏览器标题提示': 'Show a bell badge in the top bar and browser title on issues',
+  '经外部 AP 接入 · 物理网口 %s': 'Via external AP · physical port %s',
+  '经外部 AP 接入': 'Via external AP',
+  '来源接口 %s': 'source interface %s',
+  '有线 · %s Mbps': 'Wired · %s Mbps',
+  '信道 %s': 'channel %s',
+  '协商 %s Mbps': 'negotiated %s Mbps',
+  '暂无需要关注的事项': 'All caught up'
 };
 window.Flux._ = function (s) {
   const t = (typeof window._ === 'function') ? window._(s) : s;
@@ -742,6 +749,13 @@ window.Flux.accentContrast = function (hex) {
     let i = 0, v = n;
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
     return (i === 0 ? v : v.toFixed(v < 10 ? 1 : 0)) + ' ' + u[i];
+  };
+  /* One gateway-latency formatter for every surface (top network-status card
+     and middle WAN information): always 2 decimals + " ms", tabular-nums via
+     the caller's .mono class; "--" for missing / timed-out samples. */
+  F.fmtLatency = function (ms) {
+    const n = Number(ms);
+    return isFinite(n) && n > 0 ? n.toFixed(2) + ' ms' : '--';
   };
   F.rate = function (bps) {
     if (bps == null) return '—';
@@ -3947,7 +3961,10 @@ window.Flux.accentContrast = function (hex) {
         slot.ring = U.miniRing(0, 'var(--flux-success)', '—');
         mid.appendChild(slot.ring);
         slot.sub = F.el('div', 'fl-agg-core-sub');
-        bot.appendChild(slot.sub);
+        /* Compact "负载" caption sits in the existing 22px caption row right
+           below the ring — zero extra height, unambiguous ring semantics. */
+        slot.ringCap = F.el('span', 'fl-agg-ring-cap', F._('负载'));
+        F.add(bot, [slot.sub, slot.ringCap]);
         /* Lower: 20–90 °C 15-min real thermal trend + live dot, single 85 °C
            alert guide and real min–max caption (no fabricated samples). */
         slot.tempSpark = makeTempTrend(100, 40);
@@ -4124,7 +4141,7 @@ window.Flux.accentContrast = function (hex) {
       }
       setText(x.sub, down ? F._('等待路由器响应') : F._('运行') + ' ' + uptimeStr(s.uptime));
       const ms = Number(wan.latency), hasLat = isFinite(ms) && ms > 0;
-      setText(x.latTxt, hasLat ? ms.toFixed(2) + ' ms' : F._('超时'));
+      setText(x.latTxt, F.fmtLatency(wan.latency));
       const rec = Math.max(0, Math.round(Number(wan.reconnects) || 0));
       setText(x.latCaption, F.fmt(F._('近 15 分钟 · WAN 重连 %d 次'), rec));
       x.latSpark.root.title = F._('近 15 分钟网关延迟');
@@ -4153,13 +4170,24 @@ window.Flux.accentContrast = function (hex) {
       x.wifiBar.style.width = (tot ? wifi / tot * 100 : 0).toFixed(2) + '%';
       const list = Array.isArray(s.clients) ? s.clients : [];
       const online = list.filter(z => z && z.online);
-      let today = 0, top = null;
+      /* Exact same source + formula as the status band's 今日流量合计:
+         online clients' per-MAC conntrack todayRx + todayTx.  The tooltip
+         names the split so a rounded total never looks like download-only. */
+      let todayRx = 0, todayTx = 0, top = null;
       online.forEach(z => {
-        const v = Number(z.today) || 0;
-        today += v;
+        const rx = Number(z.todayRx) || 0, tx = Number(z.todayTx) || 0;
+        const v = Number(z.today) || (rx + tx);
+        todayRx += rx; todayTx += tx;
         if (!top || v > top.today) top = { name: clientDisplayName(z), today: v };
       });
-      setText(x.today, today > 0 ? F.bytes(today) : '—');
+      const todaySum = todayRx + todayTx;
+      setText(x.today, todaySum > 0 ? F.bytes(todaySum) : '—');
+      const todayTip = todaySum > 0
+        ? F.fmt(F._('在线终端今日合计：下行 %s + 上行 %s（与状态带同源）'),
+          F.bytes(todayRx), F.bytes(todayTx))
+        : F._('在线终端今日合计（与状态带同源）');
+      x.today.title = todayTip;
+      x.todayLab.title = todayTip;
       if (top && top.today > 0) {
         setText(x.topDevName, top.name);
         setText(x.topDevVal, F.bytes(top.today));
@@ -4188,9 +4216,14 @@ window.Flux.accentContrast = function (hex) {
         : level === 'warm' ? F._('温度偏高') : F._('注意散热')) : '';
       setText(x.sub, F.fmt(F._('CPU 负载: %s · %d 核'),
         hw.cpu != null ? hw.cpu + '%' : '—', cores) + (bandTxt ? ' · ' + bandTxt : ''));
-      const color = hot ? 'var(--flux-danger)' : 'var(--flux-success)';
-      patchRing(x.ring, has ? Math.min(100, tv) : (Number(hw.cpu) || 0), color,
-        has ? Math.round(tv) + '°' : (hw.cpu != null ? Math.round(Number(hw.cpu)) + '%' : '—'));
+      /* The ring always measures CPU LOAD (not temperature), so the hero
+         temperature and the ring percentage can never be conflated. */
+      const cpuPct = Math.max(0, Math.min(100, Number(hw.cpu) || 0));
+      const cpuRingTxt = hw.cpu != null ? Math.round(cpuPct) + '%' : '—';
+      const ringTip = F.fmt(F._('CPU 负载 %s'), cpuRingTxt);
+      patchRing(x.ring, cpuPct, U.ringColor(cpuPct, 60, 80), cpuRingTxt);
+      x.ring.setAttribute('title', ringTip);
+      x.ringCap.title = ringTip;
       /* <70 °C normal / 70–85 °C amber / >=85 °C red (and >90 °C red pinned at
          the top of the 20–90 °C domain); status CSS variables follow the mode. */
       const tColor = !has ? 'var(--offline-track)'
@@ -4381,16 +4414,23 @@ window.Flux.accentContrast = function (hex) {
    (grey).  Transient spikes never alert: gateway latency must stay >50ms for
    60s, weak Wi-Fi signal <=-80dBm for 5 minutes, and port renegotiations are
    compared against a persisted per-port historical maximum baseline (first
-   sight records the baseline only).  Every alert carries a state signature;
-   "Got it" / "Ignore 24h" persist in localStorage and automatically expire
-   when the underlying state genuinely changes.
+   sight records the baseline only).  Every alert carries a STABLE semantic
+   ID (no relative time or polling timestamp), decoupled from the "3m ago"
+   display stamp.  "Got it" / "Mark all as read" write a primary localStorage
+   map for instant, flicker-free rendering plus one explicit POST to UCI
+   `/etc/config/flux` for cross-browser/device sync; telemetry polling never
+   writes Flash, and a dismissal is released only after consecutive explicit
+   recovery observations.
  */
 (function (F) {
   'use strict';
 
-  const CFG_KEY = 'health_alerts_v1';
+  const CFG_KEY = 'health_alerts_v1';            // master switch (legacy)
+  const DISMISS_KEY = 'dismissed_notices.v1';    // { "<stable:id>": { ts, kind, until } }
+  const RELEASE_KEY = 'dismissed_notices_v1_released';
   const BASE_KEY = 'health_port_baseline_v1';
   const DAY_MS = 86400000;
+  const RECOVERY_TICKS = 3;
 
   const TEMP_WARN = 70, TEMP_CRIT = 85;
   const LAT_MS = 50, LAT_HOLD_MS = 60000;
@@ -4399,12 +4439,69 @@ window.Flux.accentContrast = function (hex) {
 
   function cfg() {
     const c = F.store.get(CFG_KEY, null) || {};
-    return {
-      enabled: c.enabled !== false,
-      dismissed: (c.dismissed && typeof c.dismissed === 'object') ? c.dismissed : {}
-    };
+    return { enabled: c.enabled !== false };
   }
   function saveConfig(c) { F.store.set(CFG_KEY, c); }
+
+  /* Primary local layer.  Migrates the legacy dismissal map (which mixed
+     timestamped signatures into IDs) once into stable semantic IDs. */
+  function dismissedOf() {
+    const cur = F.store.get(DISMISS_KEY, null);
+    if (cur && typeof cur === 'object' && !Array.isArray(cur)) return cur;
+    const legacy = (F.store.get(CFG_KEY, null) || {}).dismissed;
+    const out = {};
+    if (legacy && typeof legacy === 'object') {
+      Object.keys(legacy).forEach(k => {
+        const id = k === 'cgnat' ? 'wan:cgnat' : k.replace(/^weak-signal:/, 'weak:');
+        const r = legacy[k] || {};
+        out[id] = { ts: Math.floor(Date.now() / 1000), kind: r.kind || 'ack', until: r.until || 0 };
+      });
+    }
+    F.store.set(DISMISS_KEY, out);
+    return out;
+  }
+  function saveDismissed(d) { F.store.set(DISMISS_KEY, d); }
+  function releasedOf() { return F.store.get(RELEASE_KEY, {}) || {}; }
+  function setReleased(ids, on) {
+    const r = releasedOf();
+    ids.forEach(id => { if (on) r[id] = Date.now(); else delete r[id]; });
+    F.store.set(RELEASE_KEY, r);
+  }
+
+  /* Shared backend layer: one explicit POST per user action, keepalive so
+     fast LuCI menu navigation cannot abort the write.  Polling never calls
+     this.  Failures degrade silently to the localStorage primary layer. */
+  function syncDismissedToBackend(ids) {
+    if (!/^https?:/.test(location.protocol)) return;
+    try {
+      fetch('/cgi-bin/flux-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dismissed_notices: ids }),
+        keepalive: true,
+        cache: 'no-store'
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  let backendLoaded = false;
+  function initBackendDismissals() {
+    if (backendLoaded || !/^https?:/.test(location.protocol)) return;
+    backendLoaded = true;
+    fetch('/cgi-bin/flux-settings?t=' + Date.now(), { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        if (!j || !Array.isArray(j.dismissed_notices)) return;
+        const d = dismissedOf(), rel = releasedOf();
+        let changed = false;
+        j.dismissed_notices.forEach(id => {
+          if (typeof id !== 'string' || !id || rel[id] || (id in d)) return;
+          d[id] = { ts: Math.floor(Date.now() / 1000), kind: 'ack' };
+          changed = true;
+        });
+        if (changed) saveDismissed(d);
+        refresh();
+      }).catch(() => {});
+  }
 
   function baseKey(s) {
     const b = (s && s.board) || {};
@@ -4428,8 +4525,6 @@ window.Flux.accentContrast = function (hex) {
   /* In-memory streak trackers (recomputed from live ticks only). */
   let latSince = 0;
   const weakSince = Object.create(null);   // mac -> first ms <= -80dBm
-  const downEvent = Object.create(null);   // portId -> epoch of current downgrade (cleared on recovery)
-  const halfEvent = Object.create(null);   // portId -> epoch of current half-duplex event
 
   function observe(s, now) {
     const wan = (s && s.wan) || {};
@@ -4502,7 +4597,7 @@ window.Flux.accentContrast = function (hex) {
           /* Privacy mode never leaks a bare MAC in alert copy. */
           const safeName = (F.Privacy && !F.Privacy.get() && F.Profiles && F.Profiles.isMacLike
             && F.Profiles.isMacLike(name)) ? F._('一台无线设备') : name;
-          out.push(alert('weak-signal:' + k, 'weak:' + k + ':' + weakSince[k], 'warning',
+          out.push(alert('weak:' + k, 'weak:' + k, 'warning',
             '%s 信号 %sdBm 已持续偏弱，预计掉线', [safeName, num(sig)], 'clients'));
         }
       }
@@ -4527,28 +4622,21 @@ window.Flux.accentContrast = function (hex) {
 
       const from = Math.max(Number(rec.speed) || 0, nextSpeed);
       if (cur > 0 && from > cur) {
-        if (!downEvent[id]) downEvent[id] = now;
         out.push(alert('port-down:' + p.name,
-          'port-down:' + p.name + ':' + from + '>' + cur + ':' + downEvent[id], 'warning',
+          'port-down:' + p.name + ':' + from + '>' + cur, 'warning',
           '%s 协商从 %s 降为 %s，检查网线/对端设备',
           [p.name, speedLabel(from), speedLabel(cur)], 'hardware'));
-      } else {
-        delete downEvent[id];
       }
       if (cur > 0 && rec.duplex === 'full' && curDuplex === 'half') {
-        if (!halfEvent[id]) halfEvent[id] = now;
-        out.push(alert('port-half:' + p.name,
-          'port-half:' + p.name + ':' + halfEvent[id], 'warning',
+        out.push(alert('port-half:' + p.name, 'port-half:' + p.name, 'warning',
           '%s 由全双工降为半双工，检查网线/对端设备', [p.name], 'hardware'));
-      } else {
-        delete halfEvent[id];
       }
     });
     if (Object.keys(changed).length) saveBaselines(b);
 
     /* ---- Info (grey, one-time until state flips) ---- */
     if (wan.publicIpCgnat === true || wan.natMethod === 'cgnat')
-      out.push(alert('cgnat', 'cgnat:on', 'info',
+      out.push(alert('wan:cgnat', 'cgnat:on', 'info',
         '当前为 CGNAT 内网出口，端口映射与远程访问受限', [], 'network'));
     if (!wan.ipv6)
       out.push(alert('ipv6-missing', 'ipv6:off', 'info',
@@ -4557,50 +4645,102 @@ window.Flux.accentContrast = function (hex) {
     return out;
   }
 
-  /* Dismissal is keyed by id + state signature.  A changed signature (e.g.
-     CGNAT ↔ public IP, or a new downgrade event) clears the old dismissal so
-     the alert can reappear; an unchanged snooze expires after 24 hours. */
-  function activeOf(raw, now) {
+  /* Count consecutive ticks with an EXPLICIT non-CGNAT public IPv4.  Loading,
+     empty values, read errors and unknown states reset to zero, so a transient
+     telemetry gap can never silently re-arm a dismissed notice. */
+  let cgnatNormalStreak = 0;
+  function observeRecovery(s, now, d) {
+    const released = [];
+    const wan = (s && s.wan) || {};
+    const pub = String(wan.publicIp || '').trim();
+    const v4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(pub);
+    const cgnatRange = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(pub);
+    const explicitPublic = v4 && !cgnatRange && wan.publicIpCgnat === false
+      && wan.natMethod !== 'cgnat' && !wan.readError && !!wan.ip;
+    cgnatNormalStreak = explicitPublic ? cgnatNormalStreak + 1 : 0;
+    if (cgnatNormalStreak >= RECOVERY_TICKS && ('wan:cgnat' in d)) {
+      delete d['wan:cgnat'];
+      setReleased(['wan:cgnat'], true);
+      released.push('wan:cgnat');
+      cgnatNormalStreak = 0;
+    }
+    /* Other conditions: release only on unambiguous recovery truth. */
+    if (('ipv6:missing' in d) && wan.ipv6) { delete d['ipv6:missing']; released.push('ipv6:missing'); }
+    if (('wan:down' in d) && wan.ip && !wan.readError) { delete d['wan:down']; released.push('wan:down'); }
+    if (('dns:fail' in d) && Array.isArray(wan.dns) && wan.dns.length && wan.dnsOk !== false) {
+      delete d['dns:fail']; released.push('dns:fail');
+    }
+    const ports = (s && s.ports) || [];
+    Object.keys(d).forEach(id => {
+      if (id.indexOf('port-down:') === 0) {
+        const m = /:(\d+)>\d+$/.exec(String((d[id] || {}).sig || ''));
+        if (!m) return;
+        const from = Number(m[1]);
+        const p = ports.filter(x => x && x.name === id.slice(10))[0];
+        if (p && speedMbps(p.speed) >= from) { delete d[id]; released.push(id); }
+      } else if (id.indexOf('port-half:') === 0) {
+        const p = ports.filter(x => x && x.name === id.slice(10))[0];
+        if (p && String(p.duplex || '').toLowerCase() !== 'half') {
+          delete d[id]; released.push(id);
+        }
+      }
+    });
+    return released;
+  }
+
+  /* Single active list drives badge, count, title and panel rows.  Dismissals
+     are NEVER dropped merely because an alert is absent from the current raw
+     list (LuCI sub-pages and transient telemetry gaps both produce empty or
+     partial lists); only explicit sustained recovery retires a dismissal. */
+  function activeOf(raw, s, now) {
     now = now || Date.now();
-    const c = cfg(), d = c.dismissed, out = [], drop = [];
-    const present = Object.create(null);
+    const d = dismissedOf(), out = [], changed = [];
     raw.forEach(a => {
-      present[a.id] = true;
       const rec = d[a.id];
-      if (rec && rec.sig === a.sig) {
+      if (rec && (!rec.sig || rec.sig === a.sig)) {
         if (rec.kind === 'ack' || (rec.until && now < rec.until)) return;
       }
-      if (rec) drop.push(a.id);
+      if (rec && rec.sig && rec.sig !== a.sig) { delete d[a.id]; changed.push(a.id); }
       out.push(a);
     });
-    /* A dismissal whose condition has cleared is retired: when the state
-       genuinely returns (CGNAT ↔ public IP, port re-downgrade), the alert
-       appears again instead of staying silently acknowledged forever. */
-    Object.keys(d).forEach(id => { if (!present[id]) drop.push(id); });
-    if (drop.length) {
-      drop.forEach(id => { delete d[id]; });
-      saveConfig(c);
-    }
+    Object.keys(d).forEach(id => {
+      const rec = d[id];
+      if (rec.until && now >= rec.until) { delete d[id]; changed.push(id); }
+    });
+    observeRecovery(s, now, d).forEach(id => { if (changed.indexOf(id) < 0) changed.push(id); });
+    if (changed.length) saveDismissed(d);
     return out;
   }
 
-  function dismiss(alerts, id, kind) {
-    const a = alerts.filter(x => x.id === id)[0];
-    if (!a) return;
-    const c = cfg();
-    c.dismissed[id] = {
-      sig: a.sig, kind: kind === 'snooze' && a.level === 'warning' ? 'snooze' : 'ack',
-      until: kind === 'snooze' && a.level === 'warning' ? Date.now() + DAY_MS : 0
-    };
-    saveConfig(c);
+  function persistDismissals(alerts, ids, kind) {
+    const d = dismissedOf(), now = Date.now();
+    let any = false;
+    ids.forEach(id => {
+      const a = alerts.filter(x => x.id === id)[0];
+      if (!a) return;
+      const snooze = kind === 'snooze' && a.level === 'warning';
+      d[id] = {
+        ts: Math.floor(now / 1000), sig: a.sig,
+        kind: snooze ? 'snooze' : 'ack',
+        until: snooze ? now + DAY_MS : 0
+      };
+      any = true;
+    });
+    if (!any) return;
+    saveDismissed(d);
+    setReleased(ids, false);
+    syncDismissedToBackend(Object.keys(d));
     refresh();
+    if (typeof onDismissListChange === 'function') onDismissListChange();
   }
+  function dismiss(alerts, id, kind) { persistDismissals(alerts, [id], kind); }
 
   function restore(id) {
-    const c = cfg();
-    if (!(id in c.dismissed)) return;
-    delete c.dismissed[id];
-    saveConfig(c);
+    const d = dismissedOf();
+    if (!(id in d)) return;
+    delete d[id];
+    saveDismissed(d);
+    syncDismissedToBackend(Object.keys(d));
     refresh();
     if (typeof onDismissListChange === 'function') onDismissListChange();
   }
@@ -4764,7 +4904,9 @@ window.Flux.accentContrast = function (hex) {
     if (readAllBtn) readAllBtn.hidden = !n;
     popBody.textContent = '';
     if (!n) {
-      popBody.appendChild(F.el('div', 'fl-health-pop-ok', statusText()));
+      const ok = F.el('div', 'fl-health-pop-ok', F._('暂无需要关注的事项'));
+      ok.title = statusText();
+      popBody.appendChild(ok);
       return;
     }
     popBody.appendChild(F.el('div', 'fl-health-pop-count', F.fmt(F._('%d 项需要关注'), n)));
@@ -4799,7 +4941,8 @@ window.Flux.accentContrast = function (hex) {
     readAllBtn.onclick = e => {
       e.stopPropagation();
       closePop();
-      currentActive.slice().forEach(a => dismiss(currentAll, a.id, 'ack'));
+      /* One persistence transaction for all currently visible notices. */
+      persistDismissals(currentAll, currentActive.map(a => a.id), 'ack');
     };
     popHead.appendChild(readAllBtn);
     popBody = F.el('div', 'fl-health-pop-body');
@@ -4885,7 +5028,7 @@ window.Flux.accentContrast = function (hex) {
     if (!isLuCI() || isDashboard()) {
       if (!s) return;
       currentAll = evaluate(s, Date.now());
-      currentActive = cfg().enabled ? activeOf(currentAll, Date.now()) : [];
+      currentActive = cfg().enabled ? activeOf(currentAll, s, Date.now()) : [];
       stampTimes();
       saveLive();
     } else {
@@ -4894,7 +5037,7 @@ window.Flux.accentContrast = function (hex) {
          the live snapshot when no tab cache exists yet. */
       const cached = loadLive();
       currentAll = cached || (s ? evaluate(s, Date.now()) : []);
-      currentActive = cfg().enabled ? activeOf(currentAll, Date.now()) : [];
+      currentActive = cfg().enabled ? activeOf(currentAll, s, Date.now()) : [];
       stampTimes();
       if (!cached && !s) { ensureData(); return; }
     }
@@ -4902,10 +5045,10 @@ window.Flux.accentContrast = function (hex) {
   }
 
   function dismissedList() {
-    const c = cfg();
-    return Object.keys(c.dismissed).map(id => ({
-      id: id, kind: c.dismissed[id].kind || 'ack',
-      until: c.dismissed[id].until || 0
+    const d = dismissedOf();
+    return Object.keys(d).map(id => ({
+      id: id, kind: d[id].kind || 'ack',
+      until: d[id].until || 0
     }));
   }
 
@@ -4933,6 +5076,9 @@ window.Flux.accentContrast = function (hex) {
 
   document.addEventListener('flux:tick', refresh);
   document.addEventListener('flux:health', refresh);
+  /* Merge router-side acknowledgements once on boot (read-only); polling
+     never touches UCI/Flash. */
+  initBackendDismissals();
 })(window.Flux);
 
 
@@ -5439,7 +5585,7 @@ window.Flux.accentContrast = function (hex) {
       latEl.classList.add(latTier === 'cyan' ? 'flux-pill-cyan' : 'fl-pill-' + latTier);
       latEl.dataset.tier = latTier;
     }
-    latEl.textContent = (!isFinite(ms) || ms <= 0) ? F._('超时') : (s.wan.latency + ' ms');
+    latEl.textContent = F.fmtLatency(s.wan.latency);
     const dnsWrap = infoEls[F._('DNS 服务器')];
     const dns = s.wan.dns || [];
     const sig = dns.join('|');
@@ -5650,6 +5796,15 @@ window.Flux.accentContrast = function (hex) {
     return row;
   }
 
+  /* Never hard-code " · " separators: every non-empty field goes through
+     filter(Boolean).join(' · ') so standby / missing-IP rows like VPN0
+     render "NONE · tun0" with no trailing dot or double separator. */
+  function ifacePrefix(i) {
+    return [i.proto, i.dev].filter(Boolean).join(' · ');
+  }
+  function ifaceMeta(i) {
+    return [i.proto, i.dev, i.addr].filter(Boolean).join(' · ');
+  }
   function ifaceRow(i) {
     const row = F.el('div', 'fl-iface-row');
     /* v3.9.155 — WAN / WAN6 public addresses are redacted in privacy mode.
@@ -5657,10 +5812,13 @@ window.Flux.accentContrast = function (hex) {
        The full unabridged address remains in title for hover + copy. */
     const isWan = /^WAN/i.test(String(i.name || ''));
     const sub = F.el('span', 'fl-iface-sub mono');
-    sub.dataset.tpl = `${i.proto} · ${i.dev} · `;
-    sub.appendChild(document.createTextNode(sub.dataset.tpl));
-    sub.appendChild(F.el('span', isWan ? 'fl-private' : '', F.compactAddr(i.addr)));
-    sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+    const prefix = ifacePrefix(i);
+    const addr = F.compactAddr(i.addr);
+    const tpl = (prefix && addr) ? prefix + ' · ' : prefix;
+    sub.dataset.tpl = tpl;
+    if (tpl) sub.appendChild(document.createTextNode(tpl));
+    if (addr) sub.appendChild(F.el('span', isWan ? 'fl-private' : '', addr));
+    sub.title = ifaceMeta(i);
     const left = F.add(F.el('div', 'fl-iface-left'), [
       F.el('strong', '', i.name),
       sub
@@ -5706,19 +5864,28 @@ window.Flux.accentContrast = function (hex) {
     } else {
       const i = e.data, isWan = /^WAN/i.test(String(i.name || ''));
       const sub = el.querySelector('.fl-iface-sub');
-      const tpl = `${i.proto} · ${i.dev} · `;
+      const prefix = ifacePrefix(i);
+      const tpl = (prefix && F.compactAddr(i.addr)) ? prefix + ' · ' : prefix;
       if (sub) {
         if (sub.dataset.tpl !== tpl) {
           sub.dataset.tpl = tpl;
-          if (sub.firstChild) sub.firstChild.nodeValue = tpl;
+          if (sub.firstChild && sub.firstChild.nodeType === 3) sub.firstChild.nodeValue = tpl;
           else sub.insertBefore(document.createTextNode(tpl), sub.firstChild);
+          if (!tpl && sub.firstChild && sub.firstChild.nodeType === 3 && !sub.firstChild.nodeValue) {
+            sub.removeChild(sub.firstChild);
+          }
         }
-        const addr = sub.querySelector('span');
         const txt = F.compactAddr(i.addr);
-        if (addr && addr.textContent !== txt) addr.textContent = txt;
-        if (!addr) sub.appendChild(F.el('span', isWan ? 'fl-private' : '', txt));
-        else addr.classList.toggle('fl-private', isWan);
-        sub.title = `${i.proto} · ${i.dev} · ${i.addr}`;
+        const addr = sub.querySelector('span');
+        if (!txt) {
+          if (addr) addr.remove();
+        } else if (addr) {
+          if (addr.textContent !== txt) addr.textContent = txt;
+          addr.classList.toggle('fl-private', isWan);
+        } else {
+          sub.appendChild(F.el('span', isWan ? 'fl-private' : '', txt));
+        }
+        sub.title = ifaceMeta(i);
       }
       const strong = el.querySelector('.fl-iface-left strong');
       if (strong && strong.textContent !== String(i.name || '')) strong.textContent = i.name;
@@ -6458,15 +6625,17 @@ window.Flux.accentContrast = function (hex) {
   }
   let activeTab = 'online', clientRange = 'today';
 
-  /* wlan* interfaces are wireless.  The live bridge often flattens every
-     client to br-lan, so well-known portable names (iPhone / Watch / phone)
-     take priority over that generic bridge interface and still read Wi-Fi. */
+  /* Backend verdict is authoritative: on routers with external AP(s) the
+     bridge flattens wired and wireless clients onto the same ethX uplink, so
+     the snapshot resolves access from hostapd assoclist > UCI override >
+     locally-administered MAC > portable-name hint.  A name keyword must never
+     override an explicit wired verdict (e.g. a wired iPhone or Mac mini). */
   function isWirelessClient(c) {
     const iface = String(c.iface || '').toLowerCase();
     if (/^wlan/.test(iface)) return true;
+    if (typeof c.wireless === 'boolean') return c.wireless;
     if (/iphone|phone|watch|手环|手机|android|galaxy/i.test(String(c.name || ''))) return true;
-    if (/^(br-lan|br[0-9]|eth[0-9]|lan[0-9])/.test(iface)) return false;
-    return c.wireless === true;
+    return false;
   }
   F.isWirelessClient = isWirelessClient;
 
@@ -6552,15 +6721,14 @@ window.Flux.accentContrast = function (hex) {
 
     const table = F.el('div', 'fl-table');
     const th = F.el('div', 'fl-tr fl-th');
-    /* 8 columns: device · MAC (desktop/laptop) · access · link quality ·
-       download · upload · today total · uptime (last).  Uptime hides below
-       1600px; MAC + uptime hide on phone cards (<=768px), so header and rows
-       always collapse to the same visible tracks. */
+    /* 7 columns: device · MAC (desktop/laptop) · access (fused Wi-Fi/wired
+       + micro pill) · download · upload · today total · uptime (last).
+       Uptime hides on narrow laptops (<1280px); MAC + uptime hide on phone
+       cards (<=768px), so header and rows always share the same tracks. */
     const heads = [
       { label: F._('设备') },
       { label: F._('MAC 地址'), cls: 'fl-mac-cell' },
       { label: F._('接入方式') },
-      { label: F._('链路质量'), cls: 'fl-lq-cell' },
       { label: F._('下载') },
       { label: F._('上传') },
       { label: clientRange === '7d' ? F._('近 7 天流量') : F._('今日流量'), right: true, flow: true },
@@ -6696,26 +6864,70 @@ window.Flux.accentContrast = function (hex) {
   /* v3.9.141 — compact wireless access badge.  Only used when hasWireless is
      true AND the client MAC is found in the live assoc table; wired-only and
      unmatched clients keep the exact legacy capsule. RSSI is tabular-nums. */
-  function wirelessAccessBadge(c, w) {
-    const a = F.wirelessAssoc(w, c.mac);
-    if (!a) return null;
-    const band = F.bandShort ? F.bandShort(a.band) : String(a.band || '');
-    const is24 = /2\.4/.test(String(a.band || ''));
-    const is6 = /6/.test(String(a.band || ''));
-    const rssi = Number(a.rssi);
-    const rssiText = isFinite(rssi) && rssi !== 0 ? (rssi + ' dBm') : '—';
-    const wrap = F.el('span', 'fl-access-wifi' + (is24 ? ' is-2g4' : (is6 ? ' is-6g' : ' is-5g')));
-    wrap.appendChild(F.icon('wifi', 'fl-access-ico'));
-    wrap.appendChild(F.el('span', 'fl-access-band', band));
-    wrap.appendChild(F.el('span', 'fl-access-rssi mono', rssiText));
-    return wrap;
+  /* Short negotiated-rate label for the wired micro pill. */
+  function speedShort(mb) {
+    if (mb >= 10000) return '10G';
+    if (mb >= 5000) return '5G';
+    if (mb >= 2500) return '2.5G';
+    if (mb >= 1000) return '1G';
+    if (mb >= 100) return '100M';
+    return mb > 0 ? mb + 'M' : '';
   }
-  function assocTitle(c, w) {
-    const a = F.wirelessAssoc(w, c.mac);
-    if (!a) return accessText(c);
-    const rate = Math.max(Number(a.txRate) || 0, Number(a.rxRate) || 0);
-    const ssid = a.ssid || (F.Profiles ? F.Profiles.displayName(c) : (c.name || c.mac));
-    return ssid + ' · ' + (rate ? rate + ' Mbps' : F._('无线接入'));
+  function portSourceSuffix(port, raw) {
+    return raw && raw !== port ? ' · ' + F.fmt(F._('来源接口 %s'), raw) : '';
+  }
+  /* One-line fused "接入方式" cell: icon + Wi-Fi/有线 + at most one micro
+     pill (physical port / negotiated speed / local RSSI).  Never renders a
+     placeholder or guessed port when FDB resolution was inconclusive. */
+  function accessCell(c, w) {
+    const cell = F.el('div', 'fl-td fl-access-cell');
+    const wireless = isWirelessClient(c);
+    const port = String(c.port || '').trim().toLowerCase();
+    const raw = String(c.portRaw || '').trim().toLowerCase();
+    const a = (w && wireless) ? F.wirelessAssoc(w, c.mac) : null;
+    const sigRaw = Number(c.signal) || (a ? Number(a.rssi) : 0) || 0;
+    const hasSig = sigRaw < -20 && sigRaw >= -120;
+
+    cell.appendChild(F.icon(wireless ? 'wifi' : 'network', 'fl-access-ico'));
+    cell.appendChild(F.el('span', 'fl-access-tag', wireless ? 'Wi-Fi' : F._('有线')));
+
+    if (!wireless) {
+      const spd = Number(c.portSpeed) || 0;
+      const label = speedShort(spd);
+      if (label) {
+        cell.appendChild(F.el('span', 'fl-access-pill is-speed', label));
+        cell.title = F.fmt(F._('有线 · %s Mbps'), spd)
+          + (port ? ' · ' + port : '') + portSourceSuffix(port, raw);
+      } else if (port) {
+        cell.appendChild(F.el('span', 'fl-access-pill is-port', port));
+        cell.title = F._('有线') + ' · ' + port + portSourceSuffix(port, raw);
+      } else {
+        cell.title = F._('有线');
+      }
+    } else if (hasSig) {
+      const sig = Math.round(sigRaw);
+      const tone = sig >= -60 ? 'is-strong' : (sig >= -75 ? 'is-mid' : 'is-weak');
+      cell.appendChild(F.el('span', 'fl-access-pill ' + tone, sig + ' dBm'));
+      const band = String(c.band || (a && a.band) || '').trim();
+      const radio = (a && a.iface) || '';
+      const radioRec = radio && w && w.radios
+        ? (w.radios.filter(r => r.iface === radio)[0] || null) : null;
+      const channel = radioRec ? radioRec.channel : '';
+      const rate = Math.max(Number(c.linkRate) || 0,
+        a ? (Number(a.txRate) || Number(a.rxRate) || 0) : 0);
+      cell.title = 'Wi-Fi'
+        + (band ? ' · ' + band : '')
+        + (channel ? ' · ' + F.fmt(F._('信道 %s'), channel) : '')
+        + ' · ' + sig + ' dBm'
+        + (rate ? ' · ' + F.fmt(F._('协商 %s Mbps'), rate) : '');
+    } else if (port) {
+      cell.appendChild(F.el('span', 'fl-access-pill is-port', port));
+      cell.title = F.fmt(F._('经外部 AP 接入 · 物理网口 %s'), port)
+        + portSourceSuffix(port, raw);
+    } else {
+      cell.title = F._('经外部 AP 接入');
+    }
+    return cell;
   }
 
   function switchTab(v) {
@@ -7123,7 +7335,11 @@ window.Flux.accentContrast = function (hex) {
          no hostname) is redacted in privacy mode; named devices stay legible. */
       const bareMac = F.Profiles && typeof F.Profiles.isMacLike === 'function'
         ? F.Profiles.isMacLike(primary) : /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(primary);
-      nameLine.appendChild(F.el('strong', bareMac ? 'fl-private-mac' : '', primary));
+      const nameStrong = F.el('strong', bareMac ? 'fl-private-mac' : '', primary);
+      /* Native tooltip for extreme hostnames; skip MAC-like names so privacy
+         mode never leaks a redacted identifier through the title attribute. */
+      if (!bareMac) nameStrong.title = primary;
+      nameLine.appendChild(nameStrong);
       /* Docker containers with a DHCP lease or user alias keep that name; a
          restrained neutral capsule makes their virtual origin unmistakable.
          Skip when the title already reads "Docker 容器" to avoid duplication. */
@@ -7164,28 +7380,7 @@ window.Flux.accentContrast = function (hex) {
         macCell.appendChild(F.el('span', 'fl-mac-none', '—'));
       }
 
-      const bandText = String(c.band || '').trim();
-      const wifiBadge = (w && wireless) ? wirelessAccessBadge(c, w) : null;
-      const access = F.el('div', 'fl-td fl-access-cell');
-      if (wifiBadge) {
-        /* Wireless + assoc match → signal/band/RSSI capsule with hover detail. */
-        access.appendChild(wifiBadge);
-        access.title = assocTitle(c, w);
-      } else {
-        /* Wired-only, or wireless without assoc truth → compact capsule.
-           With a band hint from the snapshot, say Wi-Fi 5G / Wi-Fi 2.4G so
-           the access column stays informative without the assoc table. */
-        let wifiTag = 'Wi-Fi';
-        if (wireless && bandText) {
-          const bs = F.bandShort ? F.bandShort(bandText) : '';
-          if (bs) wifiTag = 'Wi-Fi ' + bs;
-        }
-        F.add(access, [
-          F.icon(wireless ? 'wifi' : 'network', 'fl-access-ico'),
-          F.el('span', 'fl-access-tag', wireless ? wifiTag : F._('有线'))
-        ]);
-        access.title = accessText(c);
-      }
+      const access = accessCell(c, w);
 
       /* Final column — compact online duration, right-aligned tabular mono;
          '--' for offline devices or snapshots without a first-seen epoch. */
@@ -7219,8 +7414,7 @@ window.Flux.accentContrast = function (hex) {
          multiple of today — an offline device keeps its historical total. */
       const weekTotal = Number(c.week) || 0;
       total.textContent = F.bytes(clientRange === '7d' ? weekTotal : (Number(c.today) || 0));
-      const lqCell = F.LinkQuality ? F.LinkQuality.cell(c, F.snapshot()) : F.el('div', 'fl-td fl-lq-cell');
-      F.add(row, [dev, macCell, access, lqCell, rxCell, txCell, total, uptimeCell]);
+      F.add(row, [dev, macCell, access, rxCell, txCell, total, uptimeCell]);
       return row;
   }
 
@@ -7428,12 +7622,15 @@ window.Flux.accentContrast = function (hex) {
     return F.fmt(F._('有线接入 · %s'), (c.iface || c.device || 'br-lan'));
   }
   function linkText(c) {
+    const port = String(c.port || '').trim().toLowerCase();
     if (isWirelessClient(c)) {
       const sig = Number(c.signal || 0), rate = Number(c.linkRate || 0);
-      if (!sig && !rate) return F._('经外部 AP 接入 · 信号不可测');
+      if (!sig && !rate) {
+        return port ? F.fmt(F._('经外部 AP 接入 · 物理网口 %s'), port)
+          : F._('经外部 AP 接入');
+      }
       return F.fmt(F._('信号 %s dBm'), sig) + (rate ? ' · ' + F.fmt(F._('协商 %s Mbps'), rate) : '');
     }
-    const port = c.port || '';
     const spd = Number(c.portSpeed || 0);
     return F.fmt(F._('物理端口: %s'), (port || '—') + (spd > 0 ? ' (' + spd + 'M)' : ''));
   }
@@ -7883,130 +8080,6 @@ window.Flux.accentContrast = function (hex) {
   };
   F.renderClients = renderTable;
   F.fitClients = fitClientRows;   // exposed for console/QA verification
-})(window.Flux);
-
-
-
-/* ---- 07b-linkquality.js ---- */
-/* luci-theme-flux — Client link-quality column
-   ------------------------------------------------------------
-   Reads only fields already present in the live snapshot (signal, linkRate,
-   portSpeed, band, port, online).  No extra polling, no dependencies.
-   Wireless: signal -40dBm ≈ 100 / -80dBm ≈ 40 (linear, 65% weight) blended
-   with negotiated rate (35%), 2.4GHz capped at 85.  Wired: 95–100, deducted
-   in proportion when the negotiated speed drops below its recorded baseline.
-   Offline devices are not scored ("—").  Wireless / external-AP devices with
-   neither RSSI nor a negotiated rate stay neutral: no numeric score, just the
-   "AP 接入" capsule ("外部 AP · 无射频数据"), so they never read as a
-   low-quality warning.
- */
-(function (F) {
-  'use strict';
-
-  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-  function num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
-  function isWireless(c) {
-    if (typeof F.isWirelessClient === 'function') return F.isWirelessClient(c);
-    const iface = String((c && c.iface) || '').toLowerCase();
-    if (/^wlan/.test(iface)) return true;
-    if (/iphone|phone|watch|android|手机|手环/i.test(String((c && c.name) || ''))) return true;
-    if (/^(br-lan|br[0-9]|eth[0-9]|lan[0-9])/.test(iface)) return false;
-    return c.wireless === true;
-  }
-  function is24(c) { return /2\.4|2g4/i.test(String((c && c.band) || '')); }
-  function rateScore(mb) {
-    if (mb >= 1000) return 100;
-    if (mb >= 600) return 92;
-    if (mb >= 300) return 82;
-    if (mb >= 150) return 72;
-    if (mb >= 72) return 60;
-    return mb > 0 ? 50 : 55;
-  }
-  function gradeOf(n) {
-    if (n == null) return null;
-    if (n >= 85) return { key: 'great', label: F._('优秀') };
-    if (n >= 70) return { key: 'good',  label: F._('良好') };
-    if (n >= 50) return { key: 'fair',  label: F._('一般') };
-    return { key: 'poor', label: F._('较差') };
-  }
-  function apNeutral() {
-    return {
-      score: null, state: 'ap',
-      grade: { key: 'ap', label: F._('AP 接入') },
-      reason: F._('外部 AP · 无射频数据')
-    };
-  }
-  function offlineResult() {
-    return { score: null, state: 'offline', grade: null, reason: null };
-  }
-
-  function score(c, s) {
-    if (!c || !c.online) return offlineResult();
-    const wireless = isWireless(c);
-    const link = Math.round(num(c.linkRate));
-    const portSpeed = Math.round(num(c.portSpeed));
-    let value, reason, tone;
-
-    if (wireless) {
-      const sig = Math.round(num(c.signal));
-      const hasSig = sig < -20 && sig >= -120;
-      /* No local iwinfo radio data (external AP): stay neutral, never 55/Fair. */
-      if (!hasSig && link <= 0) return apNeutral();
-      /* Linear signal mapping: -40 -> 100, -80 -> 40 (1.5 points per dBm). */
-      const sigScore = hasSig ? clamp(100 - (-40 - sig) * 1.5, 0, 100) : null;
-      const rs = rateScore(link);
-      value = sigScore == null ? rs : Math.round(sigScore * .65 + rs * .35);
-      if (is24(c)) value = Math.min(value, 85);
-      reason = (hasSig ? sig + ' dBm' : F._('信号未知'))
-        + ' · ' + (link > 0 ? String(link) + 'M' : F._('未知速率'));
-      tone = sigScore == null ? 'good' : null;
-    } else {
-      const cur = portSpeed > 0 ? portSpeed : link;
-      const base = (F.HealthAlerts && F.HealthAlerts.portBaseFor)
-        ? Number(F.HealthAlerts.portBaseFor(s || F.snapshot(), c.port)) || 0 : 0;
-      const top = Math.max(base, cur, 1000);
-      value = 98;
-      if (base > 0 && cur > 0 && cur < base) {
-        value = clamp(Math.round(98 - (1 - cur / base) * 38), 55, 98);
-        reason = F.fmt(F._('网口降为 %sM'), String(cur));
-      } else {
-        const shown = cur > 0 ? cur : top;
-        reason = F.fmt(F._('有线 %sM'), String(top >= 2500 ? 2500 : shown));
-      }
-      tone = 'great';
-    }
-    value = clamp(Math.round(value), 0, 100);
-    return { score: value, state: 'scored', grade: gradeOf(value), reason: reason, tone: tone };
-  }
-
-  function cell(c, s) {
-    const el = F.el('div', 'fl-td fl-lq-cell');
-    const r = score(c, s);
-    if (r.state === 'offline') {
-      el.classList.add('is-offline');
-      el.appendChild(F.el('span', 'fl-lq-none', '—'));
-      el.title = F._('离线设备不评分');
-      return el;
-    }
-    el.classList.add('is-' + r.grade.key);
-    const top = F.el('div', 'fl-lq-top');
-    top.appendChild(F.el('span', 'fl-lq-mob-label', F._('链路质量')));
-    /* External AP without radio telemetry has no score: omit the "--"
-       placeholder entirely so only the neutral "AP 接入" capsule renders,
-       flush-left with the second-line reason (desktop and mobile cards). */
-    if (r.score != null) {
-      top.appendChild(F.el('strong', 'fl-lq-score mono', String(r.score)));
-    }
-    top.appendChild(F.el('span', 'fl-lq-grade', r.grade.label));
-    const why = F.el('div', 'fl-lq-why', r.reason);
-    why.title = r.reason;
-    F.add(el, [top, why]);
-    return el;
-  }
-
-  F.LinkQuality = { score: score, gradeOf: gradeOf, cell: cell };
-  /* Backward-compatible alias for any existing caller. */
-  F.ClientExperience = F.LinkQuality;
 })(window.Flux);
 
 
@@ -10319,8 +10392,8 @@ window.Flux.accentContrast = function (hex) {
           var found = active.filter(function (a) { return a.id === it.id; })[0];
           var desc = found ? F.HealthAlerts.messageOf(found)
             : (it.id.indexOf('port-') === 0 ? F._('网口协商异动提醒')
-              : (it.id.indexOf('weak-signal:') === 0 ? F._('弱信号提醒')
-                : (it.id === 'cgnat' ? F._('CGNAT 状态提示')
+              : (it.id.indexOf('weak:') === 0 ? F._('弱信号提醒')
+                : (it.id === 'wan:cgnat' ? F._('CGNAT 状态提示')
                   : (it.id === 'ipv6-missing' ? F._('IPv6 未就绪提示') : it.id))));
           var rowEl = el('div', 'fl-set-health-row');
           var label = el('span', '', desc + (it.kind === 'snooze' ? ' · ' + F._('忽略24小时') : ''));

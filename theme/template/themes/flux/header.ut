@@ -19,13 +19,13 @@
 	const page = dispatched ?? node;
 
 	let brand_meta = model;
-	if (length(fwver))
-		brand_meta += ` · v${fwver}`;
+	/* Hardware model only — the firmware version is already in the status
+	   band, so the topbar badge must not repeat it. */
 
 	/* One version source: busts browser caches for every bundled asset. */
 	let flux_version = trim(readfile('/usr/share/flux/version') ?? '');
 	if (!match(flux_version, /^[0-9A-Za-z._-]{1,40}$/))
-		flux_version = '1.2.6';
+		flux_version = '1.2.7';
 
 	/* UCI is the single source of truth: inject the saved /etc/config/flux
 	   options into the first paint so a stale browser localStorage cache can

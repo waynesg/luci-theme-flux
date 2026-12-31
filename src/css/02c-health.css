@@ -146,68 +146,6 @@ html[data-mode="dark"] .fl-health-pop {
 }
 .fl-set-health-restore:hover { background: color-mix(in srgb, var(--theme-primary) 10%, transparent); }
 
-/* ---- Client link-quality column -------------------------------------- */
-.fl-lq-cell {
-  display: flex; flex-direction: column; justify-content: center; gap: 1px;
-  min-width: 0;
-}
-.fl-lq-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.fl-lq-mob-label { display: none; }
-.fl-lq-score {
-  font-size: 13px; font-weight: 700; line-height: 16px;
-  font-variant-numeric: tabular-nums;
-}
-.fl-lq-grade {
-  font-size: 10px; font-weight: 600; line-height: 15px;
-  padding: 0 6px; border-radius: 4px; white-space: nowrap;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-.fl-lq-why {
-  font-size: 11px; line-height: 14px; color: var(--text-muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.fl-lq-none { color: var(--faint); font-size: 12px; }
-.fl-lq-cell.is-great .fl-lq-score, .fl-lq-cell.is-great .fl-lq-grade { color: var(--ok); }
-.fl-lq-cell.is-good .fl-lq-score, .fl-lq-cell.is-good .fl-lq-grade { color: var(--theme-primary); }
-.fl-lq-cell.is-fair .fl-lq-score, .fl-lq-cell.is-fair .fl-lq-grade { color: var(--flux-warning); }
-.fl-lq-cell.is-poor .fl-lq-score, .fl-lq-cell.is-poor .fl-lq-grade { color: var(--flux-danger); }
-/* External AP with no local radio data: neutral slate, never an orange warn,
-   and no numeric score -- only the "AP 接入" capsule renders. */
-.fl-lq-cell.is-ap .fl-lq-grade {
-  color: #475569; background: #edf2f7; border: 1px solid #dbe4ee;
-}
-html[data-mode="dark"] .fl-lq-cell.is-ap .fl-lq-grade {
-  color: #a8b8cc; background: #253244; border-color: #32435a;
-}
-.fl-client-row.is-offline .fl-lq-cell { opacity: .65; }
-
-/* 769-1599px: 7 tracks — link quality sits between access and download. */
-.fl-clients .fl-tr {
-  grid-template-columns:
-    minmax(160px, 185px) minmax(146px, 152px) minmax(96px, 1fr) minmax(152px, 1.15fr)
-    minmax(112px, 1.1fr) minmax(112px, 1.1fr) minmax(78px, .75fr);
-  justify-content: stretch;
-}
-@media (min-width: 769px) and (max-width: 1023px) {
-  /* Reclaim the MAC track on narrow laptops so no column overflows. */
-  .fl-clients .fl-tr {
-    grid-template-columns:
-      minmax(140px, 185px) minmax(90px, 1fr) minmax(152px, 1.15fr)
-      minmax(96px, 1.1fr) minmax(96px, 1.1fr) minmax(68px, .75fr);
-  }
-  .fl-clients .fl-tr > .fl-mac-cell { display: none; }
-}
-@media (min-width: 1600px) {
-  .fl-clients .fl-tr {
-    grid-template-columns:
-      minmax(164px, 185px) minmax(146px, 152px) minmax(104px, 1fr) minmax(152px, 1.15fr)
-      minmax(128px, 1.1fr) minmax(128px, 1.1fr) minmax(88px, .75fr) minmax(76px, 82px);
-    justify-content: stretch;
-    gap: 10px;
-  }
-  .fl-clients .fl-tr > .fl-lq-cell { display: flex; }
-}
-
 @media (max-width: 768px) {
   .fl-health-pop {
     left: 0 !important; right: 0 !important; width: 100% !important;
@@ -215,17 +153,4 @@ html[data-mode="dark"] .fl-lq-cell.is-ap .fl-lq-grade {
     border-left: 0; border-right: 0; border-radius: 0 0 12px 12px;
     max-height: 72vh;
   }
-  .fl-clients .fl-client-row {
-    grid-template-areas:
-      "dev dev access"
-      "rx  tx  total"
-      "lq  lq  lq" !important;
-  }
-  .fl-client-row > .fl-lq-cell {
-    grid-area: lq !important; justify-self: start !important;
-    width: 100%; padding-top: 3px; border-top: 1px dashed var(--grid-line);
-  }
-  .fl-client-row > .fl-lq-cell .fl-lq-top { justify-content: flex-start; }
-  .fl-lq-mob-label { display: inline; font-size: 10px; font-weight: 500; color: var(--faint); }
 }
-

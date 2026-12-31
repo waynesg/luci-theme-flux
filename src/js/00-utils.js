@@ -23,7 +23,14 @@ const FLUX_I18N_EN = {
   '%d 分钟前': '%dm ago',
   '%d 小时前': '%dh ago',
   '%d 天前': '%dd ago',
-  '异常时在顶栏铃铛显示角标与浏览器标题提示': 'Show a bell badge in the top bar and browser title on issues'
+  '异常时在顶栏铃铛显示角标与浏览器标题提示': 'Show a bell badge in the top bar and browser title on issues',
+  '经外部 AP 接入 · 物理网口 %s': 'Via external AP · physical port %s',
+  '经外部 AP 接入': 'Via external AP',
+  '来源接口 %s': 'source interface %s',
+  '有线 · %s Mbps': 'Wired · %s Mbps',
+  '信道 %s': 'channel %s',
+  '协商 %s Mbps': 'negotiated %s Mbps',
+  '暂无需要关注的事项': 'All caught up'
 };
 window.Flux._ = function (s) {
   const t = (typeof window._ === 'function') ? window._(s) : s;
@@ -741,6 +748,13 @@ window.Flux.accentContrast = function (hex) {
     let i = 0, v = n;
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
     return (i === 0 ? v : v.toFixed(v < 10 ? 1 : 0)) + ' ' + u[i];
+  };
+  /* One gateway-latency formatter for every surface (top network-status card
+     and middle WAN information): always 2 decimals + " ms", tabular-nums via
+     the caller's .mono class; "--" for missing / timed-out samples. */
+  F.fmtLatency = function (ms) {
+    const n = Number(ms);
+    return isFinite(n) && n > 0 ? n.toFixed(2) + ' ms' : '--';
   };
   F.rate = function (bps) {
     if (bps == null) return '—';

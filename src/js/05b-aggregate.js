@@ -342,7 +342,10 @@
         slot.ring = U.miniRing(0, 'var(--flux-success)', '—');
         mid.appendChild(slot.ring);
         slot.sub = F.el('div', 'fl-agg-core-sub');
-        bot.appendChild(slot.sub);
+        /* Compact "负载" caption sits in the existing 22px caption row right
+           below the ring — zero extra height, unambiguous ring semantics. */
+        slot.ringCap = F.el('span', 'fl-agg-ring-cap', F._('负载'));
+        F.add(bot, [slot.sub, slot.ringCap]);
         /* Lower: 20–90 °C 15-min real thermal trend + live dot, single 85 °C
            alert guide and real min–max caption (no fabricated samples). */
         slot.tempSpark = makeTempTrend(100, 40);
@@ -519,7 +522,7 @@
       }
       setText(x.sub, down ? F._('等待路由器响应') : F._('运行') + ' ' + uptimeStr(s.uptime));
       const ms = Number(wan.latency), hasLat = isFinite(ms) && ms > 0;
-      setText(x.latTxt, hasLat ? ms.toFixed(2) + ' ms' : F._('超时'));
+      setText(x.latTxt, F.fmtLatency(wan.latency));
       const rec = Math.max(0, Math.round(Number(wan.reconnects) || 0));
       setText(x.latCaption, F.fmt(F._('近 15 分钟 · WAN 重连 %d 次'), rec));
       x.latSpark.root.title = F._('近 15 分钟网关延迟');
@@ -548,13 +551,24 @@
       x.wifiBar.style.width = (tot ? wifi / tot * 100 : 0).toFixed(2) + '%';
       const list = Array.isArray(s.clients) ? s.clients : [];
       const online = list.filter(z => z && z.online);
-      let today = 0, top = null;
+      /* Exact same source + formula as the status band's 今日流量合计:
+         online clients' per-MAC conntrack todayRx + todayTx.  The tooltip
+         names the split so a rounded total never looks like download-only. */
+      let todayRx = 0, todayTx = 0, top = null;
       online.forEach(z => {
-        const v = Number(z.today) || 0;
-        today += v;
+        const rx = Number(z.todayRx) || 0, tx = Number(z.todayTx) || 0;
+        const v = Number(z.today) || (rx + tx);
+        todayRx += rx; todayTx += tx;
         if (!top || v > top.today) top = { name: clientDisplayName(z), today: v };
       });
-      setText(x.today, today > 0 ? F.bytes(today) : '—');
+      const todaySum = todayRx + todayTx;
+      setText(x.today, todaySum > 0 ? F.bytes(todaySum) : '—');
+      const todayTip = todaySum > 0
+        ? F.fmt(F._('在线终端今日合计：下行 %s + 上行 %s（与状态带同源）'),
+          F.bytes(todayRx), F.bytes(todayTx))
+        : F._('在线终端今日合计（与状态带同源）');
+      x.today.title = todayTip;
+      x.todayLab.title = todayTip;
       if (top && top.today > 0) {
         setText(x.topDevName, top.name);
         setText(x.topDevVal, F.bytes(top.today));
@@ -583,9 +597,14 @@
         : level === 'warm' ? F._('温度偏高') : F._('注意散热')) : '';
       setText(x.sub, F.fmt(F._('CPU 负载: %s · %d 核'),
         hw.cpu != null ? hw.cpu + '%' : '—', cores) + (bandTxt ? ' · ' + bandTxt : ''));
-      const color = hot ? 'var(--flux-danger)' : 'var(--flux-success)';
-      patchRing(x.ring, has ? Math.min(100, tv) : (Number(hw.cpu) || 0), color,
-        has ? Math.round(tv) + '°' : (hw.cpu != null ? Math.round(Number(hw.cpu)) + '%' : '—'));
+      /* The ring always measures CPU LOAD (not temperature), so the hero
+         temperature and the ring percentage can never be conflated. */
+      const cpuPct = Math.max(0, Math.min(100, Number(hw.cpu) || 0));
+      const cpuRingTxt = hw.cpu != null ? Math.round(cpuPct) + '%' : '—';
+      const ringTip = F.fmt(F._('CPU 负载 %s'), cpuRingTxt);
+      patchRing(x.ring, cpuPct, U.ringColor(cpuPct, 60, 80), cpuRingTxt);
+      x.ring.setAttribute('title', ringTip);
+      x.ringCap.title = ringTip;
       /* <70 °C normal / 70–85 °C amber / >=85 °C red (and >90 °C red pinned at
          the top of the 20–90 °C domain); status CSS variables follow the mode. */
       const tColor = !has ? 'var(--offline-track)'
