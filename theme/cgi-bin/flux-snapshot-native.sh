@@ -260,6 +260,25 @@ MEM_CACHE=$(printf '%s' "$SYS" | jq -r '
   then ((.memory.cached // 0) + (.memory.buffered // .memory.buffers // 0))
   else empty end' 2>/dev/null)
 case "$MEM_CACHE" in ''|*[!0-9]*) MEM_CACHE="" ;; esac
+# Split memory breakdown for the Memory & Storage waffle card.  ubus system
+# info exposes free/buffered/cached separately on OpenWrt 24.10+; keep 0 when
+# a field is missing so the frontend never invents numbers.
+MEM_FREE=$(printf '%s' "$SYS" | jq -r '.memory.free // 0' 2>/dev/null)
+MEM_BUFFERED=$(printf '%s' "$SYS" | jq -r '.memory.buffered // .memory.buffers // 0' 2>/dev/null)
+MEM_CACHED=$(printf '%s' "$SYS" | jq -r '.memory.cached // 0' 2>/dev/null)
+case "$MEM_FREE" in ''|*[!0-9]*) MEM_FREE=0 ;; esac
+case "$MEM_BUFFERED" in ''|*[!0-9]*) MEM_BUFFERED=0 ;; esac
+case "$MEM_CACHED" in ''|*[!0-9]*) MEM_CACHED=0 ;; esac
+# Swap (bytes).  0 on routers without swap; the UI only shows the compact
+# Swap line when the total is > 0.
+MEM_SWAP_TOTAL=$(awk '/^SwapTotal:/ {print $2*1024}' /proc/meminfo 2>/dev/null)
+MEM_SWAP_FREE=$(awk '/^SwapFree:/ {print $2*1024}' /proc/meminfo 2>/dev/null)
+case "$MEM_SWAP_TOTAL" in ''|*[!0-9]*) MEM_SWAP_TOTAL=0 ;; esac
+case "$MEM_SWAP_FREE" in ''|*[!0-9]*) MEM_SWAP_FREE=0 ;; esac
+# Docker data-root (cheap read of the daemon config only — never runs the
+# docker CLI during polling).  Empty when Docker is not configured; used to
+# mark the existing host partition that carries the data root.
+DOCKER_ROOT=$(sed -n 's/.*"data-root"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' /etc/docker/daemon.json 2>/dev/null | head -n 1)
 MODEL=$(printf '%s' "$BOARD" | jq -r '.model // "OpenWrt Device"' 2>/dev/null)
 RELEASE=$(printf '%s' "$BOARD" | jq -r '.release.description // .release.version // ""' 2>/dev/null)
 HOSTNAME=$(printf '%s' "$BOARD" | jq -r '.hostname // "OpenWrt"' 2>/dev/null)
@@ -350,6 +369,36 @@ STORAGE=$(df -k /overlay 2>/dev/null | tail -1)
 [ -z "$STORAGE" ] && STORAGE=$(df -k / 2>/dev/null | tail -1)
 set -- $STORAGE
 ST_TOTAL=${2:-0}; ST_AVAIL=${4:-0}; ST_RS=1024
+
+# All mounted filesystems (1K blocks) for the Memory & Storage card.  The
+# frontend merges rows sharing one underlying device (e.g. /boot + /mnt/sda1).
+# Mount path -> "fstype<TAB>ro" from /proc/mounts; overlaid onto df rows so
+# the Memory & Storage card can filter pseudo filesystems and show fs types.
+MOUNT_META=$(awk '{ p=$2; gsub(/\\040/," ",p); split($4,o,","); printf "%s\t%s\t%s\n", p, $3, (o[1]=="ro"?1:0) }' /proc/mounts 2>/dev/null)
+MOUNTS_JSON=$(df -k 2>/dev/null | awk -v meta="$MOUNT_META" '
+  BEGIN {
+    n = split(meta, L, "\n");
+    for (i = 1; i <= n; i++) {
+      split(L[i], P, "\t");
+      if (P[1] != "") { FS_T[P[1]] = P[2]; RO_T[P[1]] = P[3] }
+    }
+  }
+  NR>1 && NF>=6 && $1 !~ /^(none|udev|devtmpfs)$/ {
+    fs = (($6 in FS_T) ? FS_T[$6] : "");
+    ro = (($6 in RO_T) ? RO_T[$6] : "0");
+    printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, $4, $5, $6, fs, ro
+  }' | jq -R -s '
+  split("\n") | map(select(length>0) | split("\t")) |
+  map({ device: .[0],
+        total: (.[1] | tonumber? // 0),
+        used:  (.[2] | tonumber? // 0),
+        avail: (.[3] | tonumber? // 0),
+        pct:   (.[4] | split("%") | .[0] | tonumber? // 0),
+        mount: .[5],
+        fstype: (.[6] // ""),
+        ro: ((.[7] // "0") == "1") })
+' 2>/dev/null)
+[ -z "$MOUNTS_JSON" ] && MOUNTS_JSON='[]'
 
 # conntrack
 CONN_CNT=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null); [ -z "$CONN_CNT" ] && CONN_CNT=0
@@ -1177,6 +1226,13 @@ jq -n -c \
 	--argjson memt "$MEM_TOTAL" \
 	--argjson mema "$MEM_AVAIL" \
 	--arg memcache "$MEM_CACHE" \
+	--argjson memf "$MEM_FREE" \
+	--argjson memb "$MEM_BUFFERED" \
+	--argjson memc "$MEM_CACHED" \
+	--argjson swapt "$MEM_SWAP_TOTAL" \
+	--argjson swapf "$MEM_SWAP_FREE" \
+	--arg dockerroot "$DOCKER_ROOT" \
+	--argjson mounts "$MOUNTS_JSON" \
 	--argjson st "${ST_TOTAL:-0}" \
 	--argjson sa "${ST_AVAIL:-0}" \
 	--argjson frs "$ST_RS" \
@@ -1217,6 +1273,11 @@ jq -n -c \
 		connections: { count: $cc, max: $cm },
 		memory: { total: $memt, available: $mema, free: $mema,
 		          cached: (if ($memcache|length)>0 then ($memcache|tonumber) else null end) },
+		memdetail: { total: $memt, available: $mema, free: $memf,
+		             buffered: $memb, cached: $memc,
+		             swapTotal: $swapt, swapFree: $swapf },
+		docker_root: $dockerroot,
+		mounts: $mounts,
 		storage: { btotal: $st, bavail: $sa, frsize: $frs },
 		nat: { type: $nattype, method: $natmethod, note: $natnote, public_ip: $natpublicip, cgnat: $natcgnat },
 		ports: $ports,

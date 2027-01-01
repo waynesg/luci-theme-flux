@@ -1782,3 +1782,126 @@ msgstr "信道 %s"
 
 msgid "暂无需要关注的事项"
 msgstr "暂无需要关注的事项"
+
+msgid "内存与存储"
+msgstr "内存与存储"
+
+msgid "运行内存与挂载分区"
+msgstr "运行内存与挂载分区"
+
+msgid "%d 个分区"
+msgstr "%d 个分区"
+
+msgid "总计 %s"
+msgstr "总计 %s"
+
+msgid "已用"
+msgstr "已用"
+
+msgid "缓冲"
+msgstr "缓冲"
+
+msgid "缓存"
+msgstr "缓存"
+
+msgid "可用"
+msgstr "可用"
+
+msgid "存储"
+msgstr "存储"
+
+msgid "已合并重复挂载 %s"
+msgstr "已合并重复挂载 %s"
+
+msgid "系统空间"
+msgstr "系统空间"
+
+msgid "临时空间"
+msgstr "临时空间"
+
+msgid "启动分区"
+msgstr "启动分区"
+
+msgid "覆盖分区"
+msgstr "覆盖分区"
+
+msgid "无挂载数据"
+msgstr "无挂载数据"
+
+msgid "净已用 %s · 缓冲 %s · 缓存 %s · 空闲 %s"
+msgstr "净已用 %s · 缓冲 %s · 缓存 %s · 空闲 %s"
+
+msgid "空闲"
+msgstr "空闲"
+
+msgid "底层设备 %s，已合并重复挂载 %s"
+msgstr "底层设备 %s，已合并重复挂载 %s"
+
+msgid "%d/%d 个分区"
+msgstr "%d/%d 个分区"
+
+msgid "全部存储分区"
+msgstr "全部存储分区"
+
+msgid "共 %d 个"
+msgstr "共 %d 个"
+
+msgid "另挂载于 %s"
+msgstr "另挂载于 %s"
+
+msgid "只读"
+msgstr "只读"
+
+msgid "有 %d 个未展示分区空间不足，点击查看全部"
+msgstr "有 %d 个未展示分区空间不足，点击查看全部"
+
+msgid "点击查看全部 %d 个分区"
+msgstr "点击查看全部 %d 个分区"
+
+msgid "Swap %s"
+msgstr "Swap %s"
+
+msgid "%s 剩余"
+msgstr "%s 剩余"
+
+msgid "占用 %s"
+msgstr "占用 %s"
+
+msgid "剩余 %s"
+msgstr "剩余 %s"
+
+msgid "Docker 数据盘"
+msgstr "Docker 数据盘"
+
+msgid "已过滤 %d 个系统/容器虚拟挂载"
+msgstr "已过滤 %d 个系统/容器虚拟挂载"
+
+msgid "分区 %s 已用 %s%，空间即将耗尽"
+msgstr "分区 %s 已用 %s%，空间即将耗尽"
+
+msgid "系统空间"
+msgstr "系统空间"
+
+msgid "临时空间"
+msgstr "临时空间"
+
+msgid "启动分区"
+msgstr "启动分区"
+
+msgid "覆盖分区"
+msgstr "覆盖分区"
+
+msgid "系统"
+msgstr "系统"
+
+msgid "临时"
+msgstr "临时"
+
+msgid "启动"
+msgstr "启动"
+
+msgid "覆盖"
+msgstr "覆盖"
+
+msgid "分区 %s 已用 %s%，空间偏紧"
+msgstr "分区 %s 已用 %s%，空间偏紧"

@@ -31,6 +31,10 @@
   const TEMP_WARN = 70, TEMP_CRIT = 85;
   const LAT_MS = 50, LAT_HOLD_MS = 60000;
   const CONNS_RATIO = 0.85, DISK_RATIO = 0.90;
+  /* Partition alert thresholds are PERCENT points (0-100) and share the exact
+     usedPct the Memory & Storage card paints.  DISK_RATIO above stays a 0-1
+     fraction for the legacy root-fs rule; never mix the two scales again. */
+  const STORAGE_WARN = 80, STORAGE_CRIT = 90;
   const WEAK_DBM = -80, WEAK_HOLD_MS = 300000;
 
   function cfg() {
@@ -170,6 +174,28 @@
     if (diskTotal > 0 && diskUsed / diskTotal >= DISK_RATIO)
       out.push(alert('disk-full', 'disk:full', 'critical',
         '存储已用 %s%，可能影响日志与配置保存', [num(diskUsed / diskTotal * 100)], 'hardware'));
+    /* Real non-root partitions share the card's filtered / deduped list and
+       its usedPct = used/total*100 (0-100).  < 80 stays silent, 80-89 is an
+       amber warning, >= 90 is red critical; a partition only ever carries
+       ONE of the two levels.  The value rides in the sig so a meaningful
+       change re-arms a dismissed alert, while the semantic ID stays stable.
+       Root is already covered by disk-full above. */
+    if (F.SysLoad && typeof F.SysLoad.partitions === 'function') {
+      F.SysLoad.partitions(hw).forEach(g => {
+        if (!g || g.mount === '/' || !(g.total > 0)) return;
+        const pct = g.used / g.total * 100;   /* 0-100, same as the card */
+        if (pct < STORAGE_WARN) return;
+        const key = g.mount || g.device;
+        if (pct >= STORAGE_CRIT)
+          out.push(alert('storage-critical:' + key,
+            'storage:critical:' + key + ':' + num(pct), 'critical',
+            '分区 %s 已用 %s%，空间即将耗尽', [key, num(pct)], 'hardware'));
+        else
+          out.push(alert('storage-warning:' + key,
+            'storage:warning:' + key + ':' + num(pct), 'warning',
+            '分区 %s 已用 %s%，空间偏紧', [key, num(pct)], 'hardware'));
+      });
+    }
 
     /* ---- Warning (amber) ---- */
     if (temp >= TEMP_WARN && temp < TEMP_CRIT)
@@ -274,6 +300,22 @@
         const from = Number(m[1]);
         const p = ports.filter(x => x && x.name === id.slice(10))[0];
         if (p && speedMbps(p.speed) >= from) { delete d[id]; released.push(id); }
+      } else if (id.indexOf('storage-critical:') === 0 || id.indexOf('storage-warning:') === 0) {
+        /* Autoclear once the partition recovers below its OWN threshold:
+           a 92% -> 85% drop retires a dismissed critical record so the
+           fresh warning row stands alone, and anything below 80 clears
+           both forms (full snapshot only; sub-pages pass null). */
+        if (s && s.hw && F.SysLoad && typeof F.SysLoad.partitions === 'function') {
+          const crit = id.indexOf('storage-critical:') === 0;
+          const prefix = crit ? 'storage-critical:' : 'storage-warning:';
+          const key = id.slice(prefix.length);
+          const parts = F.SysLoad.partitions(s.hw);
+          const g = parts.filter(x => x && (x.mount || x.device) === key)[0];
+          const pct = g && g.total > 0 ? g.used / g.total * 100 : -1;
+          if (pct < (crit ? STORAGE_CRIT : STORAGE_WARN)) {
+            delete d[id]; released.push(id);
+          }
+        }
       } else if (id.indexOf('port-half:') === 0) {
         const p = ports.filter(x => x && x.name === id.slice(10))[0];
         if (p && String(p.duplex || '').toLowerCase() !== 'half') {
@@ -281,6 +323,10 @@
         }
       }
     });
+    /* Mark every sustained recovery so a backend-synced acknowledgement can
+       never resurrect the retired alert on the next page load (same guard
+       the CGNAT rule uses). */
+    if (released.length) setReleased(released, true);
     return released;
   }
 

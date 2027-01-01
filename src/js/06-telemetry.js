@@ -388,12 +388,12 @@
     const dnsWrap = F.el('span', 'fl-dns-wrap'); dnsWrap.id = 'fl-dns-wrap';
     dnsRow.appendChild(dnsWrap); infoEls[F._('DNS 服务器')] = dnsWrap; rows.appendChild(dnsRow);
 
-    const v6Row = F.el('div', 'fl-info-row');
+    const v6Row = F.el('div', 'fl-info-row fl-info-row-v6');
     v6Row.appendChild(F.el('span', 'fl-info-label', 'IPv6'));
-    const v6 = F.el('button', 'fl-copy-pill fl-private-copy mono', '');
+    const v6 = F.el('button', 'fl-copy-pill fl-private-copy fl-v6-pill mono', '');
     v6.type = 'button'; v6.title = F._('点击复制');
     v6.onclick = () => F.copy(F.$('span', v6).textContent, F._('IPv6 已复制'), v6);
-    v6.appendChild(F.el('span', 'fl-private-default', ''));
+    v6.appendChild(F.el('span', 'fl-private-default fl-v6-txt', ''));
     v6.appendChild(F.icon('copy', 'fl-ico-sm fl-copy-ico'));
     v6.appendChild(F.icon('lock', 'fl-ico-sm fl-lock-ico'));
     v6Row.appendChild(v6); infoEls['IPv6'] = v6; rows.appendChild(v6Row);
@@ -710,29 +710,34 @@
     return row;
   }
 
+  /* Interface rows show ONLY the IPv4 address (if any). IPv6 addresses are
+     intentionally not part of this card — never a third line, never appended
+     to the subtitle, and never a synthetic "::" abbreviation. */
+  function ifaceAddr(i) {
+    const a = String(i.addr || '');
+    return a && !isV6Addr(a) ? a : '';
+  }
   /* Never hard-code " · " separators: every non-empty field goes through
      filter(Boolean).join(' · ') so standby / missing-IP rows like VPN0
-     render "NONE · tun0" with no trailing dot or double separator. */
-  function ifacePrefix(i) {
-    return [i.proto, i.dev].filter(Boolean).join(' · ');
-  }
-  function ifaceMeta(i) {
-    return [i.proto, i.dev, i.addr].filter(Boolean).join(' · ');
+     render "NONE · tun0" and IPv6-only rows render "DHCPV6 · pppoe-wan"
+     with no trailing dot or double separator. */
+  function ifaceSubText(i) {
+    return [i.proto, i.dev, ifaceAddr(i)].filter(Boolean).join(' · ');
   }
   function ifaceRow(i) {
-    const row = F.el('div', 'fl-iface-row');
     /* v3.9.155 — WAN / WAN6 public addresses are redacted in privacy mode.
-       Only the address span carries .fl-private; proto / dev stay legible.
-       The full unabridged address remains in title for hover + copy. */
+       Only the address span carries .fl-private*; proto / dev stay legible.
+       The full unabridged IPv4 address remains in the DOM + title for hover. */
     const isWan = /^WAN/i.test(String(i.name || ''));
+    const addr = ifaceAddr(i);
+    const row = F.el('div', 'fl-iface-row');
     const sub = F.el('span', 'fl-iface-sub mono');
-    const prefix = ifacePrefix(i);
-    const addr = F.compactAddr(i.addr);
+    const prefix = [i.proto, i.dev].filter(Boolean).join(' · ');
     const tpl = (prefix && addr) ? prefix + ' · ' : prefix;
     sub.dataset.tpl = tpl;
     if (tpl) sub.appendChild(document.createTextNode(tpl));
     if (addr) sub.appendChild(F.el('span', isWan ? 'fl-private' : '', addr));
-    sub.title = ifaceMeta(i);
+    sub.title = ifaceSubText(i);
     const left = F.add(F.el('div', 'fl-iface-left'), [
       F.el('strong', '', i.name),
       sub
@@ -743,7 +748,8 @@
   }
 
   function entryKey(e) {
-    return e.type === 'radio' ? 'radio:' + e.data.id : 'iface:' + e.data.name;
+    if (e.type === 'radio') return 'radio:' + e.data.id;
+    return 'iface:' + e.data.name;
   }
   function setPill(pill, good, text) {
     if (!pill) return;
@@ -778,8 +784,9 @@
     } else {
       const i = e.data, isWan = /^WAN/i.test(String(i.name || ''));
       const sub = el.querySelector('.fl-iface-sub');
-      const prefix = ifacePrefix(i);
-      const tpl = (prefix && F.compactAddr(i.addr)) ? prefix + ' · ' : prefix;
+      const prefix = [i.proto, i.dev].filter(Boolean).join(' · ');
+      const full = ifaceAddr(i);
+      const tpl = (prefix && full) ? prefix + ' · ' : prefix;
       if (sub) {
         if (sub.dataset.tpl !== tpl) {
           sub.dataset.tpl = tpl;
@@ -789,7 +796,7 @@
             sub.removeChild(sub.firstChild);
           }
         }
-        const txt = F.compactAddr(i.addr);
+        const txt = full;
         const addr = sub.querySelector('span');
         if (!txt) {
           if (addr) addr.remove();
@@ -799,7 +806,7 @@
         } else {
           sub.appendChild(F.el('span', isWan ? 'fl-private' : '', txt));
         }
-        sub.title = ifaceMeta(i);
+        sub.title = ifaceSubText(i);
       }
       const strong = el.querySelector('.fl-iface-left strong');
       if (strong && strong.textContent !== String(i.name || '')) strong.textContent = i.name;

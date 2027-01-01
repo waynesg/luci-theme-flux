@@ -1442,3 +1442,129 @@ msgstr ""
 
 msgid "暂无需要关注的事项"
 msgstr ""
+
+msgid "内存与存储"
+msgstr ""
+
+msgid "运行内存与挂载分区"
+msgstr ""
+
+msgid "%d 个分区"
+msgstr ""
+
+msgid "总计 %s"
+msgstr ""
+
+msgid "已用"
+msgstr ""
+
+msgid "缓冲"
+msgstr ""
+
+msgid "缓存"
+msgstr ""
+
+msgid "可用"
+msgstr ""
+
+msgid "存储"
+msgstr ""
+
+msgid "已合并重复挂载 %s"
+msgstr ""
+
+msgid "系统空间"
+msgstr ""
+
+msgid "临时空间"
+msgstr ""
+
+msgid "启动分区"
+msgstr ""
+
+msgid "覆盖分区"
+msgstr ""
+
+msgid "无挂载数据"
+msgstr ""
+
+msgid "净已用 %s · 缓冲 %s · 缓存 %s · 空闲 %s"
+msgstr ""
+
+msgid "空闲"
+msgstr ""
+
+msgid "底层设备 %s，已合并重复挂载 %s"
+msgstr ""
+
+msgid "%d/%d 个分区"
+msgstr ""
+
+msgid "全部存储分区"
+msgstr ""
+
+msgid "共 %d 个"
+msgstr ""
+
+msgid "另挂载于 %s"
+msgstr ""
+
+msgid "只读"
+msgstr ""
+
+msgid "关闭弹窗"
+msgstr ""
+
+msgid "有 %d 个未展示分区空间不足，点击查看全部"
+msgstr ""
+
+msgid "点击查看全部 %d 个分区"
+msgstr ""
+
+msgid "Swap %s"
+msgstr ""
+
+msgid "%s 剩余"
+msgstr ""
+
+msgid "占用 %s"
+msgstr ""
+
+msgid "剩余 %s"
+msgstr ""
+
+msgid "Docker 数据盘"
+msgstr ""
+
+msgid "已过滤 %d 个系统/容器虚拟挂载"
+msgstr ""
+
+msgid "分区 %s 已用 %s%，空间即将耗尽"
+msgstr ""
+
+msgid "系统空间"
+msgstr ""
+
+msgid "临时空间"
+msgstr ""
+
+msgid "启动分区"
+msgstr ""
+
+msgid "覆盖分区"
+msgstr ""
+
+msgid "系统"
+msgstr ""
+
+msgid "临时"
+msgstr ""
+
+msgid "启动"
+msgstr ""
+
+msgid "覆盖"
+msgstr ""
+
+msgid "分区 %s 已用 %s%，空间偏紧"
+msgstr ""

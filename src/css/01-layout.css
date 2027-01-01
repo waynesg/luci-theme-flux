@@ -265,7 +265,9 @@ html:not(.fl-privacy-revealed) .fl-copy-pill.fl-private-copy:not(.is-revealed):n
   /* v3.9.117: with the full-bleed gutter restored, traffic eases to ~47% and
      the two right columns grow to ~26.5% each, so `DNS 服务器`, gateway
      latency and interface IPs fit without clipping. */
-  grid-template-columns: 1.85fr 1.05fr 1.05fr;
+  /* Info column keeps enough room for the 12px +0.02em IPv6 pill (max 39
+     chars) at 1440 without truncation; traffic + interfaces absorb the ~30px. */
+  grid-template-columns: 1.78fr 1.17fr 1.05fr;
   /* Stretch all three cells to the shared row height (set by the traffic
      card with its legend/peak footer) so the panel border-left dividers run
      unbroken from the top edge down to the bottom seam. */
@@ -428,7 +430,7 @@ html[data-mode="dark"] .fl-grid-bottom > .fl-clients {
     box-sizing: border-box;
   }
   .fl-grid-telemetry {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 320px) minmax(260px, 320px);
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 360px) minmax(260px, 320px);
   }
   .fl-grid-bottom {
     grid-template-columns: 1fr;

@@ -1733,3 +1733,126 @@ msgstr "TX Power"
 
 msgid "升级完成，请刷新页面生效"
 msgstr "Upgrade complete — reload to apply"
+
+msgid "内存与存储"
+msgstr "Memory & Storage"
+
+msgid "运行内存与挂载分区"
+msgstr "RAM and mounted partitions"
+
+msgid "%d 个分区"
+msgstr "%d partitions"
+
+msgid "总计 %s"
+msgstr "Total %s"
+
+msgid "已用"
+msgstr "Used"
+
+msgid "缓冲"
+msgstr "Buffers"
+
+msgid "缓存"
+msgstr "Cache"
+
+msgid "可用"
+msgstr "Free"
+
+msgid "存储"
+msgstr "Storage"
+
+msgid "已合并重复挂载 %s"
+msgstr "Merged duplicate mounts for %s"
+
+msgid "系统空间"
+msgstr "System"
+
+msgid "临时空间"
+msgstr "Temporary"
+
+msgid "启动分区"
+msgstr "Boot"
+
+msgid "覆盖分区"
+msgstr "Overlay"
+
+msgid "无挂载数据"
+msgstr "No mount data"
+
+msgid "净已用 %s · 缓冲 %s · 缓存 %s · 空闲 %s"
+msgstr "Net used %s · Buffers %s · Cache %s · Free %s"
+
+msgid "空闲"
+msgstr "Free"
+
+msgid "底层设备 %s，已合并重复挂载 %s"
+msgstr "Underlying device %s, merged duplicate mount %s"
+
+msgid "%d/%d 个分区"
+msgstr "%d/%d partitions"
+
+msgid "全部存储分区"
+msgstr "All storage partitions"
+
+msgid "共 %d 个"
+msgstr "%d total"
+
+msgid "另挂载于 %s"
+msgstr "Also mounted at %s"
+
+msgid "只读"
+msgstr "Read-only"
+
+msgid "有 %d 个未展示分区空间不足，点击查看全部"
+msgstr "%d hidden partitions low on space · click to view all"
+
+msgid "点击查看全部 %d 个分区"
+msgstr "View all %d partitions"
+
+msgid "Swap %s"
+msgstr "Swap %s"
+
+msgid "%s 剩余"
+msgstr "%s free"
+
+msgid "占用 %s"
+msgstr "Used %s"
+
+msgid "剩余 %s"
+msgstr "Free %s"
+
+msgid "Docker 数据盘"
+msgstr "Docker data root"
+
+msgid "已过滤 %d 个系统/容器虚拟挂载"
+msgstr "Filtered %d system/container virtual mounts"
+
+msgid "分区 %s 已用 %s%，空间即将耗尽"
+msgstr "Partition %s is %s% full — almost out of space"
+
+msgid "系统空间"
+msgstr "System"
+
+msgid "临时空间"
+msgstr "Temporary"
+
+msgid "启动分区"
+msgstr "Boot"
+
+msgid "覆盖分区"
+msgstr "Overlay"
+
+msgid "系统"
+msgstr "System"
+
+msgid "临时"
+msgstr "Temp"
+
+msgid "启动"
+msgstr "Boot"
+
+msgid "覆盖"
+msgstr "Overlay"
+
+msgid "分区 %s 已用 %s%，空间偏紧"
+msgstr "Partition %s is %s% full — running low"

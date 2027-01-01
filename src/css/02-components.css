@@ -774,8 +774,8 @@ html[data-mode="dark"] .fl-dns-pill:hover, html[data-mode="dark"] .fl-copy-pill:
 .fl-iface-left strong { font-size: 13px; font-weight: 650; line-height: 1.3; }
 /* No narrow fixed max-width: the subtitle takes the full width the 29%
    column allows, so IPv4 addresses like 192.0.2.1/24 and 198.51.100.24
-   stay whole. Long IPv6 is compacted in JS (F.compactAddr); the full value
-   remains in the title tooltip. */
+   stay whole. IPv6 addresses are intentionally not shown on these rows
+   (only the IPv4 address is appended to the proto · device subtitle). */
 .fl-iface-sub {
   display: block; max-width: 100%;
   font-size: 11.5px; color: var(--faint); line-height: 1.3; margin-top: 2px;
@@ -1391,12 +1391,13 @@ html[data-mode="dark"] .fl-footer-brand:hover { color: #94a3b8; }
   --port-scale: 1;
   --port-icon-scale: clamp(.82, var(--port-scale), 1.22);
   --port-gap: 14px;
-  position: relative; flex: 0 0 auto; align-self: stretch; min-width: 0;
+  position: relative; flex: 1 1 auto; align-self: stretch; min-width: 0;
   display: flex; flex-direction: column; justify-content: center;
   gap: var(--port-gap);
-  /* Auto top margin + the footer's auto bottom margin centre the whole
-     array+summary block under the header, keeping the 16px gap exact. */
-  margin: auto 0 0;
+  /* Flexible body takes all space between the pinned header and the pinned
+     footer summary, keeping the RJ45 array vertically centred even when the
+     peer Memory & Storage card has a slightly different natural height. */
+  margin: 0;
 }
 /* 1-2 ports: cap the array at 72% and centre it so the shared topology
    busbar never stretches across the whole card.  The summary footer stays
@@ -1588,7 +1589,7 @@ html[data-mode="dark"] .fl-bus-flow-h {
    hollow grey) echoing the RJ45 rate capsules; right = live throughput. */
 .fl-port-summary {
   flex: none; min-width: 0;
-  margin-top: 16px; margin-bottom: auto; padding-top: 10px;
+  margin-top: 16px; margin-bottom: 0; padding-top: 10px;
   border-top: 1px solid var(--hw-foot-line, rgba(148, 163, 184, .12));
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   font-size: 11px; line-height: 1.35; color: var(--crystal-sub);

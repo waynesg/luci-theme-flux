@@ -3,7 +3,7 @@
   'use strict';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
-  let portsEl, metaEl, sig = '', rowsMeta = [], tipEl = null, lastSnapshot = null;
+  let portsEl, metaEl, msBadgeEl, sig = '', rowsMeta = [], tipEl = null, lastSnapshot = null;
   let sumUpEl, sumDownEl, sumCapEl;
   let ro = null;
 
@@ -15,6 +15,36 @@
     return wrap;
   }
 
+  /* Lightweight inline chip/RAM line icon + single-line header for the
+     Memory & Storage cell, matching the physical-ports header baseline.
+     Icon colour follows the live theme accent (see 06b-sysload.css). */
+  function msHeader() {
+    const wrap = F.el('div', 'fl-hw-card-head fl-ms-head');
+    const line = F.el('div', 'fl-hw-card-title fl-ms-title-line');
+    const ico = document.createElementNS(SVG_NS, 'svg');
+    ico.setAttribute('class', 'fl-ms-head-ico');
+    ico.setAttribute('viewBox', '0 0 16 16');
+    ico.setAttribute('width', '16');
+    ico.setAttribute('height', '16');
+    ico.setAttribute('fill', 'none');
+    ico.setAttribute('stroke', 'currentColor');
+    ico.setAttribute('stroke-width', '1.3');
+    ico.setAttribute('stroke-linecap', 'round');
+    ico.setAttribute('stroke-linejoin', 'round');
+    ico.setAttribute('aria-hidden', 'true');
+    ico.innerHTML = '<rect x="3" y="3" width="10" height="10" rx="1.6"/>' +
+      '<rect x="6" y="6" width="4" height="4" rx=".6"/>' +
+      '<path d="M5.5 1.5V3 M8 1.5V3 M10.5 1.5V3 M5.5 13V14.5 M8 13V14.5 M10.5 13V14.5 ' +
+      'M1.5 5.5H3 M1.5 8H3 M1.5 10.5H3 M13 5.5H14.5 M13 8H14.5 M13 10.5H14.5"/>';
+    line.appendChild(ico);
+    line.appendChild(F.el('strong', '', F._('内存与存储')));
+    wrap.appendChild(line);
+    /* Host slot: SysLoad paints a static pill (<=3) or a clickable 3/N
+       button here on every snapshot, so the header never needs a reload. */
+    msBadgeEl = F.el('span', 'fl-ms-badge-slot');
+    wrap.appendChild(msBadgeEl);
+    return wrap;
+  }
   function hardwarePanel() {
     /* Two peer, standalone cards — no outer panel wrapper and no aggregate
        title row.  They sit at the exact same hierarchy as the telemetry cards
@@ -31,12 +61,10 @@
     portsCard.appendChild(linkSummary());
     split.appendChild(portsCard);
 
-    /* System-load area is self-contained (08b-sysload.js owns markup + live
-       updates).  Both cards share the exact same top and bottom edge. */
+    /* Memory & Storage area is self-contained (08b-sysload.js owns markup
+       + live updates).  Both cards share the exact same top and bottom edge. */
     const loadCard = F.el('div', 'fl-hw-minimal-card fl-hw-load-card');
-    const loadHead = F.el('div', 'fl-hw-card-head');
-    loadHead.appendChild(hwTitle('cpu', F._('系统负载')));
-    loadCard.appendChild(loadHead);
+    loadCard.appendChild(msHeader());
     loadCard.appendChild(F.SysLoad.create());
     split.appendChild(loadCard);
 
@@ -427,7 +455,10 @@
   function update() {
     const s = F.snapshot(); if (!s) return;
     updatePorts(s);
-    if (F.SysLoad) F.SysLoad.update(s);
+    if (F.SysLoad) {
+      F.SysLoad.update(s);
+      F.SysLoad.syncBadge(msBadgeEl);
+    }
   }
 
   F.initHardware = function (mount) {

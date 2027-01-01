@@ -88,3 +88,56 @@
   font-family: var(--font-readable-mono) !important;
   font-variant-numeric: tabular-nums !important;
 }
+
+/* ---- 4. IPv6 full-address pill (上网信息) -----------------------------
+   A 128-bit IPv6 address is up to 39 characters.  The pill is rendered
+   VERBATIM from the payload — never a synthetic "first2::last" form.
+   The pill hugs its content (fit-content, no flex-grow) and sits flush
+   against the row's right edge via space-between, exactly like the DNS
+   pills above; the copy icon follows the address with an 8px gap instead
+   of being pushed to the far edge.  The address uses a normal-width
+   grotesque (no condensed face, no negative tracking) at 12px with
+   +0.02em letter-spacing so hex digits and colons read as distinct
+   glyphs; the desktop telemetry grid gives the info column enough room
+   for the full 39-char address at 1440/1680.  Narrower columns ellipsize
+   naturally (the full address stays in title + on the copy button). */
+#flux-dashboard .fl-info .fl-info-row.fl-info-row-v6 {
+  justify-content: space-between;
+  gap: 12px;
+}
+#flux-dashboard .fl-info .fl-info-row.fl-info-row-v6 > .fl-info-label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+#flux-dashboard .fl-info .fl-copy-pill.fl-v6-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex: 0 1 auto;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border-radius: 6px;
+  line-height: 1.45;
+  overflow: hidden;
+}
+#flux-dashboard .fl-info .fl-copy-pill.fl-v6-pill svg {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+}
+#flux-dashboard .fl-info .fl-copy-pill.fl-v6-pill > span.fl-v6-txt {
+  font-family: Arial, "Helvetica Neue", Helvetica, "Liberation Sans", "Nimbus Sans", Roboto, sans-serif !important;
+  font-size: 12px !important;
+  letter-spacing: 0.02em !important;
+  font-variant-numeric: tabular-nums !important;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

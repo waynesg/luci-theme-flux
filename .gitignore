@@ -51,3 +51,8 @@ docs/*
 !docs/screenshots/
 deploy-login.sh
 scripts/30_luci-theme-flux
+
+# Local-only analysis helpers — dev machine only, never shipped.
+src/css/10b-analysis.css
+theme/root/etc/init.d/flux_analysis
+theme/root/usr/bin/flux-analysis-sampler

@@ -434,6 +434,13 @@
     flex: 0 0 auto !important; white-space: nowrap !important;
     overflow: visible !important; text-overflow: clip !important;
   }
+  /* IPv6 row keeps its 12px label gap; the pill hugs its content and stays
+     flush right, ellipsising only when the address cannot fit the row. */
+  .fl-info-row.fl-info-row-v6 { gap: 12px !important; }
+  .fl-info-row.fl-info-row-v6 > .fl-copy-pill.fl-v6-pill {
+    flex: 0 1 auto !important; width: fit-content !important;
+    min-width: 0 !important; max-width: 100% !important;
+  }
 
   /* ---- 5. Client list: headerless compact two-line row cards ---------
      DOM order is [dev, mac, access, rx, tx, total, uptime]; the mac +

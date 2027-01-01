@@ -130,6 +130,7 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
   | ($s.latest_rate // {}) as $rate
   | ($s.connections // {}) as $conns
   | ($s.memory // {}) as $mem
+  | ($s.memdetail // {}) as $memd
   | ($s.storage // {}) as $st
   | ($s.nat // {}) as $nat
   | ($s.settings // {}) as $set
@@ -240,6 +241,21 @@ printf '%s' "$SNAP" | jq -c --argjson now "$NOW" --argjson wireless "$_WIRELESS"
         # null when ubus system info omits cached/buffered:
         # the UI then renders ONLY the used segment, never a fabricated cache.
         memCached: (if ($mem.cached // null) == null then null else (($mem.cached | num) / 1048576) end),
+        memDetail: {
+          total: ($memd.total // $mem.total // 0 | num),
+          available: ($memd.available // $mem.available // 0 | num),
+          free: ($memd.free // $mem.available // 0 | num),
+          buffered: ($memd.buffered // 0 | num),
+          cached: ($memd.cached // 0 | num),
+          swapTotal: ($memd.swapTotal // 0 | num),
+          swapFree: ($memd.swapFree // 0 | num)
+        },
+        dockerRoot: ($s.docker_root // ""),
+        mounts: [ ($s.mounts // [])[] |
+          { device: (.device // ""), mount: (.mount // ""),
+            total: (.total // 0 | num), used: (.used // 0 | num),
+            avail: (.avail // 0 | num), pct: (.pct // 0 | num),
+            fstype: (.fstype // ""), ro: (.ro // false) } ],
         diskUsed: ((((($st.btotal // 0) - ($st.bavail // 0)) * ($st.frsize // 1024) / 1073741824) * 10) | round / 10),
         diskTotal: ((((($st.btotal // 0) * ($st.frsize // 1024) / 1073741824) * 10) | round / 10)),
         temp: (if ($s.temperature // null) == null then -1 else ($s.temperature | tonumber? // -1) end),

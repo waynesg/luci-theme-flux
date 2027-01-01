@@ -30,7 +30,45 @@ const FLUX_I18N_EN = {
   '有线 · %s Mbps': 'Wired · %s Mbps',
   '信道 %s': 'channel %s',
   '协商 %s Mbps': 'negotiated %s Mbps',
-  '暂无需要关注的事项': 'All caught up'
+  '暂无需要关注的事项': 'All caught up',
+  '内存与存储': 'Memory & Storage',
+  '运行内存与挂载分区': 'RAM and mounted partitions',
+  '%d 个分区': '%d partitions',
+  '总计 %s': 'Total %s',
+  '已用': 'Used',
+  '缓冲': 'Buffers',
+  '缓存': 'Cache',
+  '可用': 'Free',
+  '存储': 'Storage',
+  '已合并重复挂载 %s': 'Merged duplicate mounts for %s',
+  '系统空间': 'System',
+  '临时空间': 'Temporary',
+  '启动分区': 'Boot',
+  '覆盖分区': 'Overlay',
+  '系统': 'System',
+  '临时': 'Temp',
+  '启动': 'Boot',
+  '覆盖': 'Overlay',
+  '无挂载数据': 'No mount data',
+  '净已用 %s · 缓冲 %s · 缓存 %s · 空闲 %s': 'Net used %s · Buffers %s · Cache %s · Free %s',
+  '空闲': 'Free',
+  '底层设备 %s，已合并重复挂载 %s': 'Underlying device %s, merged duplicate mount %s',
+  '%d/%d 个分区': '%d/%d partitions',
+  '全部存储分区': 'All storage partitions',
+  '共 %d 个': '%d total',
+  '另挂载于 %s': 'Also mounted at %s',
+  '只读': 'Read-only',
+  '关闭弹窗': 'Close dialog',
+  '有 %d 个未展示分区空间不足，点击查看全部': '%d hidden partitions low on space · click to view all',
+  '点击查看全部 %d 个分区': 'View all %d partitions',
+  'Swap %s': 'Swap %s',
+  '%s 剩余': '%s free',
+  '占用 %s': 'Used %s',
+  '剩余 %s': 'Free %s',
+  'Docker 数据盘': 'Docker data root',
+  '已过滤 %d 个系统/容器虚拟挂载': 'Filtered %d system/container virtual mounts',
+  '分区 %s 已用 %s%，空间即将耗尽': 'Partition %s is %s% full — almost out of space',
+  '分区 %s 已用 %s%，空间偏紧': 'Partition %s is %s% full — running low'
 };
 window.Flux._ = function (s) {
   const t = (typeof window._ === 'function') ? window._(s) : s;
@@ -138,28 +176,11 @@ window.Flux.accentContrast = function (hex) {
     return w.assoc[String(mac).toLowerCase()] || null;
   };
 
-  /* Compact a long IPv6 address to "first2::last/prefix" (e.g.
-     2001:db8:1111:2222:3333:4444:5555:991d/64 -> 2001:db8::991d/64)
-     so interface subtitles stay on one line. IPv4 / already-short values
-     are returned untouched. Callers keep the full address in title. */
-  F.compactAddr = function (addr) {
-    if (!addr || typeof addr !== 'string') return addr;
-    const slash = addr.indexOf('/');
-    const body = slash >= 0 ? addr.slice(0, slash) : addr;
-    const mask = slash >= 0 ? addr.slice(slash) : '';
-    if (body.indexOf(':') < 0) return addr; // IPv4
-    let head, tail;
-    const parts = body.split('::');
-    if (parts.length === 2 && parts[0] && parts[1]) {
-      head = parts[0].split(':').filter(Boolean);
-      tail = parts[1].split(':').filter(Boolean);
-    } else {
-      const g = body.split(':').filter(Boolean);
-      head = g; tail = g;
-    }
-    const short = head.slice(0, 2).join(':') + '::' + (tail.slice(-1)[0] || '') + mask;
-    return short.length < body.length + mask.length ? short : addr;
-  };
+  /* IPv6 addresses are ALWAYS rendered in full from the interface payload.
+     Never shorten an address with a synthetic "first2::last" form: "::" may
+     only stand for real all-zero groups, so a fake "::" misrepresents the
+     real address.  Long addresses ellipsize visually in CSS (with the full
+     value in title and on the copy button) instead of rewriting the text. */
 
   /* inline SVG icon set (stroke based, 24x24 viewBox) */
   const P = {

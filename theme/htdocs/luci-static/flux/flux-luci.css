@@ -1785,7 +1785,7 @@ body.flux-luci .fl-client-search-clear {
 /* ============================================================
    v3.9.123 — EDGE-TO-EDGE SQUARE CONSOLE
    ------------------------------------------------------------
-   Upper row traffic/info/interfaces = 1.85fr : 1.05fr : 1.05fr.
+   Upper row traffic/info/interfaces = 1.78fr : 1.17fr : 1.05fr.
    Lower row clients/hardware        = 1.85fr : 1fr.
    The console spans from the sidebar divider to the viewport's right
    edge: zero horizontal padding/margin, all four corners square, no
@@ -1812,7 +1812,7 @@ html:not([data-mode="dark"]) body.flux-luci .fl-dashboard-core {
   background: #ffffff !important;
 }
 body.flux-luci .fl-grid-telemetry {
-  grid-template-columns: 1.85fr 1.05fr 1.05fr !important;
+  grid-template-columns: 1.78fr 1.17fr 1.05fr !important;
 }
 /* Keep every 上网信息 label unbroken (DNS 服务器 / 网关延迟 / IPv6 …). */
 body.flux-luci .fl-info-label { white-space: nowrap !important; }
@@ -2000,6 +2000,304 @@ body.flux-luci .fl-dashboard-core .fl-hw-card-meta {
   font-size: 10px !important; font-weight: 600 !important; color: var(--cs-green) !important;
   flex: 0 0 auto !important; flex-shrink: 0 !important;
 }
+/* ---- Memory & Storage (plan A: single waffle + thin storage tiles) ------ */
+body.flux-luci .fl-dashboard-core .fl-hw-load-card {
+  padding-bottom: 14px !important;
+  container-type: inline-size !important; container-name: mscard !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-head {
+  height: 24px !important; min-height: 24px !important; flex: 0 0 24px !important;
+  margin: 0 0 7px 0 !important; align-items: center !important;
+  position: relative !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-head::after {
+  content: '' !important; position: absolute !important;
+  left: 0 !important; right: 0 !important; bottom: -4px !important;
+  height: 1px !important; background: var(--ms-divider) !important;
+  pointer-events: none !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-title-line {
+  display: inline-flex !important; align-items: center !important;
+  gap: 6px !important; height: 16px !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-title-line strong {
+  font-size: 14.5px !important; font-weight: 650 !important;
+  color: var(--text-primary) !important; line-height: 1 !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-head-ico {
+  display: block !important; width: 16px !important; height: 16px !important;
+  flex: none !important; color: var(--ms-head-ico) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-badge-slot {
+  display: inline-flex !important; align-items: center !important; flex: none !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-part-pill {
+  display: inline-flex !important; align-items: center !important; flex: none !important;
+  padding: 1px 7px !important; border-radius: 999px !important;
+  background: var(--ms-pill-bg) !important; color: var(--ms-pill-fg) !important;
+  font-size: 10px !important; font-weight: 600 !important; line-height: 14px !important;
+  white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-part-pill.is-btn {
+  border: 0 !important; cursor: pointer !important; font-family: inherit !important;
+  gap: 3px !important; transition: background-color .15s ease, color .15s ease !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-part-pill.is-btn:hover {
+  background: color-mix(in srgb, var(--ms-pill-fg) 12%, var(--ms-pill-bg)) !important;
+  color: var(--text-primary) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-part-pill.is-btn[data-alert="warn"] {
+  background: color-mix(in srgb, var(--ms-warn) 16%, var(--ms-pill-bg)) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-part-pill.is-btn[data-alert="alert"] {
+  background: color-mix(in srgb, var(--ms-danger) 15%, var(--ms-pill-bg)) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pill-dot {
+  display: block !important; width: 5px !important; height: 5px !important;
+  border-radius: 50% !important; flex: none !important;
+  background: var(--ms-warn) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-part-pill.is-btn[data-alert="alert"] .fl-ms-pill-dot {
+  background: var(--ms-danger) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pill-chev {
+  display: block !important; width: 8px !important; height: 8px !important;
+  flex: none !important; opacity: .75 !important;
+}
+/* section headers */
+body.flux-luci .fl-dashboard-core .fl-ms-mem,
+body.flux-luci .fl-dashboard-core .fl-ms-storage {
+  display: flex !important; flex-direction: column !important; min-width: 0 !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-storage { gap: 2px !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-sec-head {
+  display: flex !important; align-items: center !important;
+  justify-content: space-between !important; gap: 8px !important;
+  height: 16px !important; min-width: 0 !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-sec-left {
+  display: inline-flex !important; align-items: center !important;
+  gap: 6px !important; min-width: 0 !important; flex: none !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-sec-meta {
+  display: inline-flex !important; align-items: center !important;
+  justify-content: flex-end !important; gap: 8px !important;
+  min-width: 0 !important; flex: 0 1 auto !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-swap {
+  font-size: 10px !important; line-height: 1 !important; color: var(--ms-sub) !important;
+  white-space: nowrap !important; flex: none !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-sec-title {
+  font-size: 12px !important; font-weight: 650 !important;
+  color: var(--text-primary) !important; line-height: 1 !important;
+  white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pct-pill {
+  display: inline-flex !important; align-items: center !important; flex: none !important;
+  padding: 1px 6px !important; border-radius: 999px !important;
+  background: var(--ms-pct-bg) !important; color: var(--ms-pct-fg) !important;
+  font-size: 10px !important; font-weight: 700 !important; line-height: 13px !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-sec-right {
+  font-size: 11px !important; line-height: 1 !important; color: var(--ms-sub) !important;
+  white-space: nowrap !important; overflow: hidden !important;
+  text-overflow: ellipsis !important; min-width: 0 !important;
+}
+/* memory waffle + 2x2 metrics */
+body.flux-luci .fl-dashboard-core .fl-ms-membody {
+  display: flex !important; flex-direction: row !important; align-items: center !important;
+  gap: 16px !important; width: 100% !important; min-width: 0 !important;
+  margin-top: 3px !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-waffle {
+  display: grid !important;
+  grid-template-rows: repeat(5, 9px) !important;
+  grid-template-columns: repeat(20, 9px) !important;
+  grid-auto-flow: column !important;
+  gap: 2.5px !important; flex: 0 0 auto !important; min-width: 0 !important;
+  margin: 0 !important; padding: 6px !important; border-radius: 8px !important;
+  background: var(--ms-well-bg) !important; border: 1px solid var(--ms-well-border) !important;
+  box-sizing: border-box !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-cell {
+  display: block !important;
+  width: 9px !important; height: 9px !important; border-radius: 2px !important;
+  background: var(--ms-idle) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-cell.is-used { background: var(--ms-ink) !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-cell.is-buf { background: var(--ms-violet) !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-cell.is-cache { background: var(--ms-cache) !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-cell.is-free { background: var(--ms-idle) !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-metrics {
+  display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(2, auto) !important;
+  flex: 1 1 auto !important; min-width: 0 !important; width: 100% !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-metric {
+  display: flex !important; flex-direction: column !important;
+  justify-content: center !important; gap: 2px !important;
+  min-width: 0 !important; padding: 3px 8px !important; white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-metric:nth-child(odd) {
+  border-right: 1px solid var(--ms-divider) !important; padding-left: 0 !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-metric:nth-child(even) { padding-right: 0 !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-metric:nth-child(-n+2) {
+  border-bottom: 1px solid var(--ms-divider) !important; padding-bottom: 2px !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-metric:nth-child(n+3) { padding-top: 3px !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-metric-line {
+  display: inline-flex !important; align-items: center !important;
+  gap: 4px !important; height: 12px !important; flex: none !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-dot {
+  display: block !important; width: 5px !important; height: 5px !important;
+  border-radius: 50% !important; flex: none !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-dot.is-used { background: var(--ms-ink) !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-dot.is-buf { background: var(--ms-violet) !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-dot.is-cache { background: var(--ms-cache) !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-dot.is-free { background: var(--ms-dot-free) !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-metric-label {
+  font-size: 10.5px !important; line-height: 1 !important; color: var(--ms-sub) !important;
+  white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-metric-row {
+  display: flex !important; align-items: baseline !important; gap: 4px !important;
+  height: 14px !important; min-width: 0 !important; white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-metric-val {
+  display: block !important; min-width: 0 !important;
+  font-size: 11.5px !important; font-weight: 650 !important; line-height: 14px !important;
+  color: var(--text-primary) !important; white-space: nowrap !important;
+  overflow: hidden !important; text-overflow: ellipsis !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-metric-pct {
+  flex: none !important; font-style: normal !important;
+  font-size: 10px !important; line-height: 14px !important; color: var(--ms-sub) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-divider {
+  height: 1px !important; flex: 0 0 1px !important;
+  background: var(--ms-divider) !important; margin: 4px 0 !important;
+}
+/* plan-A storage tiles */
+body.flux-luci .fl-dashboard-core .fl-ms-part-grid {
+  display: grid !important;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)) !important;
+  gap: 9px !important; min-width: 0 !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-tile {
+  position: relative !important; box-sizing: border-box !important; min-width: 0 !important;
+  background: var(--ms-well-bg) !important;
+  border: 1px solid var(--ms-well-border) !important;
+  border-radius: 9px !important;
+  container: mstile / inline-size !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-partcard { padding: 9px 10px 11px !important; }
+body.flux-luci .fl-dashboard-core .fl-ms-pc-head {
+  display: flex !important; align-items: center !important;
+  justify-content: space-between !important; gap: 4px !important;
+  height: 15px !important; min-width: 0 !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-left {
+  display: inline-flex !important; align-items: baseline !important;
+  gap: 5px !important; flex: 0 1 auto !important;
+  min-width: 0 !important; height: 15px !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-name {
+  flex: none !important; font-size: 11px !important; font-weight: 650 !important;
+  line-height: 15px !important; color: var(--text-primary) !important;
+  white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-path {
+  flex: 0 1 auto !important; min-width: 0 !important;
+  overflow: hidden !important; text-overflow: ellipsis !important;
+  font-size: 10px !important; line-height: 15px !important;
+  color: var(--ms-sub) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-pct {
+  display: inline-flex !important; align-items: center !important; flex: none !important;
+  padding: 1px 6px !important; border-radius: 999px !important;
+  background: var(--ms-pct-bg) !important; color: var(--ms-pct-fg) !important;
+  font-size: 10px !important; font-weight: 700 !important; line-height: 13px !important;
+  white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-main {
+  display: flex !important; align-items: baseline !important; gap: 3px !important;
+  height: 19px !important; margin-top: 3px !important; min-width: 0 !important;
+  white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-free {
+  font-size: 17px !important; font-weight: 700 !important; line-height: 19px !important;
+  color: var(--text-primary) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-unit {
+  font-size: 11px !important; line-height: 19px !important;
+  color: var(--ms-sub) !important; white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-foot {
+  display: flex !important; align-items: center !important; gap: 4px !important;
+  height: 13px !important; margin-top: 2px !important; min-width: 0 !important;
+  white-space: nowrap !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-pc-cap {
+  flex: 0 1 auto !important; min-width: 0 !important;
+  overflow: hidden !important; text-overflow: ellipsis !important;
+  font-size: 10.5px !important; line-height: 13px !important; color: var(--ms-sub) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-bar {
+  position: absolute !important; left: 10px !important; right: 10px !important;
+  bottom: 6px !important; height: 2px !important; border-radius: 999px !important;
+  overflow: hidden !important; background: var(--ms-idle) !important;
+  pointer-events: none !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-fill {
+  display: block !important; height: 100% !important; min-width: 0 !important;
+  border-radius: 999px !important; background: var(--ms-ink) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-tile[data-sev="warn"] .fl-ms-fill {
+  background: var(--ms-warn) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-tile[data-sev="alert"] .fl-ms-fill {
+  background: var(--ms-danger) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-tile[data-sev="warn"] .fl-ms-pc-pct {
+  background: var(--ms-warn-soft) !important; color: var(--ms-warn) !important;
+}
+body.flux-luci .fl-dashboard-core .fl-ms-tile[data-sev="alert"] .fl-ms-pc-pct {
+  background: var(--ms-danger-soft) !important; color: var(--ms-danger) !important;
+}
+@container mstile (max-width: 169px) {
+  body.flux-luci .fl-dashboard-core .fl-ms-pc-path { display: none !important; }
+}
+@container mstile (max-width: 102px) {
+  body.flux-luci .fl-dashboard-core .fl-ms-pc-free { font-size: 15px !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-pc-unit { font-size: 10px !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-pc-cap { font-size: 9px !important; }
+}
+@container mscard (max-width: 500px) {
+  body.flux-luci .fl-dashboard-core .fl-ms-membody { gap: 10px !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-metric { padding: 3px 6px !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-metric:nth-child(odd) { padding-left: 0 !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-metric:nth-child(even) { padding-right: 0 !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-metric-label { font-size: 10px !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-metric-val { font-size: 11px !important; }
+}
+@container mscard (max-width: 430px) {
+  body.flux-luci .fl-dashboard-core .fl-ms-membody {
+    flex-direction: column !important; align-items: stretch !important; gap: 8px !important;
+  }
+  body.flux-luci .fl-dashboard-core .fl-ms-waffle { align-self: flex-start !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-metrics { width: 100% !important; }
+}
+@media (max-width: 640px) {
+  body.flux-luci .fl-dashboard-core .fl-ms-membody { gap: 8px !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-divider { margin: 4px 0 !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-part-grid { gap: 7px !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-partcard { padding: 9px 7px 11px !important; }
+  body.flux-luci .fl-dashboard-core .fl-ms-partcard > .fl-ms-bar { left: 7px !important; right: 7px !important; }
+}
 /* Middle row equal-height lock: stretch all three cells to the row height
    set by the traffic card (including its upload sub-scale + legend footer),
    so both border-left dividers run continuously down to the bottom seam
@@ -2045,6 +2343,51 @@ body.flux-luci .fl-iface-rows[data-scroll="1"] .fl-iface-row { flex: 0 0 auto !i
 body.flux-luci .fl-iface-left { gap: 0 !important; }
 body.flux-luci .fl-iface-left strong { line-height: 1.3 !important; }
 body.flux-luci .fl-iface-sub { line-height: 1.3 !important; margin-top: 2px !important; }
+/* 上网信息 IPv6 row: 12px label gap + space-between; the pill hugs its
+   content (fit-content) and stays flush right like the DNS pills above;
+   the copy icon follows the address with an 8px gap.  Normal-width
+   Arial at 12px with +0.02em tracking keeps hex digits and colons clear;
+   the info column is widened slightly on desktop so the full 39-char
+   address expands the pill naturally at 1440/1680. */
+body.flux-luci .fl-info-row.fl-info-row-v6 {
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+body.flux-luci .fl-info-row.fl-info-row-v6 > .fl-info-label {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+body.flux-luci .fl-copy-pill.fl-v6-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  flex: 0 1 auto !important;
+  width: fit-content !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 4px 10px !important;
+  border-radius: 6px !important;
+  line-height: 1.45 !important;
+  overflow: hidden !important;
+}
+body.flux-luci .fl-copy-pill.fl-v6-pill svg {
+  flex: 0 0 auto !important;
+  width: 12px !important; height: 12px !important;
+}
+body.flux-luci .fl-copy-pill.fl-v6-pill > span {
+  font-family: Arial, "Helvetica Neue", Helvetica, "Liberation Sans", "Nimbus Sans", Roboto, sans-serif !important;
+  font-size: 12px !important;
+  letter-spacing: 0.02em !important;
+  font-variant-numeric: tabular-nums !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
 /* v3.9.146 — scheme B: wireless radios rendered as interface rows.
    Mirror the source styles with body.flux-luci + !important so the router's
    override layer paints them identically to logical interface rows. */
@@ -2402,6 +2745,13 @@ body.flux-luci .fl-panel-title > span:not([class]) { min-width: 0; overflow: hid
   body.flux-luci .fl-iface-row > .fl-pill {
     flex: 0 0 auto !important; white-space: nowrap !important;
     overflow: visible !important; text-overflow: clip !important;
+  }
+  /* IPv6 row keeps its 12px label gap; the pill hugs its content and stays
+     flush right on phones too. */
+  body.flux-luci .fl-info-row.fl-info-row-v6 { gap: 12px !important; }
+  body.flux-luci .fl-info-row.fl-info-row-v6 > .fl-copy-pill.fl-v6-pill {
+    flex: 0 1 auto !important; width: fit-content !important;
+    min-width: 0 !important; max-width: 100% !important;
   }
 
   /* Client list: flow layout + headerless two-line cards. */
@@ -2962,9 +3312,10 @@ html[data-mode="dark"] body.flux-luci .cbi-modal {
     flex: 1 1 0 !important;
     min-width: 0 !important;
   }
-  /* Middle row: traffic curve takes all remaining width, info columns 260-320. */
+  /* Middle row: traffic curve takes all remaining width; info column keeps
+     room for the full 12px +0.02em IPv6 pill (39 chars), interfaces stay 320. */
   body.flux-luci[data-page="admin-dashboard"] .fl-grid-telemetry {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 320px) minmax(260px, 320px) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 360px) minmax(260px, 320px) !important;
   }
   body.flux-luci[data-page="admin-dashboard"] .fl-grid-bottom {
     grid-template-columns: 1fr !important;
