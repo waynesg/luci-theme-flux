@@ -48,39 +48,117 @@ jobs:
       - name: Generate package tree from sources
         run: node build.js
 
-      - name: Download matching SDK
-        id: sdk
+      - name: Resolve SDK source (mirror speed test + checksum)
+        id: resolve
+        env:
+          SDK_BASE: ${{ matrix.sdk }}
         shell: bash
         run: |
           set -euo pipefail
-          url="${{ matrix.sdk }}"
-          tarball="$(curl -fsSL "$url" \
-            | grep -oE 'openwrt-sdk-[^"<>]*\.Linux-x86_64\.tar\.zst' \
-            | sort -u | tail -n1)"
-          if [ -z "$tarball" ]; then
-            echo "::error::No SDK tarball matched at $url"
+          # downloads.openwrt.org has degraded to tens of KB/s from GitHub
+          # runners (curl 18 mid-stream). Probe education-network mirrors,
+          # keep whichever serves a 2MB range fastest, and read sha256sums
+          # from the winner so the cache key below stays integrity-safe.
+          rel="${SDK_BASE#*openwrt/}"
+          candidates=(
+            "$SDK_BASE"
+            "https://mirrors.ustc.edu.cn/openwrt/$rel"
+            "https://mirrors.tuna.tsinghua.edu.cn/openwrt/$rel"
+            "https://mirror.nju.edu.cn/openwrt/$rel"
+            "https://mirrors.bfsu.edu.cn/openwrt/$rel"
+          )
+          tarball=""
+          for c in "${candidates[@]}"; do
+            tarball="$(curl -fsSL --max-time 30 "$c" 2>/dev/null \
+              | grep -oE 'openwrt-sdk-[^"<>]*\.Linux-x86_64\.tar\.zst' \
+              | sort -u | tail -n1)" && tarball="${tarball:-}" || tarball=""
+            if [ -n "$tarball" ]; then echo "Listing OK: $c"; break; fi
+          done
+          [ -n "$tarball" ] || { echo "::error::No SDK tarball matched at any known mirror"; exit 1; }
+          echo "SDK tarball: $tarball"
+
+          best_url="$SDK_BASE"; best_speed=0
+          for c in "${candidates[@]}"; do
+            speed=$(curl -fL -r 0-2097151 --max-time 20 -o /dev/null \
+              -w '%{speed_download}' "$c$tarball" 2>/dev/null || echo 0)
+            speed="${speed%%.*}"
+            echo "Probe $c -> ${speed:-0} B/s"
+            [ "${speed:-0}" -gt "$best_speed" ] && { best_speed="$speed"; best_url="$c"; }
+          done
+          echo "Chosen mirror: $best_url (${best_speed} B/s on 2MB probe)"
+
+          hash=""
+          for c in "$best_url" "$SDK_BASE"; do
+            hash="$(curl -fsSL --max-time 30 "$c/sha256sums" 2>/dev/null \
+              | grep " $tarball"'$' | awk '{print $1}' || true)"
+            [ -n "$hash" ] && break
+          done
+          echo "sha256: ${hash:-unavailable (checksum verification skipped)}"
+          if [ -n "$hash" ]; then
+            key="sdk-${{ matrix.label }}-$tarball-$hash"
+          else
+            # No checksum available => don't trust any cached tarball; force a
+            # fresh download by making the key unique to this run.
+            key="sdk-${{ matrix.label }}-$tarball-run-${{ github.run_id }}-${{ github.run_attempt }}"
+          fi
+          {
+            echo "tarball=$tarball"
+            echo "mirror=$best_url"
+            echo "hash=$hash"
+            echo "cachekey=$key"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached SDK
+        id: sdkcache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/sdk.tar.zst
+          key: ${{ steps.resolve.outputs.cachekey }}
+
+      - name: Download SDK (resume + mirror fallback)
+        if: steps.sdkcache.outputs.cache-hit != 'true'
+        env:
+          SDK_BASE: ${{ matrix.sdk }}
+          TARBALL: ${{ steps.resolve.outputs.tarball }}
+          MIRROR: ${{ steps.resolve.outputs.mirror }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Range-resume rather than restarting from zero on each disconnect;
+          # try the speed-test winner first, official as last resort. Remove
+          # the partial file on hard failure so actions/cache cannot persist
+          # a corrupt tarball under this cache key.
+          ok=0
+          for src in "$MIRROR" "$SDK_BASE"; do
+            for attempt in $(seq 1 40); do
+              rc=0
+              curl --http1.1 -fL -C - --connect-timeout 30 --max-time 600 \
+                -o /tmp/sdk.tar.zst "$src$TARBALL" || rc=$?
+              if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ]; then ok=1; break; fi
+              size=$(stat -c%s /tmp/sdk.tar.zst 2>/dev/null || echo 0)
+              echo "SDK download interrupted (src=$src attempt $attempt, rc=$rc, $size bytes); resuming..."
+              sleep 1
+            done
+            [ "$ok" -eq 1 ] && break
+          done
+          if [ "$ok" -ne 1 ]; then
+            rm -f /tmp/sdk.tar.zst
+            echo "::error::SDK download failed from all sources"
             exit 1
           fi
-          echo "SDK tarball: $tarball"
-          # downloads.openwrt.org frequently drops the ~520MB snapshot SDK
-          # mid-stream from GitHub runners (curl 18/92). Resume via HTTP range
-          # requests rather than restarting from zero on each disconnect.
-          ok=0
-          for attempt in $(seq 1 80); do
-            rc=0
-            curl --http1.1 -fL -C - --connect-timeout 30 --max-time 180 \
-              -o sdk.tar.zst "$url$tarball" || rc=$?
-            size=$(stat -c%s sdk.tar.zst 2>/dev/null || echo 0)
-            if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ]; then
-              ok=1
-              break
-            fi
-            echo "SDK download interrupted (attempt $attempt, rc=$rc, $size bytes); resuming..."
-            sleep 1
-          done
-          [ "$ok" -eq 1 ] || { echo "::error::SDK download failed after 80 attempts"; exit 1; }
+
+      - name: Verify checksum and unpack SDK
+        env:
+          SDK_HASH: ${{ steps.resolve.outputs.hash }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$SDK_HASH" ]; then
+            echo "$SDK_HASH  sdk.tar.zst" | (cd /tmp && sha256sum -c -) \
+              || { rm -f /tmp/sdk.tar.zst; echo "::error::SDK checksum mismatch"; exit 1; }
+          fi
           mkdir -p /tmp/sdk
-          tar --zstd -xf sdk.tar.zst -C /tmp/sdk --strip-components=1
+          tar --zstd -xf /tmp/sdk.tar.zst -C /tmp/sdk --strip-components=1
           echo "SDK unpacked to /tmp/sdk"
 
       - name: Update and install feeds
