@@ -638,7 +638,7 @@ html[data-mode="dark"] .fl-btn-danger, html[data-mode="dark"] .fl-danger-btn {
   display: flex; align-items: center; gap: 9px;
   width: 100%; min-height: 34px; margin: 0; padding: 6px 12px;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  font-family: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0;
+  font-family: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0;
   color: var(--ink); text-transform: none; cursor: pointer; user-select: none;
   transition: background .15s, color .15s;
 }
@@ -658,7 +658,7 @@ html[data-mode="dark"] .fl-btn-danger, html[data-mode="dark"] .fl-danger-btn {
   display: flex; align-items: center; gap: 9px;
   min-height: 34px; padding: 6px 12px; border-radius: 0;
   margin-right: 0;
-  color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 500;
+  color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500;
   transition: background .15s, color .15s;
 }
 .fl-nav-item svg { width: 15px; height: 15px; flex: none; }
@@ -4889,10 +4889,10 @@ body { font-size: calc(13px * var(--font-scale)) !important; }
 .fl-load-val { font-size: calc(11px * var(--font-scale)) !important; }
 
 /* ---- TIER 2 — sidebar menu only: damped ------------------------------- */
-/* 13px + (scale-1)*6px keeps menu labels from wrapping / overflowing.
+/* 14px + (scale-1)*6px keeps menu labels from wrapping / overflowing.
    LuCI tab labels are fixed at 13.5px in flux-luci.css (segmented control). */
 .fl-nav-group, .fl-nav-item {
-  font-size: calc(13px + (var(--font-scale) - 1) * 6px) !important;
+  font-size: calc(14px + (var(--font-scale) - 1) * 6px) !important;
 }
 
 /* ---- TIER 3 — badges / MAC subtitles / chart axes: FIXED 10~11px ------ */

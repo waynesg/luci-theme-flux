@@ -618,10 +618,10 @@ body { font-size: calc(13px * var(--font-scale)) !important; }
 .fl-load-val { font-size: calc(11px * var(--font-scale)) !important; }
 
 /* ---- TIER 2 — sidebar menu only: damped ------------------------------- */
-/* 13px + (scale-1)*6px keeps menu labels from wrapping / overflowing.
+/* 14px + (scale-1)*6px keeps menu labels from wrapping / overflowing.
    LuCI tab labels are fixed at 13.5px in flux-luci.css (segmented control). */
 .fl-nav-group, .fl-nav-item {
-  font-size: calc(13px + (var(--font-scale) - 1) * 6px) !important;
+  font-size: calc(14px + (var(--font-scale) - 1) * 6px) !important;
 }
 
 /* ---- TIER 3 — badges / MAC subtitles / chart axes: FIXED 10~11px ------ */
