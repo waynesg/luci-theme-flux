@@ -2847,6 +2847,75 @@ body.flux-luci .fl-panel-title > span:not([class]) { min-width: 0; overflow: hid
     padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
     box-sizing: border-box !important;
   }
+
+  /* Clients top bar: strict two-row collinear layout on phones.
+     Bridge twins of the 07-mobile.css block — these need the body.flux-luci
+     prefix (and > specificity than `body.flux-luci .fl-seg.is-active`) so the
+     soft-primary / neutral-raise selected states win over the solid tiles. */
+  body.flux-luci .fl-clients-head {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-areas: "title search" "tabs range" !important;
+    align-items: center !important;
+    row-gap: 11px !important;
+    column-gap: 8px !important;
+    padding: 0 8px 10px !important;
+    border-bottom: 1px solid var(--grid-line) !important;
+    margin-bottom: 10px !important;
+  }
+  body.flux-luci .fl-clients-head .fl-panel-title { grid-area: title !important; align-items: center !important; min-width: 0 !important; }
+  body.flux-luci .fl-clients-head .fl-panel-sub { display: none !important; }
+  body.flux-luci .fl-clients-head .fl-clients-tabs { grid-area: tabs !important; justify-self: start !important; margin: 0 !important; }
+  body.flux-luci .fl-clients-head .fl-client-search {
+    grid-area: search !important; justify-self: end !important;
+    margin: 0 !important; height: 32px !important;
+  }
+  body.flux-luci .fl-clients-head .fl-client-search:not(.is-open) { width: 32px !important; }
+  body.flux-luci .fl-clients-head .fl-clients-range { grid-area: range !important; justify-self: end !important; margin: 0 !important; }
+  body.flux-luci .fl-clients-head .fl-segment {
+    height: 32px !important; min-height: 32px !important;
+    box-sizing: border-box !important;
+    padding: 2px !important; border-radius: 9px !important; gap: 2px !important;
+  }
+  body.flux-luci .fl-clients-head .fl-seg {
+    height: 26px !important; min-height: 26px !important;
+    display: inline-flex !important; align-items: center !important;
+    padding: 0 10px !important; border-radius: 7px !important;
+    font-size: 12px !important; white-space: nowrap !important;
+  }
+  body.flux-luci .fl-clients-head .fl-clients-tabs .fl-seg.is-active {
+    background: var(--seg-soft-bg) !important;
+    color: var(--seg-soft-fg) !important;
+    box-shadow: inset 0 0 0 1px var(--seg-soft-line) !important;
+    text-shadow: none !important;
+    border-color: transparent !important;
+  }
+  body.flux-luci .fl-clients-head .fl-clients-tabs .fl-seg[data-f="offline"].is-active {
+    background: var(--offline-soft-bg) !important;
+    color: var(--offline-soft-fg) !important;
+    box-shadow: inset 0 0 0 1px var(--offline-soft-line) !important;
+    text-shadow: none !important;
+    border-color: transparent !important;
+  }
+  body.flux-luci .fl-clients-head .fl-clients-range .fl-seg.is-active {
+    background: var(--seg-raise-bg) !important;
+    color: var(--seg-raise-fg) !important;
+    box-shadow: var(--seg-raise-shadow) !important;
+    text-shadow: none !important;
+    border-color: transparent !important;
+  }
+  @media (max-width: 390px) {
+    body.flux-luci .fl-clients-head .fl-seg { padding: 0 9px !important; }
+  }
+  @media (max-width: 359px) {
+    body.flux-luci .fl-clients-head {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    }
+    body.flux-luci .fl-clients-head .fl-clients-tabs,
+    body.flux-luci .fl-clients-head .fl-clients-range { justify-self: stretch !important; width: 100% !important; }
+    body.flux-luci .fl-clients-head .fl-clients-tabs .fl-seg,
+    body.flux-luci .fl-clients-head .fl-clients-range .fl-seg { flex: 1 1 0 !important; padding: 0 6px !important; }
+  }
 }
 @media (max-width: 560px) {
   body.flux-luci .fl-topbar .fl-brand-ver { display: none !important; }
