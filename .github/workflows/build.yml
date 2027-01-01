@@ -118,7 +118,7 @@ jobs:
           path: /tmp/sdk.tar.zst
           key: ${{ steps.resolve.outputs.cachekey }}
 
-      - name: Download SDK (resume + mirror fallback)
+      - name: Download SDK (parallel ranged fetch + resume fallback)
         if: steps.sdkcache.outputs.cache-hit != 'true'
         env:
           SDK_BASE: ${{ matrix.sdk }}
@@ -127,28 +127,85 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Range-resume rather than restarting from zero on each disconnect;
-          # try the speed-test winner first, official as last resort. Stall
-          # detection (<20KB/s for 30s) aborts dead connections quickly.
-          ok=0
-          for src in "$MIRROR" "$SDK_BASE"; do
+          # Single connections to downloads.openwrt.org (and CN mirrors) are
+          # throttled to ~0.6-0.8MB/s from GitHub runners and drop mid-stream
+          # (curl 18). Neither mirror selection nor sequential resume fits in
+          # a reasonable time budget, so fetch the SDK as 16 ranged chunks
+          # with 8-way concurrency, per-chunk resume and stall abort. Falls
+          # back to the sequential resume loop if HEAD/Range is unsupported.
+          dl_parallel() {
+            local src="$1" out="$2"
+            local total
+            total=$(curl -fsIL --max-time 30 "$src$TARBALL" 2>/dev/null \
+              | tr -d '\r' | awk 'tolower($1)=="content-length:"{v=$2} END{print v}')
+            [ -n "$total" ] && [ "$total" -gt 1000000 ] || return 1
+            echo "Parallel fetch $src$TARBALL ($total bytes)"
+            local -i n=16 chunk=$(( (total + 15) / 16 ))
+            local tmpd; tmpd=$(mktemp -d)
+            export SRC="$src$TARBALL" TOTAL="$total" CHUNK="$chunk" TMPD="$tmpd"
+            dl_part() {
+              local i=$1
+              # Zero-padded part names so the lexicographic cat/glob order
+              # below matches numeric chunk order.
+              local part; part=$(printf '%s/part%02d' "$TMPD" "$i")
+              # Split declarations: a single `local -i a=$((..)) b=$((a+..))`
+              # evaluates b's arithmetic before a is set (observed on bash
+              # 3.2) and silently corrupts chunk windows.
+              local -i start=$(( i * CHUNK ))
+              local -i end=$(( start + CHUNK - 1 ))
+              [ "$start" -ge "$TOTAL" ] && return 0
+              [ "$end" -ge "$TOTAL" ] && end=$(( TOTAL - 1 ))
+              local -i want=$(( end - start + 1 ))
+              local a have
+              for a in $(seq 1 25); do
+                have=0; [ -f "$part" ] && have=$(stat -c%s "$part")
+                [ "$have" -ge "$want" ] && return 0
+                # If the server ignores Range it streams the whole file;
+                # truncate back to the wanted window before resuming.
+                if [ "$have" -gt "$want" ]; then
+                  truncate -s "$want" "$part"; return 0
+                fi
+                curl -fsL -r "$((start+have))-$end" --connect-timeout 30 \
+                  --max-time 300 --speed-limit 20480 --speed-time 30 \
+                  "$SRC" >> "$part" 2>/dev/null && return 0
+                sleep 1
+              done
+              return 1
+            }
+            export -f dl_part
+            seq 0 $((n-1)) | xargs -P 8 -n1 -I{} bash -c 'dl_part "$@"' _ {} \
+              || { rm -rf "$tmpd"; return 1; }
+            local -i sum=0
+            local f
+            for f in "$tmpd"/part*; do sum+=$(stat -c%s "$f"); done
+            [ "$sum" -eq "$total" ] || { rm -rf "$tmpd"; return 1; }
+            cat "$tmpd"/part* > "$out"; rm -rf "$tmpd"
+            return 0
+          }
+
+          dl_sequential() {
+            local src="$1" out="$2"
+            local -i attempt rc ok=0
             for attempt in $(seq 1 40); do
               rc=0
               curl --http1.1 -fL -C - --connect-timeout 30 --max-time 600 \
                 --speed-limit 20480 --speed-time 30 \
-                -o /tmp/sdk.tar.zst "$src$TARBALL" || rc=$?
+                -o "$out" "$src$TARBALL" || rc=$?
               if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ]; then ok=1; break; fi
-              size=$(stat -c%s /tmp/sdk.tar.zst 2>/dev/null || echo 0)
-              echo "SDK download interrupted (src=$src attempt $attempt, rc=$rc, $size bytes); resuming..."
+              echo "SDK download interrupted (src=$src attempt $attempt, rc=$rc, $(stat -c%s "$out" 2>/dev/null || echo 0) bytes); resuming..."
               sleep 1
             done
-            [ "$ok" -eq 1 ] && break
+            return $(( 1 - ok ))
+          }
+
+          ok=0
+          for src in "$MIRROR" "$SDK_BASE"; do
+            if dl_parallel "$src" /tmp/sdk.tar.zst; then ok=1
+            elif dl_sequential "$src" /tmp/sdk.tar.zst; then ok=1
+            fi
+            [ "$ok" -eq 1 ] && { echo "Downloaded from $src"; break; }
           done
-          if [ "$ok" -ne 1 ]; then
-            rm -f /tmp/sdk.tar.zst
-            echo "::error::SDK download failed from all sources"
-            exit 1
-          fi
+          [ "$ok" -eq 1 ] || { rm -f /tmp/sdk.tar.zst; echo "::error::SDK download failed from all sources"; exit 1; }
 
       - name: Verify checksum and unpack SDK
         env:
